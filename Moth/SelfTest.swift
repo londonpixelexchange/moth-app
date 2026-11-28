@@ -4033,6 +4033,7 @@ private final class FeatureIntegrationChecks {
     var windows: [NSWindow] = []
     var panes: [Pane] = []
     let directory = FileManager.default.temporaryDirectory.appendingPathComponent("moth-features-"+UUID().uuidString)
+    let historySentinel = "moth-saved-history-"+UUID().uuidString
     init(_ app: App) { self.app = app }
     func run() {
         inputMonitor = NSEvent.addLocalMonitorForEvents(matching:[.keyDown,.keyUp]) { _ in nil }
@@ -4040,6 +4041,7 @@ private final class FeatureIntegrationChecks {
             try FileManager.default.createDirectory(at:directory,withIntermediateDirectories:true)
             try "PROMPT='probe> '; export MOTH_STARTUP_SENTINEL=loaded\n".write(to:directory.appendingPathComponent(".zshrc"),atomically:true,encoding:.utf8)
             try "export MOTH_ENV_SENTINEL=loaded\n".write(to:directory.appendingPathComponent(".zshenv"),atomically:true,encoding:.utf8)
+            try ": 1700000000:0;echo \(historySentinel)\n".write(to:directory.appendingPathComponent(".zsh_history"),atomically:true,encoding:.utf8)
             var config = Configuration(); config.shell = "/bin/zsh"; config.advanced.environment = ["HOME":directory.path,"ZDOTDIR":directory.path]; config.advanced.workingDirectory = directory.path
             let pane = Pane(config:config,start:true); panes.append(pane)
             let window = NSWindow(contentRect:NSRect(x:80,y:80,width:680,height:360),styleMask:[.titled],backing:.buffered,defer:false)
@@ -4058,7 +4060,8 @@ private final class FeatureIntegrationChecks {
     }
     func waitForPrompt(_ pane: Pane,remaining: Int) {
         if pane.terminal.getTerminal().shellState == .input {
-            pane.terminal.sendUserText("printf 'sentinel:%s:%s\\n' \"$MOTH_STARTUP_SENTINEL\" \"$MOTH_ENV_SENTINEL\"; false\r")
+            let historyProbe = probeShell == "Zsh" ? "; printf 'history-file:%s\\n' \"$HISTFILE\"; fc -ln 1" : ""
+            pane.terminal.sendUserText("printf 'sentinel:%s:%s\\n' \"$MOTH_STARTUP_SENTINEL\" \"$MOTH_ENV_SENTINEL\"\(historyProbe); false\r")
             waitForCommand(pane,remaining:100); return
         }
         guard remaining > 0 else { checks["automatic\(probeShell)IntegrationStarts"] = false; finish(); return }
@@ -4068,6 +4071,11 @@ private final class FeatureIntegrationChecks {
         if let command = pane.terminal.getTerminal().shellCommands.last,command.exitCode != nil {
             checks["automatic\(probeShell)TracksExitStatus"] = command.exitCode == 1
             checks["automatic\(probeShell)PreservesUserStartup"] = pane.terminal.getTerminal().lastCommandOutput()?.contains("sentinel:loaded:loaded") == true
+            if probeShell == "Zsh" {
+                let output = pane.terminal.getTerminal().lastCommandOutput() ?? ""
+                checks["automaticZshPreservesHistoryFile"] = output.contains("history-file:"+directory.appendingPathComponent(".zsh_history").path)
+                checks["automaticZshLoadsExistingHistory"] = output.contains(historySentinel)
+            }
             if checks["automatic\(probeShell)PreservesUserStartup"] != true {
                 print("SHELL_STARTUP_PROBE",probeShell,"command",command.command,"output",pane.terminal.getTerminal().lastCommandOutput() ?? "<unavailable>","screen",pane.terminal.getTerminal().exportPlainText())
             }
