@@ -14,10 +14,22 @@ enum MothUpdaterE2E {
     private struct Context { let root: URL; let feed: URL }
     private static let context: Context = {
         let environment = ProcessInfo.processInfo.environment
-        guard CommandLine.arguments.contains("--updater-e2e"),
-              let path = environment["MOTH_UPDATER_E2E_ROOT"],
-              let address = environment["MOTH_UPDATER_E2E_FEED"] else {
-            fatalError("Private updater host requires its isolated test launch configuration")
+        let path: String, address: String
+        if CommandLine.arguments.contains("--updater-e2e") {
+            guard let launchRoot = environment["MOTH_UPDATER_E2E_ROOT"],
+                  let launchFeed = environment["MOTH_UPDATER_E2E_FEED"] else {
+                fatalError("Private updater host requires its isolated test launch configuration")
+            }
+            path = launchRoot; address = launchFeed
+        } else {
+            // Sparkle relaunches the replacement bundle without forwarding the
+            // original launch arguments or environment. These values are part
+            // of the private host's signed Info.plist, never a user default.
+            guard let signedRoot = Bundle.main.object(forInfoDictionaryKey:"MothUpdaterE2ERoot") as? String,
+                  let signedFeed = Bundle.main.object(forInfoDictionaryKey:"MothUpdaterE2EFeed") as? String else {
+                fatalError("Private updater host requires its signed isolated test configuration")
+            }
+            path = signedRoot; address = signedFeed
         }
         let root = URL(fileURLWithPath:path).standardizedFileURL.resolvingSymlinksInPath()
         let prefix = "moth-updater-e2e-"
