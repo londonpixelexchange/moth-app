@@ -98,7 +98,7 @@ Window** to return to it. Enable
 before creating a session you want to detach.
 
 ```sh
-moth detach-pane --pane PANE_ID --name 'rf worker'
+moth detach-pane --pane PANE_ID --name 'background worker'
 moth list-sessions
 moth attach-session --session SESSION_ID
 ```

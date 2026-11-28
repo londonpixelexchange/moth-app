@@ -87,11 +87,11 @@ PS1 = 'detached$ '
         lines = wait(lambda: [line for line in output(pane).splitlines() if line.startswith('SESSION_PID:')], 'Shell PID not printed')
         shell = int(lines[-1].split(':')[1])
         send(pane, "sleep 2; printf '\\nDETACHED_JOB_DONE\\n'")
-        detached = cli('detach-pane', '--pane', pane, '--name', 'rf worker')
+        detached = cli('detach-pane', '--pane', pane, '--name', 'background worker')
         assert detached['session'] == pane and running(shell)
         assert cli('list-panes')['panes'] == []
         sessions = cli('list-sessions')
-        assert len(sessions['sessions']) == 1 and sessions['sessions'][0]['name'] == 'rf worker'
+        assert len(sessions['sessions']) == 1 and sessions['sessions'][0]['name'] == 'background worker'
         assert pane not in sessions['testRecoveryIDs'], 'Detached session leaked into crash recovery'
         cli('send-text', '--pane', pane, '--', 'must not send', success=False)
         # Ordinary Quit must leave explicitly detached sessions running.

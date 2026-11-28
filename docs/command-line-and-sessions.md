@@ -180,13 +180,13 @@ In the GUI:
 The detached list shows the pane's title and a short ID. The CLI can assign a more specific name:
 
 ```sh
-moth detach-pane --pane PANE_ID --name 'rf worker'
+moth detach-pane --pane PANE_ID --name 'background worker'
 moth list-sessions
 moth attach-session --session SESSION_ID
 moth end-session --session SESSION_ID
 ```
 
-When run inside the session itself, `moth detach-pane --name 'rf worker'` uses `MOTH_PANE_ID`. The `session` value returned by `detach-pane` is the ID to use for reattachment. It is also the original pane's ID. `list-sessions` lists explicitly detached sessions, with `id`, `name` and `detachedAt` (a Unix timestamp).
+When run inside the session itself, `moth detach-pane --name 'background worker'` uses `MOTH_PANE_ID`. The `session` value returned by `detach-pane` is the ID to use for reattachment. It is also the original pane's ID. `list-sessions` lists explicitly detached sessions, with `id`, `name` and `detachedAt` (a Unix timestamp).
 
 Reattachment connects to the original shell and replays recorded terminal output. It does not rerun commands. The session leaves the detached list while attached; detach it again before quitting if it should remain independent of the app. An explicitly detached session is not automatically reopened by crash recovery.
 
@@ -217,7 +217,7 @@ Use the features for different parts of the workflow:
 Save a three-pane window using **Window → Save Window Layout…** and name it **Remote work**. The [mosh example script](../scripts/examples/launch-mosh-layout.py) restores that layout, waits for the local shells, and starts one remote task per pane:
 
 ```sh
-python3 scripts/examples/launch-mosh-layout.py --layout 'Remote work' --host rf \
+python3 scripts/examples/launch-mosh-layout.py --layout 'Remote work' --host user@example.com \
   --task 'cd ~/project && exec htop' \
   --task 'cd ~/project && exec tail -f app.log' \
   --task 'cd ~/project && exec "$SHELL" -l'

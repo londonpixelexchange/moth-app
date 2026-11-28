@@ -17,7 +17,7 @@ def main():
     parser.add_argument('--moth', default=os.environ.get('MOTH_CLI', '/Applications/Moth.app/Contents/MacOS/Moth'))
     parser.add_argument('--socket', default=os.environ.get('MOTH_SOCKET'))
     parser.add_argument('--layout', required=True, help='Saved Moth layout name')
-    parser.add_argument('--host', default='rf', help='Mosh host (default: rf)')
+    parser.add_argument('--host', required=True, help='Mosh host or SSH host alias')
     parser.add_argument('--task', action='append', required=True, help='Remote shell command; repeat once per pane, in tab/layout order')
     parser.add_argument('--ready-text', help='Wait for this local prompt text instead of shell integration')
     parser.add_argument('--timeout', type=float, default=30, help='Seconds to wait for local shells (default: 30)')
