@@ -224,3 +224,49 @@ int moth_session_broker(const char *path, int rows, int cols, const char *shell,
     while (journal.head) { Packet *p=journal.head; journal.head=p->next; free(p); }
     free(input); free(pending); return 0;
 }
+
+// UI pane control uses the same bounded framing, independently of PTY brokers.
+int moth_control_connect(const char *path) {
+    int fd = connect_raw(path);
+    if (fd >= 0) { struct timeval timeout = {5,0}; setsockopt(fd,SOL_SOCKET,SO_RCVTIMEO,&timeout,sizeof(timeout)); }
+    return fd;
+}
+int moth_control_listen(const char *path) {
+    struct sockaddr_un addr; if (address(&addr,path)) return -1;
+    struct stat info;
+    if (!lstat(path,&info)) {
+        if (!S_ISSOCK(info.st_mode) || info.st_uid != getuid()) { errno=EACCES; return -1; }
+        int probe=connect_raw(path);
+        if (probe>=0) { close(probe); errno=EADDRINUSE; return -1; }
+        if (errno!=ECONNREFUSED && errno!=ENOENT) return -1;
+        if (unlink(path) && errno!=ENOENT) return -1;
+    } else if (errno!=ENOENT) return -1;
+    int fd=socket(AF_UNIX,SOCK_STREAM,0); if (fd<0) return -1;
+    private_socket(fd);
+    if (bind(fd,(struct sockaddr *)&addr,sizeof(addr))) { close(fd); return -1; }
+    if (chmod(path,0600) || listen(fd,8) || fcntl(fd,F_SETFL,O_NONBLOCK)) { close(fd); unlink(path); return -1; }
+    return fd;
+}
+int moth_control_accept(int listener) {
+    int fd=accept(listener,NULL,NULL); if (fd<0) return -1;
+    private_socket(fd);
+    int flags=fcntl(fd,F_GETFL); if (flags<0 || fcntl(fd,F_SETFL,flags & ~O_NONBLOCK)) { close(fd); return -1; }
+    struct timeval timeout={2,0}; setsockopt(fd,SOL_SOCKET,SO_RCVTIMEO,&timeout,sizeof(timeout));
+    uid_t uid; gid_t gid;
+    if (getpeereid(fd,&uid,&gid) || uid!=getuid()) { close(fd); errno=EACCES; return -1; }
+    return fd;
+}
+static int control_read_all(int fd, void *buffer, size_t count) {
+    unsigned char *bytes=buffer;
+    while (count) { ssize_t n=read(fd,bytes,count); if (n<0 && errno==EINTR) continue; if (n<=0) return -1; bytes+=n; count-=n; }
+    return 0;
+}
+int moth_control_receive(int fd, void **bytes, uint32_t *count) {
+    unsigned char header[5]; *bytes=NULL; *count=0;
+    if (control_read_all(fd,header,5) || (header[0]!='Q' && header[0]!='R')) return -1;
+    uint32_t size; memcpy(&size,header+1,4); size=ntohl(size);
+    if (!size || size>PACKET_LIMIT) { errno=EMSGSIZE; return -1; }
+    void *body=malloc(size); if (!body) return -1;
+    if (control_read_all(fd,body,size)) { free(body); return -1; }
+    *bytes=body; *count=size; return 0;
+}

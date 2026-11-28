@@ -13,6 +13,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     @objc func toggleDropDown(_ sender: Any?) { dropDownController.toggle() }
     var keepingSessions = false
     var shuttingDown = false
+    var paneControlServer: PaneControlServer?
     var recoveryTimer: Timer?
     var recoveryError: Error?
     var config = Configuration()
@@ -36,7 +37,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     @objc func clearBellBadge(_ sender: Any?) { bellCount = 0; NSApp.dockTile.badgeLabel = nil }
     func applicationDidBecomeActive(_ notification: Notification) { clearBellBadge(nil); updateSecureInput(); ((NSApp.keyWindow?.windowController as? TerminalWindowController) ?? windows.last(where: { $0.pendingInitialFocus }))?.finishInitialFocus() }
     func applicationDidResignActive(_ notification: Notification) { updateSecureInput() }
-    func applicationWillTerminate(_ notification: Notification) { shuttingDown = true; recoveryTimer?.invalidate(); appearancePanel?.flushAudioEdits(); if let fullscreenKeyMonitor { NSEvent.removeMonitor(fullscreenKeyMonitor) }; secureKeyboardEntry = false; updateSecureInput(); macroPlayer.stop(); MacroRecorder.shared.cancel() }
+    func applicationWillTerminate(_ notification: Notification) { shuttingDown = true; paneControlServer?.stop(); recoveryTimer?.invalidate(); appearancePanel?.flushAudioEdits(); if let fullscreenKeyMonitor { NSEvent.removeMonitor(fullscreenKeyMonitor) }; secureKeyboardEntry = false; updateSecureInput(); macroPlayer.stop(); MacroRecorder.shared.cancel() }
     @objc func resetTerminal(_ sender: Any?) {
         guard let pane = active?.workspace.active else { return }
         pane.terminal.getTerminal().resetFromHost()
@@ -73,6 +74,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     }
     static func main() {
         SessionRecovery.runHelperIfRequested()
+        PaneControl.runCLIIfRequested()
         if CommandLine.arguments.contains("--recovery-test-host"),RecoveryHostFixture.root == nil { fputs("Recovery test requires its isolated temporary folder.\n",stderr); exit(2) }
         MothBenchmark.mainStarted = ProcessInfo.processInfo.systemUptime
         let app = NSApplication.shared, delegate = App()
@@ -93,6 +95,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         profilesWatcher = ProfilesWatcher(directory:profileDirectory)
         profilesWatcher?.changed = { [weak self] in guard let self else { return }; self.reloadProfiles(); self.appearancePanel?.applyPendingAudioEdits(to:&self.config); self.applyAppearance(); self.buildMenu() }
         fullscreenKeyMonitor = NSEvent.addLocalMonitorForEvents(matching:.keyDown) { [weak self] event in
+            if (event.window?.windowController as? AppearancePanel)?.captureShortcutEvent(event) == true { return nil }
             guard Self.isFullscreenShortcut(event) else { return event }
             if !event.isARepeat { self?.toggleNativeFullScreen(nil) }; return nil
         }
@@ -105,7 +108,13 @@ final class App: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         if !reviewing {
             do { try SessionRecovery.claimOwnership() } catch { SessionRecovery.runtimeEnabled = false; showError(error); NSApp.terminate(nil); return }
         }
+        if !reviewing {
+            do { paneControlServer = try PaneControlServer(path:PaneControl.socketPath) { [weak self] request in
+                guard let self else { throw Configuration.invalid("Moth is closing.") }; return try self.handlePaneControl(request)
+            } } catch { showError(error) }
+        }
         if !reviewing,restoreSessions() { }
+        else if CommandLine.arguments.contains("--cli-launch") { }
         else if !reviewing,config.showLayoutsOnLaunch,(try? WindowLayoutStore.load().isEmpty) == false { showSavedLayouts(nil) } else { newWindow(nil) }
         if CommandLine.arguments.contains("--appearance") || CommandLine.arguments.contains("--settings") { showSettings(nil) }
         if let settingsSection { showSettings(nil); if appearancePanel?.pages[settingsSection] != nil { appearancePanel?.tabs.selectTabViewItem(withIdentifier:settingsSection) } }
@@ -168,7 +177,54 @@ final class App: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     @objc func nextPane(_ sender: Any?) { active?.nextPane() }
     @objc func nextTab(_ sender: Any?) { active?.nextTab() }
     @objc func selectTabNumber(_ sender: NSMenuItem) { active?.selectTab(at: sender.tag) }
+    @objc func toggleBroadcastInput(_ sender: Any?) {
+        guard let workspace = active?.workspace else { return }
+        workspace.setBroadcastingInput(!workspace.broadcastingInput)
+    }
+    @objc func sendTextToPane(_ sender: Any?) {
+        guard let controller = active else { return }
+        let workspace = controller.workspace
+        let destinations = windows.enumerated().flatMap { windowIndex,window in
+            window.workspaces.enumerated().flatMap { tabIndex,tab in
+                tab.orderedPanes.enumerated().filter { _,pane in tab.inputPanes.contains(where: { $0 === pane }) }.map { paneIndex,pane in
+                    (pane,"Window \(windowIndex+1) · Tab \(tabIndex+1) · Pane \(paneIndex+1) — \(pane.title) · \(pane.id.uuidString.prefix(8))")
+                }
+            }
+        }
+        guard !destinations.isEmpty else { return }
+        let alert = NSAlert(); alert.messageText = "Send Text to Pane"
+        alert.informativeText = "Send text to a terminal without changing focus. Pane numbers follow their position in the layout."
+        alert.addButton(withTitle:"Send"); alert.addButton(withTitle:"Cancel")
+        let content = NSView(frame:NSRect(x:0,y:0,width:480,height:220))
+        let target = NSPopUpButton(frame:NSRect(x:0,y:188,width:480,height:26))
+        target.addItem(withTitle:"All live panes in the current tab")
+        target.setAccessibilityLabel("Destination pane")
+        for (_,title) in destinations { target.addItem(withTitle:title) }
+        if let index = destinations.firstIndex(where: { $0.0 !== workspace.active }) { target.selectItem(at:index+1) }
+        else { target.selectItem(at:1) }
+        let scroll = NSScrollView(frame:NSRect(x:0,y:36,width:480,height:142)); scroll.hasVerticalScroller = true; scroll.borderType = .bezelBorder
+        let text = NSTextView(frame:scroll.bounds); text.isRichText = false; text.isAutomaticQuoteSubstitutionEnabled = false; text.isAutomaticDashSubstitutionEnabled = false
+        text.setAccessibilityLabel("Text to send")
+        text.autoresizingMask = [.width]; text.isVerticallyResizable = true; scroll.documentView = text
+        let submit = NSButton(checkboxWithTitle:"Send Return after text",target:nil,action:nil); submit.frame = NSRect(x:0,y:0,width:480,height:24)
+        content.addSubview(target); content.addSubview(scroll); content.addSubview(submit); alert.accessoryView = content
+        alert.window.initialFirstResponder = text
+        guard alert.runModal() == .alertFirstButtonReturn,!text.string.isEmpty else { return }
+        let panes = target.indexOfSelectedItem == 0 ? workspace.inputPanes : [destinations[target.indexOfSelectedItem-1].0]
+        // Recheck membership: panes can exit or close while the dialog is open.
+        let live = windows.flatMap(\.workspaces).flatMap(\.inputPanes)
+        for pane in panes where live.contains(where: { $0 === pane }) { pane.terminal.sendPaneText(text.string,submit:submit.state == .on) }
+    }
     func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
+        if menuItem.action == #selector(detachCurrentSession(_:)) {
+            guard let workspace = active?.workspace,let pane = workspace.active else { return false }
+            return pane.terminal.session != nil && workspace.inputPanes.contains(where: { $0 === pane })
+        }
+        if menuItem.action == #selector(toggleBroadcastInput(_:)) {
+            menuItem.state = active?.workspace.broadcastingInput == true ? .on : .off
+            return (active?.workspace.inputPanes.count ?? 0) > 1
+        }
+        if menuItem.action == #selector(sendTextToPane(_:)) { return windows.flatMap(\.workspaces).contains { !$0.inputPanes.isEmpty } }
         if menuItem.action == #selector(checkForUpdates(_:)) {
             menuItem.title = updateChecker.isChecking ? "Checking for Updates…":"Check for Updates…"
             return !updateChecker.isChecking
@@ -275,6 +331,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         let app = menu("Moth")
         item(app, "About Moth", #selector(showAboutWindow(_:)))
         item(app, "Check for Updates…", #selector(checkForUpdates(_:)))
+        item(app,"Install Command Line Tool…",#selector(installCommandLineTool(_:)))
         app.addItem(.separator()); item(app, "Settings…", #selector(showSettings(_:)), ",")
         item(app, "Edit Configuration…", #selector(editConfig(_:)))
         item(app, "Reload Configuration", #selector(reloadConfig(_:)), action: "reloadConfig")
@@ -294,6 +351,13 @@ final class App: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         item(shell, "New Tab", #selector(newTab(_:)), action: "newTab")
         item(shell, "Split Right", #selector(splitRight(_:)), action: "splitRight")
         item(shell, "Split Down", #selector(splitDown(_:)), action: "splitDown")
+        shell.addItem(.separator())
+        item(shell,"Send Text to Pane…",#selector(sendTextToPane(_:)))
+        item(shell,"Broadcast Input to Tab",#selector(toggleBroadcastInput(_:)))
+        shell.addItem(.separator())
+        item(shell,"Detach Session",#selector(detachCurrentSession(_:)))
+        shell.items.last?.toolTip = "Keep this pane’s shell and jobs running. Available for sessions created with session persistence enabled in Advanced settings."
+        appendDetachedSessionMenu(to:shell)
         shell.addItem(.separator()); item(shell, "Reset Terminal", #selector(resetTerminal(_:)), action: "resetTerminal")
         item(shell, "Close Pane", #selector(closePane(_:)), action: "closePane")
         let edit = menu("Edit")
@@ -450,7 +514,7 @@ final class TerminalWindowController: NSWindowController, NSWindowDelegate {
     var confirmationPrograms: [String] { Array(Set(workspaces.flatMap(\.panes).flatMap { $0.closeWarningPrograms(config.closeConfirmation) })).sorted() }
     let recoveryID = UUID()
     var runningCount: Int { workspaces.flatMap(\.panes).filter { $0.terminal.process.running }.count }
-    init(application: App, savedLayout: SavedWindowLayout? = nil, profileID: String? = nil, adopting: Workspace? = nil, template: TerminalWindowController? = nil) {
+    init(application: App, savedLayout: SavedWindowLayout? = nil, profileID: String? = nil, adopting: Workspace? = nil, template: TerminalWindowController? = nil,initialDirectory: String? = nil) {
         self.application = application
         self.profileSnapshot = template?.profileSnapshot ?? application.profile(profileID ?? savedLayout?.profileID)
         self.profileID = template?.profileID ?? self.profileSnapshot?.id
@@ -491,6 +555,9 @@ final class TerminalWindowController: NSWindowController, NSWindowDelegate {
             let minimum = savedLayout.tabs.map { $0.root.minimumSize }.reduce(NSSize(width:560,height:360)) { NSSize(width:max($0.width,$1.width+2),height:max($0.height,$1.height+60)) }
             window.minSize = minimum; window.setContentSize(NSSize(width:max(minimum.width,savedLayout.width),height:max(minimum.height,savedLayout.height)))
             window.title = "Moth — "+savedLayout.name; showWorkspace()
+        } else if let initialDirectory {
+            var launchConfig = config; launchConfig.advanced.workingDirectory = initialDirectory
+            addWorkspace(Workspace(config:launchConfig)); showWorkspace()
         } else { newTab(nil) }
         applyAppearance(updatePanes:adopting == nil)
         if let adopting { adopting.panes.forEach { $0.applyForTransfer(config) } }
@@ -575,14 +642,17 @@ final class TerminalWindowController: NSWindowController, NSWindowDelegate {
         guard !workspaces.isEmpty else { return }
         fitMinimumSize()
         let showTabs = config.window.showTabBar && workspaces.count > 1
-        tabBar.isHidden = !showTabs; status.isHidden = !config.window.showStatusBar
-        let showFooter = showTabs || config.window.showStatusBar
+        let broadcasting = workspace.broadcastingInput
+        tabBar.isHidden = !showTabs; status.isHidden = !config.window.showStatusBar && !broadcasting
+        let showFooter = showTabs || config.window.showStatusBar || broadcasting
         footer.isHidden = !showFooter; footerHeight.constant = showFooter ? 28 : 0
         placeChrome(height:showFooter ? 28 : 0)
         let error = application.configError ?? application.profileError ?? application.recoveryError
         status.stringValue = !config.window.showStatusBar ? "" : error == nil ? "\(workspace.title)   ·   \(workspace.active.dimensions.stringValue)" : (application.recoveryError != nil && application.configError == nil && application.profileError == nil ? "Session recovery unavailable" : "Configuration error · using last valid settings")
         if MacroRecorder.shared.source === workspace.active.terminal { status.stringValue = "● Recording macro · Stop from the Macros menu" }
-        status.toolTip = error?.localizedDescription ?? workspace.title
+        if broadcasting { status.stringValue = "● Broadcasting input to \(workspace.inputPanes.count) panes" }
+        status.textColor = broadcasting ? .systemOrange : .secondaryLabelColor
+        status.toolTip = broadcasting ? "Input goes to every live pane in this tab. Turn off Shell → Broadcast Input to Tab to stop." : error?.localizedDescription ?? workspace.title
         window?.title = workspace.title+(profileSnapshot.map { " — "+$0.name } ?? "")
         if !findBar.isHidden && searchPane !== workspace.active { refreshSearch() }
         let signature = "\(index):" + workspaces.map { "\($0.id):\($0.title)" }.joined(separator: "|")
@@ -646,7 +716,7 @@ final class TerminalWindowController: NSWindowController, NSWindowDelegate {
         guard programs.isEmpty || application.confirm("Close this shell session?", detail: "Running programs: \(programs.joined(separator: ", ")). The session will end.", button: "Close Session") else { return }
         removeSession(workspace.active,from:workspace)
     }
-    private func removeSession(_ pane: Pane,from ws: Workspace) {
+    func removeSession(_ pane: Pane,from ws: Workspace) {
         guard let removedIndex = workspaces.firstIndex(where: { $0 === ws }),ws.panes.contains(where: { $0 === pane }) else { return }
         if ws.panes.count > 1 { ws.close(pane); refreshFooter(); return }
         let selected = workspace

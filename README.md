@@ -66,6 +66,54 @@ The built-in session helper keeps PTYs running independently of the UI. Use
 to reattach to the original shells, jobs, tabs and panes. Sessions survive UI
 crashes and intentional detachment, but not a Mac restart.
 
+### Command-line control and detached sessions
+
+Use the `moth` command for pane control and explicit session
+detaching. See the [complete guide](docs/command-line-and-sessions.md) for command
+syntax, examples, ID handling and troubleshooting. Available in Moth 0.30.0 and later.
+
+Choose **Moth → Install Command Line Tool…** to create `/usr/local/bin/moth`.
+The link follows updates to the app in the same location. Reinstall it if you move
+or rename the app. New Moth shells also provide `MOTH_CLI`, the full executable
+path, so `"$MOTH_CLI" --help` works without installing the link.
+
+```sh
+moth .
+moth '/path/to/project with spaces'
+moth list-panes
+moth send-text --pane PANE_ID --submit -- 'echo ready'
+moth resize-pane --pane PANE_ID --width-percent 60
+moth equal-panes --tab TAB_ID --axis both
+```
+
+Use **Shell → Send Text to Pane…** for a one-off send, or **Shell → Broadcast
+Input to Tab** for typing, paste and macros in every live pane of the tab. An
+orange indicator remains visible while broadcasting is active. Explicit CLI sends
+still target only the selected pane.
+
+**Shell → Detach Session** removes the pane while its shell and jobs keep running.
+Use **Shell → Detached Sessions**, select a session and choose **Reattach in New
+Window** to return to it. Enable
+**Keep new sessions available for detaching and recovery** in Advanced settings
+before creating a session you want to detach.
+
+```sh
+moth detach-pane --pane PANE_ID --name 'rf worker'
+moth list-sessions
+moth attach-session --session SESSION_ID
+```
+
+Detached sessions survive ordinary app quits. Detaching does not pause jobs;
+closing an attached pane ends its session. No session survives a Mac restart.
+The [guide](docs/command-line-and-sessions.md#detach-and-reattach-a-session)
+explains how detaching, quitting and crash recovery differ.
+
+For layout startup automation, the
+[mosh example](scripts/examples/launch-mosh-layout.py) restores a saved layout,
+waits for local prompts and starts a different remote task in each pane.
+[Follow the walkthrough](docs/command-line-and-sessions.md#restore-a-layout-and-start-different-mosh-tasks)
+for prerequisites, task order and authentication behaviour. The example is a standalone Python script.
+
 These capabilities follow the definitions in
 [Terminal Trove's feature guide](https://terminaltrove.com/compare/terminals/#feature-guide).
 

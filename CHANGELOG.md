@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.30.0
+
+### Added
+
+- Shortcut fields capture pressed Command key combinations; Delete clears the binding. Macro shortcuts save with Apply Macro.
+
+- Install the `moth` command from the Moth menu. Its link follows updates to the app in the same location.
+- Open a new window in a directory with `moth .` or `moth DIRECTORY`, launching Moth if needed.
+- Send text and supported control keys to a specific pane, or broadcast typing, paste and macros to live panes in the current tab with a visible indicator.
+- Script pane splits, focus, resizing and `equal-panes` for widths, heights or both.
+- Detach named sessions explicitly and reattach through the Shell menu or CLI. Detached shells and jobs keep running across ordinary app quits.
+- List and restore saved layouts, with a mosh automation example for different tasks in each pane.
+- A [complete CLI and session guide](docs/command-line-and-sessions.md), including setup, update behaviour, examples and operational limits.
+
+### Fixed
+
+- Deleted or renamed macros stay deleted after saving or reloading settings, including the last macro and inline/dotted TOML forms.
+- Validation rejects writes to live preferences and configuration overrides that resolve into the personal Moth settings directory.
+
 ## 0.29.1
 
 ### Fixed

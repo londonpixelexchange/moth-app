@@ -46,6 +46,9 @@ class ShellView: LocalProcessTerminalView {
         return NSRange(location:terminal.buffer.y * terminal.cols + terminal.buffer.x,length:0)
     }
     var advanced = Configuration.Advanced()
+    var userInput: ((ArraySlice<UInt8>) -> Void)?
+    var userPaste: ((String,Bool) -> Void)?
+    private var forwardingInput = false
     private var userInputDepth = 0
     private var encodingInputDepth = 0
     private var transcoder = TerminalTranscoder("UTF-8")
@@ -68,6 +71,34 @@ class ShellView: LocalProcessTerminalView {
     func sendUserText(_ text: String) {
         encodingInputDepth += 1; defer { encodingInputDepth -= 1 }; send(txt:text)
     }
+    /// Forward pre-transcoding input once; each destination applies its own encoding.
+    func receivePaneInput(_ data: ArraySlice<UInt8>) {
+        guard !readOnly,!sessionEnded,process.running,!replayingSession else { return }
+        // A source's bracketed paste delimiters apply only to destinations that opted in.
+        if !getTerminal().bracketedPasteMode && (Array(data) == Array("\u{1b}[200~".utf8) || Array(data) == Array("\u{1b}[201~".utf8)) { return }
+        forwardingInput = true; encodingInputDepth += 1
+        defer { forwardingInput = false; encodingInputDepth -= 1 }
+        send(source:self,data:data)
+    }
+    /// One-off sends behave like paste, with an optional Return outside the paste envelope.
+    @discardableResult func sendPaneText(_ text: String,submit: Bool) -> Bool {
+        guard !readOnly,!sessionEnded,process.running,!replayingSession else { return false }
+        guard transcoder.encode(Array(text.utf8)[...]) != nil else {
+            lastEncodingError = "This text cannot be represented in \(TerminalTextEncoding.title(transcoder.id)). Choose UTF-8 to send it."; toolTip = lastEncodingError; NSSound.beep(); return false
+        }
+        forwardingInput = true
+        defer { forwardingInput = false }
+        let bracket = getTerminal().bracketedPasteMode
+        if bracket { sendUserText("\u{1b}[200~") }
+        sendUserText(text.replacingOccurrences(of:"\r\n",with:"\r").replacingOccurrences(of:"\n",with:"\r"))
+        if bracket { sendUserText("\u{1b}[201~") }
+        if submit { sendUserText("\r") }
+        return true
+    }
+    func sendUserPaste(_ text: String,submit: Bool = false) {
+        guard !readOnly,!sessionEnded,process.running,!replayingSession else { return }
+        if sendPaneText(text,submit:submit) { userPaste?(text,submit) }
+    }
     override func send(source: TerminalView, data: ArraySlice<UInt8>) {
         guard !suppressSessionReplies else { return }
         if replayingSession && !(acceptsInputDuringSessionStartup && (userInputDepth > 0 || encodingInputDepth > 0)) {
@@ -77,6 +108,7 @@ class ShellView: LocalProcessTerminalView {
             return
         }
         if userInputDepth > 0 { MacroRecorder.shared.capture(data,source:self) }
+        if !forwardingInput && (userInputDepth > 0 || encodingInputDepth > 0) { userInput?(data) }
         if transcoder.id == "UTF-8" { super.send(source:source,data:data); return }
         if userInputDepth > 0 || encodingInputDepth > 0 {
             guard let encoded = transcoder.encode(data) else { lastEncodingError = "This text cannot be represented in \(TerminalTextEncoding.title(transcoder.id)). Choose UTF-8 to send it."; toolTip = lastEncodingError; NSSound.beep(); return }
@@ -88,7 +120,12 @@ class ShellView: LocalProcessTerminalView {
         super.insertText(string,replacementRange:replacementRange)
     }
     override func paste(_ sender: Any) {
-        guard !readOnly else { return }; userInputDepth += 1; defer { userInputDepth -= 1 }; super.paste(sender)
+        guard !readOnly else { return }
+        // Route paste as text so every destination uses its own bracketed paste mode.
+        let text = NSPasteboard.general.string(forType:.string) ?? ""
+        userInputDepth += 1; forwardingInput = true
+        defer { userInputDepth -= 1; forwardingInput = false }
+        super.paste(sender); userPaste?(text,false)
     }
     override func mouseUp(with event: NSEvent) {
         defer { didForceLookup = false }
@@ -246,12 +283,14 @@ class ShellView: LocalProcessTerminalView {
     @discardableResult
     func insertFileDrop(from pasteboard: NSPasteboard) -> Bool {
         guard !readOnly,let text = Self.fileDropText(from:pasteboard) else { return false }
-        userInputDepth += 1; defer { userInputDepth -= 1 }
+        userInputDepth += 1; forwardingInput = true
+        defer { userInputDepth -= 1; forwardingInput = false }
         window?.makeKeyAndOrderFront(nil)
         window?.makeFirstResponder(self)
         if getTerminal().bracketedPasteMode { send(txt: "\u{1b}[200~") }
         send(txt: text)
         if getTerminal().bracketedPasteMode { send(txt: "\u{1b}[201~") }
+        userPaste?(text,false)
         return true
     }
     override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {
@@ -376,7 +415,7 @@ final class BellPulseLayer: CALayer {
 }
 
 final class Pane: NSView, LocalProcessTerminalViewDelegate {
-    let id = UUID()
+    let id: UUID
     let dragHandle = PaneDragHandle()
     let dropPreview = CALayer()
     let unavailableRecoveryID = UUID().uuidString
@@ -447,6 +486,7 @@ final class Pane: NSView, LocalProcessTerminalViewDelegate {
         }
     }
     init(config: Configuration, start: Bool = true, recovering: String? = nil) {
+        id = recovering.flatMap(UUID.init(uuidString:)) ?? UUID()
         super.init(frame: .zero)
         wantsLayer = true
         registerForDraggedTypes([.fileURL,.mothTab,.mothPane])
@@ -513,6 +553,9 @@ final class Pane: NSView, LocalProcessTerminalViewDelegate {
         apply(config)
         if start {
             var env = ShellEnvironment.session(); env.merge(config.advanced.environment) { _,override in override }
+            env["MOTH_PANE_ID"] = id.uuidString
+            env["MOTH_SOCKET"] = PaneControl.socketPath
+            env["MOTH_CLI"] = Bundle.main.executablePath
             let arguments = ShellIntegration.launch(shell:config.shell,login:config.advanced.loginShell,environment:&env,enabled:config.advanced.shellIntegration)
             // Each session inherits the user's environment, never a hard-coded minimal PATH.
             let cwd = ProcessInspector.usableDirectory(config.advanced.workingDirectory) ?? FileManager.default.homeDirectoryForCurrentUser.path
@@ -520,7 +563,7 @@ final class Pane: NSView, LocalProcessTerminalViewDelegate {
                 do {
                     let connection: SessionConnection
                     if let recovering { connection = try SessionRecovery.connect(recovering) }
-                    else { let size = terminal.getWindowSize(); connection = try SessionRecovery.launch(shell:config.shell,args:arguments,environment:env,directory:cwd,rows:Int(size.ws_row),cols:Int(size.ws_col)) }
+                    else { let size = terminal.getWindowSize(); connection = try SessionRecovery.launch(shell:config.shell,args:arguments,environment:env,directory:cwd,rows:Int(size.ws_row),cols:Int(size.ws_col),id:id.uuidString) }
                     terminal.beginSession(connection,restoring:recovering != nil)
                 } catch {
                     if let recovering { SessionRecovery.removeRecord(recovering) }
@@ -645,6 +688,11 @@ final class Pane: NSView, LocalProcessTerminalViewDelegate {
         guard policy.enabled, terminal.process.running else { return [] }
         return ProcessInspector.assess(shellPID: terminal.process.shellPid, foregroundGroup: tcgetpgrp(terminal.process.childfd)).requiringConfirmation(policy)
     }
+    func releaseSessionConnection() {
+        stopping = true
+        terminal.session?.detach(); terminal.session = nil
+        terminal.process.externalExited(nil)
+    }
     func stop() { stopping = true; if terminal.process.running { terminal.terminate() } }
 }
 
@@ -654,6 +702,16 @@ final class Workspace {
     let root = NSView()
     var panes: [Pane] = []
     var active: Pane!
+    private(set) var broadcastingInput = false
+    var inputPanes: [Pane] { orderedPanes.filter { !$0.ended && !$0.terminal.readOnly && !$0.terminal.sessionEnded && $0.terminal.process.running && !$0.terminal.replayingSession } }
+    func setBroadcastingInput(_ enabled: Bool) {
+        broadcastingInput = enabled && inputPanes.count > 1
+        highlight(); changed?()
+    }
+    func broadcast(_ data: ArraySlice<UInt8>,from source: Pane) {
+        guard broadcastingInput,source === active,inputPanes.contains(where: { $0 === source }) else { return }
+        for pane in inputPanes where pane !== source { pane.terminal.receivePaneInput(data) }
+    }
     var changed: (() -> Void)?
     var bell: (() -> Void)?
     var closeRequested: ((Pane) -> Void)?
@@ -707,15 +765,60 @@ final class Workspace {
         }
         fit(root); restoredFractions.removeAll(); root.layoutSubtreeIfNeeded()
     }
-    var minimumSize: NSSize {
-        func measure(_ view: NSView) -> NSSize {
-            if view === maximizedPlaceholder,let pane = maximizedPane { return pane.minimumPaneSize }
-            if let pane = view as? Pane { return pane.minimumPaneSize }
-            guard let split = view as? NSSplitView,split.arrangedSubviews.count == 2 else { return NSSize(width:200,height:130) }
-            let a = measure(split.arrangedSubviews[0]),b = measure(split.arrangedSubviews[1])
-            return split.isVertical ? NSSize(width:a.width+b.width+split.dividerThickness,height:max(a.height,b.height)) : NSSize(width:max(a.width,b.width),height:a.height+b.height+split.dividerThickness)
+    private func minimumSize(of view: NSView) -> NSSize {
+        if view === maximizedPlaceholder,let pane = maximizedPane { return pane.minimumPaneSize }
+        if let pane = view as? Pane { return pane.minimumPaneSize }
+        guard let split = view as? NSSplitView,split.arrangedSubviews.count == 2 else { return NSSize(width:200,height:130) }
+        let a = minimumSize(of:split.arrangedSubviews[0]),b = minimumSize(of:split.arrangedSubviews[1])
+        return split.isVertical ? NSSize(width:a.width+b.width+split.dividerThickness,height:max(a.height,b.height)) : NSSize(width:max(a.width,b.width),height:a.height+b.height+split.dividerThickness)
+    }
+    var minimumSize: NSSize { (maximizedLayout ?? root.subviews.first).map { minimumSize(of:$0) } ?? NSSize(width:200,height:130) }
+    /// Clamp against the entire child subtree so a nested pane cannot be crushed.
+    private func position(_ split: NSSplitView,fraction: Double) {
+        let children = split.arrangedSubviews
+        guard children.count == 2 else { return }
+        let length = (split.isVertical ? split.bounds.width : split.bounds.height)-split.dividerThickness
+        let a = minimumSize(of:children[0]),b = minimumSize(of:children[1])
+        let first = split.isVertical ? a.width : a.height,second = split.isVertical ? b.width : b.height
+        guard length >= first+second else { return }
+        split.setPosition(min(length-second,max(first,length*fraction)),ofDividerAt:0)
+        split.layoutSubtreeIfNeeded()
+    }
+    func resizePane(_ pane: Pane,width: Double?,height: Double?) throws {
+        guard panes.contains(where: { $0 === pane }),width != nil || height != nil else { throw Configuration.invalid("Choose --width-percent or --height-percent.") }
+        for fraction in [width,height].compactMap({ $0 }) { guard fraction.isFinite,(0.05...0.95).contains(fraction) else { throw Configuration.invalid("Pane percentages must be between 5 and 95.") } }
+        restoreSplitLayout(); root.layoutSubtreeIfNeeded(); applyRestoredGeometry()
+        func enclosing(vertical: Bool) -> (NSSplitView,Bool)? {
+            var child: NSView = pane
+            while let parent = child.superview, parent !== root {
+                if let split = parent as? NSSplitView,split.isVertical == vertical,split.arrangedSubviews.count == 2 { return (split,split.arrangedSubviews[0] === child) }
+                child = parent
+            }
+            return nil
         }
-        return (maximizedLayout ?? root.subviews.first).map(measure) ?? NSSize(width:200,height:130)
+        let horizontal = width == nil ? nil : enclosing(vertical:true),vertical = height == nil ? nil : enclosing(vertical:false)
+        guard width == nil || horizontal != nil,height == nil || vertical != nil else { throw Configuration.invalid("This pane has no split on the requested axis.") }
+        if let width,let (split,first) = horizontal { position(split,fraction:first ? width : 1-width) }
+        if let height,let (split,first) = vertical { position(split,fraction:first ? height : 1-height) }
+        changed?()
+    }
+    func equalPanes(axis: String = "both") throws {
+        guard ["both","width","height"].contains(axis) else { throw Configuration.invalid("Axis must be both, width or height.") }
+        restoreSplitLayout(); root.layoutSubtreeIfNeeded(); applyRestoredGeometry()
+        func weight(_ view: NSView,vertical: Bool) -> Double {
+            guard let split = view as? NSSplitView,split.arrangedSubviews.count == 2 else { return 1 }
+            let a = weight(split.arrangedSubviews[0],vertical:vertical),b = weight(split.arrangedSubviews[1],vertical:vertical)
+            return split.isVertical == vertical ? a+b : max(a,b)
+        }
+        func balance(_ view: NSView) {
+            guard let split = view as? NSSplitView,split.arrangedSubviews.count == 2 else { return }
+            if axis == "both" || (axis == "width") == split.isVertical {
+                let a = weight(split.arrangedSubviews[0],vertical:split.isVertical),b = weight(split.arrangedSubviews[1],vertical:split.isVertical)
+                position(split,fraction:a/(a+b))
+            }
+            split.arrangedSubviews.forEach(balance)
+        }
+        root.subviews.forEach(balance); changed?()
     }
     func savedTab() throws -> SavedTab {
         var leaves: [Pane] = []
@@ -740,6 +843,13 @@ final class Workspace {
         return pane
     }
     func bind(_ pane: Pane) {
+        pane.terminal.userInput = { [weak self,weak pane] data in
+            guard let self,let pane else { return }; self.broadcast(data,from:pane)
+        }
+        pane.terminal.userPaste = { [weak self,weak pane] text,submit in
+            guard let self,let pane,self.broadcastingInput,pane === self.active,self.inputPanes.contains(where: { $0 === pane }) else { return }
+            for target in self.inputPanes where target !== pane { target.terminal.sendPaneText(text,submit:submit) }
+        }
         pane.onFocus = { [weak self, weak pane] in guard let self, let pane else { return }; self.active = pane; self.highlight(); self.changed?() }
         pane.onBell = { [weak self] in self?.bell?() }
         pane.onClose = { [weak self, weak pane] in guard let pane else { return }; self?.closeRequested?(pane) }
@@ -825,7 +935,7 @@ final class Workspace {
         guard panes.count > 1, let index = panes.firstIndex(of:closing) else { return false }
         let wasActive = closing === active
         var container = closing.superview as? NSSplitView
-        closing.removeFromSuperview(); panes.removeAll { $0 === closing }
+        closing.removeFromSuperview(); panes.removeAll { $0 === closing }; closing.terminal.userInput = nil; closing.terminal.userPaste = nil
         while let split = container,split.arrangedSubviews.count < 2 {
             guard let parent = split.superview else { break }
             let replacedFrame = split.frame
@@ -851,7 +961,9 @@ final class Workspace {
         fit(root); root.layoutSubtreeIfNeeded()
         if wasActive { active.window?.makeFirstResponder(active.terminal) }; changed?(); return true
     }
-    func highlight() { for pane in panes { pane.setActive(pane === active); pane.showSplitControl(panes.count > 1) } }
+    func highlight() {
+        if inputPanes.count < 2 { broadcastingInput = false }
+        for pane in panes { pane.setActive(pane === active); pane.showSplitControl(panes.count > 1) } }
     func stop() { panes.forEach { $0.stop() } }
 }
 

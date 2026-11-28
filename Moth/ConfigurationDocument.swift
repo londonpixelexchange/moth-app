@@ -14,7 +14,12 @@ enum TOMLDocument {
             throw Configuration.invalid("TOML line \(error.source.begin.line), column \(error.source.begin.column): \(error.description)")
         }
     }
+    static func validateWriteDestination(_ url: URL) throws {
+        let validating = ["--self-test","--benchmark","--external-benchmark","--site-screenshots","--recovery-test-host"].contains { CommandLine.arguments.contains($0) }
+        guard !validating || !Configuration.isLivePreferences(url) else { throw Configuration.invalid("Validation cannot write to live Moth preferences. Use an isolated fixture.") }
+    }
     static func write(_ text: String, to url: URL) throws {
+        try validateWriteDestination(url)
         try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         try Data(text.utf8).write(to: url, options: .atomic)
     }
@@ -127,18 +132,40 @@ enum TOMLDocument {
             let start = try offset(source.begin), end = try offset(source.end)
             edits.append(Edit(range: NSRange(location: start, length: end-start), replacement: value(new)))
         }
+        let ownedDictionaries: [[String]] = [["typography","features"],["environment"],["advanced","environment"],["macros"]]
+        func copyTable(_ table: TOMLTable) -> TOMLTable {
+            let copy = TOMLTable(inline:true)
+            for name in table.keys {
+                if let child = table[name]?.table { copy[name] = copyTable(child) }
+                else { copy[name] = table[name] }
+            }
+            return copy
+        }
+        func removeOwnedValue(_ old: TOMLValueConvertible,path: [String]) throws {
+            if let table = old.table,!table.inline {
+                for name in table.keys { try removeOwnedValue(table[name]!,path:path+[name]) }
+                let start = try offset(old.tomlValue.source.begin)
+                let line = ns.lineRange(for:NSRange(location:start,length:0))
+                let header = ns.substring(with:line).trimmingCharacters(in:.whitespacesAndNewlines)
+                if header.hasPrefix("[") {
+                    var marker = try? parse(header+"\n__moth_deleted_table__ = true\n")
+                    for component in path { marker = marker?[component]?.table }
+                    if marker?["__moth_deleted_table__"]?.bool == true { edits.append(Edit(range:line,replacement:"")) }
+                }
+            } else {
+                let region = old.tomlValue.source
+                let start = try offset(region.begin),end = try offset(region.end)
+                let line = ns.lineRange(for:NSRange(location:start,length:end-start))
+                let trailing = ns.substring(with:NSRange(location:end,length:line.location+line.length-end)).trimmingCharacters(in:.whitespacesAndNewlines)
+                edits.append(Edit(range:line,replacement:trailing.hasPrefix("#") ? trailing+"\n" : ""))
+            }
+        }
         func visit(_ old: TOMLTable, _ new: TOMLTable, path: [String], source: TOMLSourceRegion?) throws {
             var missing: [String] = []
-            // This dictionary is owned by the feature controls: absence means
-            // inherit the font default, rather than retain an old override.
-            if [["typography","features"],["environment"],["advanced","environment"]].contains(path) {
-                for name in old.keys where new[name] == nil {
-                    let region = old[name]!.tomlValue.source
-                    let start = try offset(region.begin), end = try offset(region.end)
-                    let line = ns.lineRange(for:NSRange(location:start,length:end-start))
-                    let trailing = ns.substring(with:NSRange(location:end,length:line.location+line.length-end)).trimmingCharacters(in:.whitespacesAndNewlines)
-                    edits.append(Edit(range:line,replacement:trailing.hasPrefix("#") ? trailing+"\n" : ""))
-                }
+            // Managed dictionary entries must disappear from disk when removed
+            // in Settings. Preserve unknown fields elsewhere in the document.
+            if ownedDictionaries.contains(path) {
+                for name in old.keys where new[name] == nil { try removeOwnedValue(old[name]!,path:path+[name]) }
             }
             for name in new.keys.sorted() {
                 let next = new[name]!
@@ -146,7 +173,11 @@ enum TOMLDocument {
                     if let left = previous.table, let right = next.table {
                         if left.inline {
                             let copy = TOMLTable(inline: true)
-                            if ![["typography","features"],["environment"],["advanced","environment"]].contains(path+[name]) { for key in left.keys { copy[key] = left[key] } }
+                            let managed = ownedDictionaries.contains(path+[name])
+                            for key in left.keys where !managed || right[key] != nil {
+                                if let child = left[key]?.table { copy[key] = copyTable(child) }
+                                else { copy[key] = left[key] }
+                            }
                             merge(into: copy, from: right); try replacement(previous, copy)
                         } else { try visit(left, right, path: path+[name], source: previous.tomlValue.source) }
                     } else { try replacement(previous, next) }

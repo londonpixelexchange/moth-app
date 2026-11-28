@@ -229,8 +229,8 @@ extension App {
         do { try saveSettings(candidate,profileID:active?.profileID) } catch { showError(error) }
     }
     @objc func newProfileWindow(_ sender: NSMenuItem) { openWindow(profileID:sender.representedObject as? String) }
-    func openWindow(profileID: String?) {
-        let controller = TerminalWindowController(application:self,profileID:profileID)
+    func openWindow(profileID: String?,directory: String? = nil) {
+        let controller = TerminalWindowController(application:self,profileID:profileID,initialDirectory:directory)
         windows.append(controller); controller.window?.setFrameOrigin(NSPoint(x:120+(windows.count-1)%6*28,y:100+(windows.count-1)%6*28))
         controller.presentAndFocus()
     }
