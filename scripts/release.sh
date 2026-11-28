@@ -30,6 +30,7 @@ build)
   "CODE_SIGN_IDENTITY=$IDENTITY" ENABLE_HARDENED_RUNTIME=YES CODE_SIGN_INJECT_BASE_ENTITLEMENTS=NO \
   OTHER_CODE_SIGN_FLAGS=--timestamp
  ditto "$ROOT/Build/SignedDerivedData/Build/Products/Release/Moth.app" "$APP"
+ "$ROOT/scripts/sign-app.sh" "$APP" "$IDENTITY"
  codesign --verify --deep --strict --verbose=2 "$APP"
  codesign -d --verbose=4 "$APP" 2> "$RELEASE/signature.txt"
  /usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$APP/Contents/Info.plist"
