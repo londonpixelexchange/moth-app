@@ -24,10 +24,6 @@ with tempfile.TemporaryDirectory(prefix='moth-control-test-', dir='/private/tmp'
     executable = root / 'moth'
     executable.symlink_to(fixture / 'Contents/MacOS/Moth')
     endpoint = root / 'control.sock'
-    (root / 'bin').mkdir()
-    mock_mosh = root / 'bin/mosh'
-    mock_mosh.write_text("#!/bin/sh\nprintf '\\nMOCK_TASK:%s\\n' \"$5\"\n")
-    mock_mosh.chmod(0o700)
     (root / 'config.toml').write_text("""shell = '/bin/sh'
 closeOnExit = false
 showLayoutsOnLaunch = false
@@ -40,8 +36,6 @@ checkAtLaunch = false
 [advanced.environment]
 PS1 = 'control$ '
 """)
-    with (root / 'config.toml').open('a') as config:
-        config.write('PATH = ' + json.dumps(str(root / 'bin') + ':' + os.environ.get('PATH', '/usr/bin:/bin')) + '\n')
     launch = subprocess.Popen(['/usr/bin/open', '-n', '-W', str(fixture), '--stdout', str(root / 'stdout.log'), '--stderr', str(root / 'stderr.log'), '--env', f'MOTH_CONFIG_PATH={root / "config.toml"}', '--env', f'MOTH_TEST_CONTROL_SOCKET={endpoint}', '--args', '--self-test', '--pane-control-host'])
     pid = None
     cold_pid = None
@@ -156,17 +150,7 @@ PS1 = 'control$ '
             reply = subprocess.run([str(executable), 'get-text', '--pane', cold_pane], env=cold_env, capture_output=True, text=True, check=True, timeout=8)
             return json.loads(reply.stdout)['text']
         wait(lambda: directory_matches(cold_output(), 'COLD_DIRECTORY:'), 'Cold-launched window did not start in caller directory')
-        # Exercise the documented mosh workflow with a local mock executable.
-        # No remote hosts or credentials are touched by this test.
-        tasks = ['echo task-one', "echo '$HOME'; echo '$(false)'", 'echo task-three']
-        example = Path(__file__).resolve().parent / 'examples/launch-mosh-layout.py'
-        recipe = subprocess.run([sys.executable, '-B', str(example), '--moth', str(executable), '--socket', str(endpoint), '--layout', 'Control Fixture', '--ready-text', 'control$ ', '--host', 'fixture-host', *[value for task in tasks for value in ('--task', task)]], capture_output=True, text=True, timeout=45)
-        assert recipe.returncode == 0, recipe.stderr
-        launched = [line.split(': ', 1)[0] for line in recipe.stdout.splitlines()]
-        assert len(launched) == len(tasks)
-        for pane, task in zip(launched, tasks):
-            wait(lambda p=pane, t=task: ('MOCK_TASK:' + t) in output(p).replace('\n', ''), 'Mosh workflow lost or evaluated remote task arguments')
-        print('Pane control: cross-process targeting, real PTYs, resize, equal panes, focus, layouts, environment, validation, concurrent clients and mosh workflows passed')
+        print('Pane control: targeting, resize, equal panes, focus, layouts, directory launches and validation passed')
     finally:
         if not cold_pid and (root / 'cold/host.json').exists():
             cold_pid = json.loads((root / 'cold/host.json').read_text())['pid']

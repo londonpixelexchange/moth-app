@@ -11,7 +11,7 @@
 - Send text and supported control keys to a specific pane, or broadcast typing, paste and macros to live panes in the current tab with a visible indicator.
 - Script pane splits, focus, resizing and `equal-panes` for widths, heights or both.
 - Detach named sessions explicitly and reattach through the Shell menu or CLI. Detached shells and jobs keep running across ordinary app quits.
-- List and restore saved layouts, with a mosh automation example for different tasks in each pane.
+- List and restore saved layouts and address the new panes by their returned IDs.
 - A [complete CLI and session guide](docs/command-line-and-sessions.md), including setup, update behaviour, examples and operational limits.
 
 ### Fixed

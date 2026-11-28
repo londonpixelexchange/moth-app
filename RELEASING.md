@@ -20,5 +20,5 @@ Version tags cannot be moved or deleted.
 ## Release documentation
 
 Keep the [CLI and session guide](docs/command-line-and-sessions.md), bundled
-release notes, changelog, website documentation and downloadable examples aligned
+release notes, changelog, website documentation aligned
 with each release. Inspect the rendered public documentation before publishing.

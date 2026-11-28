@@ -202,41 +202,24 @@ Reattachment connects to the original shell and replays recorded terminal output
 
 Replay history is bounded, so very old output can be missing after a session produces enough output. If a helper has ended or the Mac restarted, a detached entry may remain but reattachment will fail. Use **End Session…** or `end-session` to remove that unavailable entry.
 
-## Restore a layout and start different mosh tasks
+## Run commands in a saved layout
 
-Use the features for different parts of the workflow:
-
-| Feature | Purpose |
-| --- | --- |
-| Saved layout | Creates a window, tabs and split panes with fresh shells. |
-| Pane control | Sends a particular command to a particular shell. |
-| Macro | Replays text or recorded keys in the selected pane; it does not wait for a remote prompt. |
-| Detached session | Keeps an existing shell and its jobs running so they can be resumed later. |
-| Startup script | Coordinates layout restoration, readiness and different tasks for each pane. |
-
-Save a three-pane window using **Window → Save Window Layout…** and name it **Remote work**. The [mosh example script](../scripts/examples/launch-mosh-layout.py) restores that layout, waits for the local shells, and starts one remote task per pane:
-
-```sh
-python3 scripts/examples/launch-mosh-layout.py --layout 'Remote work' --host user@example.com \
-  --task 'cd ~/project && exec htop' \
-  --task 'cd ~/project && exec tail -f app.log' \
-  --task 'cd ~/project && exec "$SHELL" -l'
-```
-
-The example is a standalone Python 3 script in the source repository. Run the command above from the repository root, or use the path where you saved the script. Adjust the remote paths and programs for your host. Mosh must be installed locally and on the remote host, and normal SSH authentication must work.
-
-Supply exactly one `--task` per pane, in tab and layout order. The script uses the IDs returned by `restore-layout`. It waits for local shell integration's input-prompt signal, with a default timeout of 30 seconds. If shell integration is disabled or unsupported, supply `--ready-text` with a known local prompt. `--timeout` changes the wait, `--moth` selects an app executable, and `--socket` selects its endpoint.
-
-Each task is passed to mosh as its remote startup command. It runs after mosh's connection setup rather than being typed after a guessed delay. Authentication remains interactive where needed. Moth does not automate passwords or determine when an arbitrary remote application is ready for subsequent input.
-
-Running the script again creates fresh shells and launches the tasks again. To continue jobs that are already running, reattach their detached sessions instead.
-
-For individual layout operations:
+Save a window arrangement using **Window → Save Window Layout…**. List and restore it from the CLI:
 
 ```sh
 moth list-layouts
-moth restore-layout --name 'Remote work'
+moth restore-layout --name 'Work'
 ```
+
+Restoring a layout creates fresh shells. The response contains the new pane IDs in tab and layout order. Use those IDs with `send-text` to start a different command in each pane:
+
+```sh
+moth send-text --pane PANE_ID --submit -- 'pwd'
+```
+
+Scripts should check each command's exit status and use the returned IDs. `list-panes` reports `available` and `atPrompt`; shell integration identifies local input prompts. Applications running inside a pane may need their own readiness checks.
+
+Macros replay text or recorded keys in the active pane. CLI commands can address individual panes. Detached sessions preserve existing shells and jobs; restoring a saved layout starts new ones.
 
 ## Troubleshooting
 
@@ -250,7 +233,6 @@ moth restore-layout --name 'Remote work'
 | Detach Session is disabled | Wait for restoration to finish, or enable session persistence and create a new session. Exited or direct sessions cannot be detached. |
 | Reattachment is unavailable | The helper may have ended or the Mac restarted. Remove the stale detached entry using End Session. |
 | A resize fails or stops short | Check that a split exists on that axis and that minimum pane sizes permit the request. |
-| The mosh example times out | Confirm local shell integration is enabled, or supply a known local `--ready-text`; check the saved layout and task count. |
 | A remote job already exists | Reattach it instead of launching the startup script again. |
 
 The control interface uses a local socket restricted to your user account. Requests are bounded to 1 MiB of JSON; use it for commands and interaction rather than file transfer.

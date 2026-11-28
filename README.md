@@ -108,11 +108,9 @@ closing an attached pane ends its session. No session survives a Mac restart.
 The [guide](docs/command-line-and-sessions.md#detach-and-reattach-a-session)
 explains how detaching, quitting and crash recovery differ.
 
-For layout startup automation, the
-[mosh example](scripts/examples/launch-mosh-layout.py) restores a saved layout,
-waits for local prompts and starts a different remote task in each pane.
-[Follow the walkthrough](docs/command-line-and-sessions.md#restore-a-layout-and-start-different-mosh-tasks)
-for prerequisites, task order and authentication behaviour. The example is a standalone Python script.
+Use `moth list-layouts` and `moth restore-layout --name 'Work'` to open a saved
+arrangement with fresh shells. Use the returned pane IDs to send commands to
+individual panes. See [layout automation](docs/command-line-and-sessions.md#run-commands-in-a-saved-layout).
 
 These capabilities follow the definitions in
 [Terminal Trove's feature guide](https://terminaltrove.com/compare/terminals/#feature-guide).
