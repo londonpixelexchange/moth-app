@@ -1224,6 +1224,12 @@ enum ShellIntegration {
                 ZDOTDIR=$MOTH_INTEGRATION_DIR
                 """#)
                 try write(".zshrc",#"""
+                # /etc/zshrc runs before this wrapper and derives HISTFILE from
+                # the temporary ZDOTDIR. Restore only that default; the user's
+                # configuration below can still choose a different history file.
+                if [[ $HISTFILE == "$MOTH_INTEGRATION_DIR/.zsh_history" ]]; then
+                  HISTFILE=$MOTH_ORIGINAL_ZDOTDIR/.zsh_history
+                fi
                 ZDOTDIR=$MOTH_ORIGINAL_ZDOTDIR
                 [[ -r $ZDOTDIR/.zshrc ]] && source "$ZDOTDIR/.zshrc"
                 if [[ -o interactive ]]; then
