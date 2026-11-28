@@ -4060,7 +4060,7 @@ private final class FeatureIntegrationChecks {
     }
     func waitForPrompt(_ pane: Pane,remaining: Int) {
         if pane.terminal.getTerminal().shellState == .input {
-            let historyProbe = probeShell == "Zsh" ? "; printf 'history-file:%s\\n' \"$HISTFILE\"; fc -ln 1" : ""
+            let historyProbe = probeShell == "Zsh" ? "; [[ $HISTFILE == $HOME/.zsh_history ]] && printf 'history-location-correct\\n'; fc -ln 1" : ""
             pane.terminal.sendUserText("printf 'sentinel:%s:%s\\n' \"$MOTH_STARTUP_SENTINEL\" \"$MOTH_ENV_SENTINEL\"\(historyProbe); false\r")
             waitForCommand(pane,remaining:100); return
         }
@@ -4073,7 +4073,7 @@ private final class FeatureIntegrationChecks {
             checks["automatic\(probeShell)PreservesUserStartup"] = pane.terminal.getTerminal().lastCommandOutput()?.contains("sentinel:loaded:loaded") == true
             if probeShell == "Zsh" {
                 let output = pane.terminal.getTerminal().lastCommandOutput() ?? ""
-                checks["automaticZshPreservesHistoryFile"] = output.contains("history-file:"+directory.appendingPathComponent(".zsh_history").path)
+                checks["automaticZshPreservesHistoryFile"] = output.contains("history-location-correct")
                 checks["automaticZshLoadsExistingHistory"] = output.contains(historySentinel)
             }
             if checks["automatic\(probeShell)PreservesUserStartup"] != true {
