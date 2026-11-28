@@ -1157,6 +1157,19 @@ enum SelfTest {
     }
 
     static func bellChecks(into checks: inout [String: Bool]) {
+        checks["allBundledMothAlertsDecode"] = BellSounds.moth.count == 54 && BellSounds.moth.allSatisfy { BellSounds.sound(for:$0.id)?.duration ?? 0 > 0 }
+        checks["bellSoundIdentifiersAreUnique"] = Set((BellSounds.system+BellSounds.moth).map(\.id)).count == BellSounds.system.count+BellSounds.moth.count
+        if let first = BellSounds.moth.first {
+            var bundled = Configuration(); bundled.bell.sound = first.id; bundled.bell.mode = "sound"; bundled.bell.volume = 0
+            let player = Pane(config:bundled,start:false); player.terminal.feed(text:"\u{7}")
+            checks["bundledBellUsesConfiguredVolume"] = player.bellSound != nil && player.bellSound?.volume == 0
+            player.bellSound?.stop()
+            let path = Configuration.url.deletingLastPathComponent().appendingPathComponent("bundled-bell.toml")
+            do { try bundled.validate(); try Configuration.save(bundled,to:path); checks["bundledBellIDRoundTrips"] = try Configuration.load(from:path).bell.sound == first.id }
+            catch { checks["bundledBellIDRoundTrips"] = false }
+        } else { checks["bundledBellUsesConfiguredVolume"] = false; checks["bundledBellIDRoundTrips"] = false }
+        var missingSound = Configuration(); missingSound.bell.sound = "moth:missing-alert"
+        do { try missingSound.validate(); checks["missingBundledBellRejected"] = false } catch { checks["missingBundledBellRejected"] = true }
         var config = Configuration(); config.bell.mode = "visual"; config.bell.color = "123456"
         let visual = Pane(config: config, start: false)
         visual.terminal.feed(text: "\u{7}")
@@ -1373,6 +1386,23 @@ enum SelfTest {
         checks["commandCommaOpensSettingsNotConfigEditor"] = commaItems.count == 1 && commaItems.first?.title == "Settings…" && commaItems.first?.action == #selector(App.showSettings(_:)) && allItems.first(where: { $0.action == #selector(App.editConfig(_:)) })?.keyEquivalent == ""
         let picker = AppearancePanel(application:app)
         app.appearancePanel = picker
+        if let sound = picker.fields["bell.sound"] as? NSPopUpButton {
+            let savedBell = app.config.bell.sound
+            let identifiers = sound.itemArray.compactMap { $0.representedObject as? String }
+            checks["bellDropdownContainsSystemAndMothGroups"] = ["macOS","Moth"].allSatisfy { title in sound.itemArray.contains { $0.title == title && !$0.isEnabled && $0.representedObject == nil } } && (BellSounds.system+BellSounds.moth).allSatisfy { identifiers.contains($0.id) }
+            checks["bellDropdownRetainsConfiguredSelection"] = sound.selectedItem?.representedObject as? String == savedBell
+            if let first = BellSounds.moth.first,let index = sound.itemArray.firstIndex(where: { ($0.representedObject as? String) == first.id }) {
+                sound.selectItem(at:index); _ = NSApp.sendAction(sound.action!,to:sound.target,from:sound)
+                checks["bellDropdownPersistsMothSelection"] = app.config.bell.sound == first.id && (try? Configuration.load(from:Configuration.url).bell.sound) == first.id
+            } else { checks["bellDropdownPersistsMothSelection"] = false }
+            if let custom = BellSounds.system.first?.fileURL.path {
+                _ = picker.commit { $0.bell.sound = custom }
+                checks["bellDropdownRetainsCustomSoundFile"] = sound.selectedItem?.representedObject as? String == custom && sound.itemArray.contains { $0.title == "Custom" && !$0.isEnabled }
+            } else { checks["bellDropdownRetainsCustomSoundFile"] = false }
+            _ = picker.commit { $0.bell.sound = savedBell }
+        } else {
+            for key in ["bellDropdownContainsSystemAndMothGroups","bellDropdownRetainsConfiguredSelection","bellDropdownPersistsMothSelection","bellDropdownRetainsCustomSoundFile"] { checks[key] = false }
+        }
         picker.window?.contentView?.layoutSubtreeIfNeeded()
         checks["oneAppearanceMenuIncludesBackground"] = view?.items.filter { $0.title == "Settings…" }.count == 1 && view?.items.contains(where: { $0.title == "Dynamic Backgrounds…" }) == false && picker.pages["Background"] != nil
         checks["themeSelectionHasTick"] = picker.paletteButtons.count == Configuration.themeNames.count && picker.paletteButtons.filter { $0.state == .on }.count == 1

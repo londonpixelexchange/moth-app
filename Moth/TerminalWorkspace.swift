@@ -405,7 +405,7 @@ final class Pane: NSView, LocalProcessTerminalViewDelegate {
         lastBell = CACurrentMediaTime()
         if ["sound","both"].contains(bellConfig.mode) {
             bellSound?.stop()
-            bellSound = bellConfig.sound.hasPrefix("/") ? NSSound(contentsOfFile: bellConfig.sound, byReference: true) : NSSound(named: NSSound.Name(bellConfig.sound))?.copy() as? NSSound
+            bellSound = BellSounds.sound(for:bellConfig.sound)
             bellSound?.volume = Float(bellConfig.volume); bellSound?.play()
         }
         if ["visual","both"].contains(bellConfig.mode) {

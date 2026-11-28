@@ -5,6 +5,10 @@
 	objectVersion = "56";
 	archiveVersion = "1";
 	objects = {
+        A02C00000000000000000001 = { isa = PBXFileReference; path = BellSounds.swift; lastKnownFileType = sourcecode.swift; sourceTree = "<group>"; };
+        A02C00000000000000000002 = { isa = PBXBuildFile; fileRef = A02C00000000000000000001; };
+        A02C00000000000000000003 = { isa = PBXFileReference; path = "Resources/Bell Sounds"; lastKnownFileType = folder; sourceTree = "<group>"; };
+        A02C00000000000000000004 = { isa = PBXBuildFile; fileRef = A02C00000000000000000003; };
         A02A00000000000000000001 = { isa = PBXFileReference; path = ManualPages.swift; lastKnownFileType = sourcecode.swift; sourceTree = "<group>"; };
         A02A00000000000000000002 = { isa = PBXBuildFile; fileRef = A02A00000000000000000001; };
         A02900000000000000000001 = {
@@ -247,6 +251,7 @@
 			path = "Moth";
 			isa = "PBXGroup";
 			children = (
+                "A02C00000000000000000001", "A02C00000000000000000003",
                 "A02700000000000000000001", "A02A00000000000000000001",
                 "A02000000000000000000003",
                 "A02000000000000000000005",
@@ -351,6 +356,7 @@
 			isa = "PBXResourcesBuildPhase";
 			buildActionMask = "2147483647";
 			files = (
+                "A02C00000000000000000004",
                 "A01A00000000000000000001",
                 "A01A00000000000000000002",
                 "A01A00000000000000000003",
@@ -388,6 +394,7 @@
 			isa = "PBXSourcesBuildPhase";
 			buildActionMask = "2147483647";
 			files = (
+                "A02C00000000000000000002",
                 "A02700000000000000000002", "A02A00000000000000000002",
                 "A02000000000000000000004",
                 "A02000000000000000000006",

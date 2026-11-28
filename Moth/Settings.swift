@@ -654,9 +654,44 @@ final class AppearancePanel: NSWindowController, NSTextFieldDelegate, NSTableVie
         let page = page("Bell")
         choice("bell.mode","Notification",\.bell.mode,[("Off","off"),("Visual","visual"),("Sound","sound"),("Visual and sound","both")],in:page)
         choice("bell.style","Visual effect",\.bell.style,[("Pane border","border"),("Soft flash","flash"),("Window border","window-border")],in:page)
-        _ = text("bell.sound","Sound name or file",get:{$0.bell.sound},set:{$0.bell.sound = $1},in:page)
+        let sound = NSPopUpButton(); register("bell.sound",sound); sound.setAccessibilityLabel("Bell sound")
+        sound.menu?.autoenablesItems = false
+        action(sound) { [weak self,weak sound] _ in
+            guard let self,let id = sound?.selectedItem?.representedObject as? String else { return }
+            self.commit { $0.bell.sound = id }
+        }
+        refreshers.append { [weak self,weak sound] in
+            guard let self,let sound else { return }
+            let selected = self.settingsConfig.bell.sound
+            sound.removeAllItems()
+            func addGroup(_ title: String) {
+                if sound.numberOfItems > 0 { sound.menu?.addItem(.separator()) }
+                let item = NSMenuItem(title:title,action:nil,keyEquivalent:""); item.isEnabled = false
+                sound.menu?.addItem(item)
+            }
+            func addSound(_ title: String,id: String,tooltip: String? = nil) {
+                // Different groups or a custom file can share a display name.
+                // Menu-item identifiers, rather than titles, select the sound.
+                let item = NSMenuItem(title:title,action:nil,keyEquivalent:"")
+                item.representedObject = id; item.indentationLevel = 1; item.toolTip = tooltip
+                sound.menu?.addItem(item)
+            }
+            for group in BellSounds.groups where !group.choices.isEmpty {
+                addGroup(group.title)
+                for choice in group.choices {
+                    addSound(choice.title,id:choice.id)
+                }
+            }
+            if !sound.itemArray.contains(where: { ($0.representedObject as? String) == selected }) {
+                addGroup("Custom")
+                let title = selected.hasPrefix("/") ? URL(fileURLWithPath:selected).lastPathComponent : selected
+                addSound(title.isEmpty ? "No sound configured" : title,id:selected,tooltip:selected)
+            }
+            sound.selectItem(at:sound.itemArray.firstIndex { ($0.representedObject as? String) == selected } ?? -1)
+        }
+        row("Sound",sound,in:page)
         page.addArrangedSubview(button("Choose Sound File…") { [weak self] in self?.chooseFile(audio:true) { url in self?.commit { $0.bell.sound = url.path } } })
-        note("Use a system sound name such as Glass or Ping, or choose an audio file.",in:page)
+        note("Choose a macOS alert, a Moth sound, or your own audio file.",in:page)
         slider("bell.volume","Volume",\.bell.volume,range:0...1,in:page)
         slider("bell.intensity","Visual strength",\.bell.intensity,range:0...1,in:page)
         number("bell.duration","Duration (seconds)",range:0.08...1,get:{$0.bell.duration},set:{$0.bell.duration = $1},in:page)

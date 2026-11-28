@@ -508,8 +508,8 @@ struct Configuration: Codable {
             throw Self.invalid("Cursor shape: block, underline, or bar. Animation: blink, breathe, or noblink. Period: 0.2–5 seconds.")
         }
         guard ["off","visual","sound","both"].contains(bell.mode), Self.bellStyles.contains(bell.style), (0...1).contains(bell.intensity), (1...12).contains(bell.thickness), (0...1).contains(bell.volume), (0.08...1).contains(bell.duration), bell.color.isEmpty || Self.validHex(bell.color),
-              (bell.sound.hasPrefix("/") ? NSSound(contentsOfFile: bell.sound, byReference: true) != nil : NSSound(named: NSSound.Name(bell.sound)) != nil) else {
-            throw Self.invalid("Bell mode: off, visual, sound, or both. Style: border, flash, or window-border; intensity 0–1; thickness 1–12 points. Use a system sound name or absolute audio file path, volume 0–1, duration 0.08–1 seconds, and an optional six-digit colour.")
+              BellSounds.sound(for:bell.sound) != nil else {
+            throw Self.invalid("Bell mode: off, visual, sound, or both. Style: border, flash, or window-border; intensity 0–1; thickness 1–12 points. Use a macOS sound name, a bundled Moth sound, or an absolute audio file path, volume 0–1, duration 0.08–1 seconds, and an optional six-digit colour.")
         }
         guard closeConfirmation.ignorePrograms.count <= 128, closeConfirmation.ignorePrograms.allSatisfy({ !$0.isEmpty && !$0.contains("*") && !$0.contains("?") && (!$0.contains("/") || $0.hasPrefix("/")) && !$0.unicodeScalars.contains(where: { $0.value < 32 }) }) else {
             throw Self.invalid("Close confirmation exceptions must be exact program names or absolute executable paths, without wildcards.")
