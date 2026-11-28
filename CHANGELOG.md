@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.29.1
+
+### Fixed
+
+- Shell integration loads the existing zsh command history and preserves custom history paths.
+
 ## 0.29.0
 
 ### Added

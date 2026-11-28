@@ -11,6 +11,7 @@ if [[ ! -x "$ROOT/Build/Moth.app/Contents/MacOS/Moth" ]]; then "$ROOT/build.sh";
 "$ROOT/test-app.sh" --features-only
 "$ROOT/test-app.sh" --renderer-queue-only
 "$ROOT/test-app.sh" --updates-only
+python3 -B "$ROOT/scripts/test-shell-integration.py"
 python3 -B "$ROOT/scripts/test-updates.py"
 python3 -B "$ROOT/scripts/test-benchmark-comparison.py"
 python3 -B "$ROOT/scripts/test-terminal-comparison.py"
