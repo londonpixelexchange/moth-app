@@ -136,6 +136,8 @@ open class TerminalView: NSView, NSTextInputClient, NSUserInterfaceValidations, 
 
     var selection: SelectionService!
     private var scroller: NSScroller!
+    private var outputUpdateDepth = 0
+    private var pendingScrollerUpdate = false
     
     // Attribute dictionary, maps a console attribute (color, flags) to the corresponding dictionary
     // of attributes for an NSAttributedString
@@ -184,7 +186,123 @@ open class TerminalView: NSView, NSTextInputClient, NSUserInterfaceValidations, 
     public var pressAndHoldShowsAccentMenu = false
     private var repeatableTextKey: (keyCode: UInt16, text: String)?
     private var keyDownCode: UInt16?
-    private var isComposing = false
+    var isComposing = false
+    var metalCaptureStyleGeneration: UInt64 = 0
+    private let metalControllerLock = NSLock()
+    private var storedMetalRenderController: MetalRenderController?
+    // Diagnostics may read counters off-main while main detaches a view. Take
+    // a strong controller snapshot under a lock before reading its own stats.
+    var metalRenderController: MetalRenderController? {
+        get {
+            metalControllerLock.lock();defer { metalControllerLock.unlock() }
+            return storedMetalRenderController
+        }
+        set {
+            precondition(Thread.isMainThread)
+            metalControllerLock.lock()
+            let retired = storedMetalRenderController
+            storedMetalRenderController = newValue
+            metalControllerLock.unlock()
+            withExtendedLifetime(retired) {}
+        }
+    }
+    var lineRenderCache: [ObjectIdentifier:CachedViewLine] = [:]
+    private var metalUnavailable = false
+    private var metalNeedsNativeRecovery = false
+    private var metalLifecycleObservers: [NSObjectProtocol] = []
+    private struct MetalVisibilityState: Equatable {
+        let attached: Bool
+        let visible: Bool
+        let occluded: Bool
+        let miniaturized: Bool
+        let hidden: Bool
+        let applicationHidden: Bool
+        let scale: CGFloat
+        let screen: ObjectIdentifier?
+    }
+    private var metalVisibilityState: MetalVisibilityState?
+    public var usesGPU = true {
+        didSet {
+            guard usesGPU != oldValue else { return }
+            invalidateRendererVisibility()
+            metalNeedsNativeRecovery = false
+            if !usesGPU { metalRenderController?.layer.isHidden = true }
+        }
+    }
+    /// Invalidates pending/in-flight commit eligibility while retaining the
+    /// completed image. Call before an origin-only window visibility animation.
+    public func invalidateRendererVisibility() {
+        precondition(Thread.isMainThread)
+        metalRenderController?.invalidate()
+        needsDisplay = true
+    }
+    private var metalDisplayVisible: Bool {
+        guard let window else { return false }
+        return window.isVisible && !window.isMiniaturized && window.occlusionState.contains(.visible) &&
+            !isHiddenOrHasHiddenAncestor && !(NSApp?.isHidden ?? false)
+    }
+    private func prepareMetalController(offscreen: Bool) -> MetalRenderController? {
+        precondition(Thread.isMainThread)
+        guard usesGPU,!metalUnavailable,let layer,window != nil,!commandActive,
+              offscreen || metalDisplayVisible else { return nil }
+        if metalNeedsNativeRecovery { metalNeedsNativeRecovery = false;return nil }
+        if metalRenderController == nil {
+            guard let controller = MetalRenderController() else { metalUnavailable = true;return nil }
+            controller.didFail = { [weak self,weak controller] in
+                guard let self,let controller,self.metalRenderController === controller else { return }
+                self.metalNeedsNativeRecovery = true
+                controller.layer.isHidden = true
+                self.needsDisplay = true
+            }
+            metalRenderController = controller
+            layer.addSublayer(controller.layer);caretView?.layer?.zPosition = 10
+        }
+        return metalRenderController
+    }
+    /// Captures an exact GPU-rendered terminal surface, excluding chrome/caret.
+    public func gpuFrameImage(offscreen: Bool = false) -> CGImage? {
+        guard let controller = prepareMetalController(offscreen:offscreen) else { return nil }
+        return controller.image(self,offscreen:offscreen)
+    }
+    public var gpuPresentedFrames: Int { metalRenderController?.statistics.presentedFrames ?? 0 }
+    public var gpuRenderedFrames: Int { metalRenderController?.statistics.renderedFrames ?? 0 }
+    public var gpuRasterizedMasks: Int { metalRenderController?.statistics.rasterizedMasks ?? 0 }
+    public var gpuAtlasGrowths: Int { metalRenderController?.statistics.atlasGrowths ?? 0 }
+    public var gpuAtlasBytes: Int { metalRenderController?.statistics.atlasBytes ?? 0 }
+    public var gpuDrawBatches: Int { metalRenderController?.statistics.drawBatches ?? 0 }
+    public var gpuRasterizedRows: Int { metalRenderController?.statistics.rasterizedRows ?? 0 }
+    public var gpuLastSubmissionSeconds: Double { metalRenderController?.statistics.lastSubmissionSeconds ?? 0 }
+    public var gpuLastDrawableWaitSeconds: Double { metalRenderController?.statistics.lastDrawableWaitSeconds ?? 0 }
+    public var gpuLastDeviceSeconds: Double? { metalRenderController?.statistics.lastDeviceSeconds }
+    /// One lock-backed snapshot. GPU completion age is separate from actual
+    /// display presentation; exact capture/wait barriers do not inflate normals.
+    public var gpuFrameQueueStatistics: [String:UInt64] {
+        guard let stats = metalRenderController?.queueStatistics else { return [:] }
+        return [
+            "acceptedNormalFrames":stats.acceptedNormalFrames,"committedNormalFrames":stats.committedNormalFrames,
+            "completedNormalFrames":stats.completedNormalFrames,"coalescedNormalFrames":stats.coalescedNormalFrames,
+            "discardedNormalFrames":stats.discardedNormalFrames,"supersededByBarrierFrames":stats.supersededByBarrierFrames,
+            "failedNormalFrames":stats.failedNormalFrames,"acceptedBarriers":stats.acceptedBarriers,
+            "completedBarriers":stats.completedBarriers,"activeCount":UInt64(stats.activeCount),
+            "pendingCount":UInt64(stats.pendingCount),"maximumActiveCount":UInt64(stats.maximumActiveCount),
+            "maximumPendingCount":UInt64(stats.maximumPendingCount),"retainedByteCount":UInt64(stats.retainedByteCount),
+            "maximumRetainedByteCount":UInt64(stats.maximumRetainedByteCount),
+            "lastCompletionAgeNanoseconds":stats.lastCompletionAgeNanoseconds,
+            "maximumCompletionAgeNanoseconds":stats.maximumCompletionAgeNanoseconds,
+            "lastAcceptedNormalIdentifier":stats.lastAcceptedNormalIdentifier,
+            "lastAcceptedNormalCapturedAtNanoseconds":stats.lastAcceptedNormalCapturedAtNanoseconds,
+            "lastCompletedNormalIdentifier":stats.lastCompletedNormalIdentifier,
+            "lastCompletedNormalCapturedAtNanoseconds":stats.lastCompletedNormalCapturedAtNanoseconds
+        ]
+    }
+    /// Waiting/capture are exact barriers; ordinary display admission may be
+    /// asynchronous and never reports GPU completion merely because accepted.
+    @discardableResult public func renderGPUFrame(waitForCompletion: Bool = false,offscreen: Bool = false) -> Bool {
+        guard let controller = prepareMetalController(offscreen:offscreen) else { return false }
+        let success = controller.render(self,waitForCompletion:waitForCompletion,offscreen:offscreen)
+        if !offscreen { controller.layer.isHidden = !success }
+        return success
+    }
 
     /// The font to use to render the terminal
     public var font: NSFont {
@@ -237,17 +355,27 @@ open class TerminalView: NSView, NSTextInputClient, NSUserInterfaceValidations, 
     
     func startDisplayUpdates ()
     {
-        // Not used on Mac
+        // A PTY chunk may scroll thousands of lines. Preserve the model and
+        // delegate events while applying AppKit scrollbar geometry only once,
+        // after selection restoration and the complete chunk have settled.
+        outputUpdateDepth += 1
     }
     
     func suspendDisplayUpdates()
     {
-        // Not used on Mac
+        precondition(outputUpdateDepth > 0)
+        outputUpdateDepth -= 1
+        if outputUpdateDepth == 0 && pendingScrollerUpdate {
+            pendingScrollerUpdate = false
+            updateScroller()
+        }
     }
     
     var becomeMainObserver, resignMainObserver: NSObjectProtocol?
     
     deinit {
+        metalRenderController?.close()
+        for observer in metalLifecycleObservers { NotificationCenter.default.removeObserver(observer) }
         if let becomeMainObserver {
             NotificationCenter.default.removeObserver (becomeMainObserver)
         }
@@ -375,11 +503,12 @@ open class TerminalView: NSView, NSTextInputClient, NSUserInterfaceValidations, 
     }
     
     /// Controls weather to use high ansi colors, if false terminal will use bold text instead of high ansi colors
-    public var useBrightColors: Bool = true
+    public var useBrightColors: Bool = true { didSet { if oldValue != useBrightColors { resetCaches(); needsDisplay = true } } }
 
     /// When true, block element (U+2580-U+259F) and box drawing (U+2500-U+257F) characters use custom rendering.
     public var customBlockGlyphs: Bool = true {
         didSet {
+            resetCaches()
             terminal.updateFullScreen()
             queuePendingDisplay()
         }
@@ -388,6 +517,7 @@ open class TerminalView: NSView, NSTextInputClient, NSUserInterfaceValidations, 
     /// When true, custom block/box glyphs use anti-aliasing instead of pixel-aligned edges.
     public var antiAliasCustomBlockGlyphs: Bool = false {
         didSet {
+            resetCaches()
             terminal.updateFullScreen()
             queuePendingDisplay()
         }
@@ -413,6 +543,7 @@ open class TerminalView: NSView, NSTextInputClient, NSUserInterfaceValidations, 
             return _selectedTextBackgroundColor
         }
         set {
+            if _selectedTextBackgroundColor != newValue { resetCaches() }
             _selectedTextBackgroundColor = newValue
         }
     }
@@ -509,8 +640,14 @@ open class TerminalView: NSView, NSTextInputClient, NSUserInterfaceValidations, 
     open func scrolled(source terminal: Terminal, yDisp: Int) {
         //selectionView.notifyScrolled(source: terminal)
         updateScroller()
-        terminalDelegate?.scrolled(source: self, position: scrollPosition)
+        if notifyScrollChanges {
+            terminalDelegate?.scrolled(source:self,position:scrollPosition)
+        }
     }
+
+    /// Emit per-line terminal-output scroll callbacks. Hosts which do not use
+    /// them can opt out without changing scrollbar updates or user scrolling.
+    public var notifyScrollChanges = true
     
     open func linefeed(source: Terminal) {
         // Selection ranges are adjusted after the complete output chunk is parsed.
@@ -533,9 +670,17 @@ open class TerminalView: NSView, NSTextInputClient, NSUserInterfaceValidations, 
     }
     
     func updateScroller () {
-        scroller.isEnabled = canScroll
-        scroller.doubleValue = scrollPosition
-        scroller.knobProportion = scrollThumbsize
+        guard outputUpdateDepth == 0 else {
+            pendingScrollerUpdate = true
+            return
+        }
+        // AppKit recomputes the scroller's layer geometry even for redundant
+        // assignments. Alternate-screen output and a full history often leave
+        // these values unchanged across successive chunks.
+        let enabled = canScroll, position = scrollPosition, proportion = scrollThumbsize
+        if scroller.isEnabled != enabled { scroller.isEnabled = enabled }
+        if scroller.doubleValue != position { scroller.doubleValue = position }
+        if scroller.knobProportion != proportion { scroller.knobProportion = proportion }
     }
     
     var userScrolling = false
@@ -589,7 +734,112 @@ open class TerminalView: NSView, NSTextInputClient, NSUserInterfaceValidations, 
         }
         timer.tolerance = 0.025; RunLoop.main.add(timer,forMode:.common); textBlinkTimer = timer
     }
-    public override func viewDidMoveToWindow() { super.viewDidMoveToWindow(); updateTextBlinkTimer() }
+    public override func viewWillMove(toWindow newWindow: NSWindow?) {
+        invalidateRendererVisibility()
+        super.viewWillMove(toWindow:newWindow)
+    }
+    public override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        invalidateRendererVisibility()
+        if window == nil {
+            metalRenderController?.close();metalRenderController?.layer.removeFromSuperlayer()
+            metalRenderController = nil
+        }
+        installMetalLifecycleObservers();refreshMetalVisibility();updateTextBlinkTimer()
+    }
+    private func installMetalLifecycleObservers() {
+        let center = NotificationCenter.default
+        for observer in metalLifecycleObservers { center.removeObserver(observer) }
+        metalLifecycleObservers.removeAll()
+        if let window {
+            let notifications: [Notification.Name] = [
+                NSWindow.didChangeOcclusionStateNotification,NSWindow.didMiniaturizeNotification,
+                NSWindow.didDeminiaturizeNotification,NSWindow.didExposeNotification,
+                NSWindow.didChangeBackingPropertiesNotification,NSWindow.didChangeScreenNotification,
+                NSWindow.willCloseNotification
+            ]
+            for name in notifications {
+                metalLifecycleObservers.append(center.addObserver(forName:name,object:window,queue:.main) { [weak self] note in
+                    guard let self else { return }
+                    if note.name == NSWindow.willCloseNotification {
+                        self.invalidateRendererVisibility();self.metalRenderController?.close()
+                        self.metalRenderController?.layer.removeFromSuperlayer();self.metalRenderController = nil
+                    } else {
+                        self.refreshMetalVisibility()
+                        if note.name == NSWindow.didExposeNotification,self.metalDisplayVisible { self.needsDisplay = true }
+                    }
+                })
+            }
+        }
+        for name in [NSApplication.didHideNotification,NSApplication.didUnhideNotification] {
+            metalLifecycleObservers.append(center.addObserver(forName:name,object:NSApp,queue:.main) { [weak self] _ in self?.refreshMetalVisibility() })
+        }
+    }
+    private func refreshMetalVisibility() {
+        let state = MetalVisibilityState(attached:window != nil,visible:window?.isVisible ?? false,
+            occluded:!(window?.occlusionState.contains(.visible) ?? false),miniaturized:window?.isMiniaturized ?? false,
+            hidden:isHiddenOrHasHiddenAncestor,applicationHidden:NSApp?.isHidden ?? false,scale:backingScaleFactor(),
+            screen:window?.screen.map(ObjectIdentifier.init))
+        guard state != metalVisibilityState else { return }
+        metalVisibilityState = state
+        invalidateRendererVisibility()
+    }
+    public override func viewDidHide() { super.viewDidHide();refreshMetalVisibility() }
+    public override func viewDidUnhide() { super.viewDidUnhide();refreshMetalVisibility() }
+    public override func viewDidChangeBackingProperties() { super.viewDidChangeBackingProperties();refreshMetalVisibility() }
+    public override func viewDidChangeEffectiveAppearance() { super.viewDidChangeEffectiveAppearance();invalidateRendererVisibility() }
+    private func rasterizedImage(in rect: NSRect,width: Int,height: Int) -> CGImage? {
+        guard rect.width > 0,rect.height > 0,width > 0,height > 0,
+              let context = CGContext(data:nil,width:width,height:height,bitsPerComponent:8,bytesPerRow:width*4,space:CGColorSpace(name:CGColorSpace.sRGB)!,bitmapInfo:CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.byteOrder32Big.rawValue) else { return nil }
+        NSGraphicsContext.saveGraphicsState(); NSGraphicsContext.current = NSGraphicsContext(cgContext:context,flipped:false)
+        context.scaleBy(x:CGFloat(width)/rect.width,y:CGFloat(height)/rect.height)
+        context.translateBy(x:-rect.minX,y:-rect.minY)
+        draw(rect); NSGraphicsContext.restoreGraphicsState()
+        return context.makeImage()
+    }
+    public override func cacheDisplay(in rect: NSRect,to bitmap: NSBitmapImageRep) {
+        // NSView cannot snapshot a CAMetalLayer. Render explicitly, independent
+        // of the backing layer's AppKit clipping and coordinate state.
+        guard usesGPU,bitmap.bitsPerPixel == 32,bitmap.bitsPerSample == 8,!bitmap.isPlanar,
+              let target = bitmap.bitmapData,
+              let image = rasterizedImage(in:rect,width:bitmap.pixelsWide,height:bitmap.pixelsHigh),
+              let data = image.dataProvider?.data,let source = CFDataGetBytePtr(data) else { super.cacheDisplay(in:rect,to:bitmap); return }
+        let first = bitmap.bitmapFormat.contains(.alphaFirst)
+        let straight = bitmap.bitmapFormat.contains(.alphaNonpremultiplied)
+        let little = bitmap.bitmapFormat.contains(.thirtyTwoBitLittleEndian)
+        for y in 0..<bitmap.pixelsHigh {
+            for x in 0..<bitmap.pixelsWide {
+                let input = source+y*image.bytesPerRow+x*4,output = target+y*bitmap.bytesPerRow+x*4
+                let alpha = Int(input[3])
+                var rgba = [input[0],input[1],input[2],input[3]]
+                if straight,alpha > 0 { for channel in 0..<3 { rgba[channel] = UInt8(min(255,(Int(rgba[channel])*255+alpha/2)/alpha)) } }
+                var ordered = first ? [rgba[3],rgba[0],rgba[1],rgba[2]] : rgba
+                if little { ordered.reverse() }
+                for channel in 0..<4 { output[channel] = ordered[channel] }
+            }
+        }
+    }
+    public override var wantsUpdateLayer: Bool { usesGPU && !commandActive }
+    public override func updateLayer() {
+        // Hidden windows keep their completed image and admit no normal work.
+        if usesGPU,!commandActive,!metalDisplayVisible { return }
+        if renderGPUFrame() { layer?.contents = nil; updateTextBlinkTimer(); return }
+        let scale = backingScaleFactor()
+        metalRenderController?.layer.isHidden = true
+        layer?.contents = rasterizedImage(in:bounds,width:Int(ceil(bounds.width*scale)),height:Int(ceil(bounds.height*scale)))
+        layer?.contentsScale = scale
+    }
+    /// Completes only the terminal surface in the supplied bitmap context.
+    /// Caret, link previews and AppKit timer maintenance are separate UI work.
+    public func renderCPUFrame(in context: CGContext,dirtyRect: NSRect? = nil) {
+        let rect = dirtyRect ?? bounds
+        let replaceContext = NSGraphicsContext.current?.cgContext !== context
+        if replaceContext { NSGraphicsContext.saveGraphicsState(); NSGraphicsContext.current = NSGraphicsContext(cgContext:context,flipped:false) }
+        defer { if replaceContext { NSGraphicsContext.restoreGraphicsState() } }
+        context.clear(rect)
+        drawTerminalContents(dirtyRect:rect,context:context,bufferOffset:terminal.displayBuffer.yDisp)
+    }
+
     override public func draw (_ dirtyRect: NSRect) {
         guard let currentContext = getCurrentGraphicsContext() else {
             return
@@ -613,6 +863,7 @@ open class TerminalView: NSView, NSTextInputClient, NSUserInterfaceValidations, 
     }
 
     open override func setFrameSize(_ newSize: NSSize) {
+        if newSize != frame.size { invalidateRendererVisibility() }
         super.setFrameSize(newSize)
         updateScrollerFrame()
         updateCursorPosition()
@@ -705,12 +956,19 @@ open class TerminalView: NSView, NSTextInputClient, NSUserInterfaceValidations, 
     }
     
     // If true, the Command key has been pressed
-    var commandActive = false
+    var commandActive = false {
+        didSet {
+            if commandActive != oldValue { invalidateRendererVisibility() }
+            if commandActive { metalRenderController?.layer.isHidden = true }
+        }
+    }
     
     // We monitor the flags changed to enable URL previews on mouse-hover like iTerm
     // when the Command key is pressed.
     
     public override func flagsChanged(with event: NSEvent) {
+        let modifierKeys: [UInt16:NSEvent.ModifierFlags] = [54:.command,55:.command,56:.shift,60:.shift,58:.option,61:.option,59:.control,62:.control,57:.capsLock]
+        if let flag = modifierKeys[event.keyCode], let encoded = kittyKey(event,release:!event.modifierFlags.contains(flag)) { send(txt:encoded) }
         if event.modifierFlags.contains(.command){
             commandActive = true
             startTracking()
@@ -719,6 +977,8 @@ open class TerminalView: NSView, NSTextInputClient, NSUserInterfaceValidations, 
         } else {
             turnOffUrlPreview ()
         }
+        if commandActive { metalRenderController?.layer.isHidden = true }
+        needsDisplay = true
         super.flagsChanged(with: event)
     }
     
@@ -748,7 +1008,13 @@ open class TerminalView: NSView, NSTextInputClient, NSUserInterfaceValidations, 
     // doCommand/noop: - but more research needs to take place to figure out the priority
     // of those keys.
     //
+    open override func keyUp(with event: NSEvent) {
+        if let encoded = kittyKey(event,release:true) { send(txt:encoded); return }
+        super.keyUp(with:event)
+    }
+
     open override func keyDown(with event: NSEvent) {
+        if let encoded = kittyKey(event) { selection.active = false; send(txt:encoded); return }
         if !event.isARepeat { repeatableTextKey = nil }
         let previousKeyDownCode = keyDownCode
         keyDownCode = event.keyCode
@@ -946,7 +1212,10 @@ open class TerminalView: NSView, NSTextInputClient, NSUserInterfaceValidations, 
             let text = isPaste
                 ? (str as String).replacingOccurrences(of: "\r\n", with: "\r").replacingOccurrences(of: "\n", with: "\r")
                 : str as String
-            send (txt: text)
+            if !isPaste,terminal.kittyKeyboardFlags & 8 != 0 {
+                let associated = terminal.kittyKeyboardFlags & 16 != 0 ? ";1;"+text.unicodeScalars.map { String($0.value) }.joined(separator:":") : ""
+                send(txt:"\u{1b}[0"+associated+"u")
+            } else { send (txt: text) }
             if isPaste, terminal.bracketedPasteMode {
                 send(data: EscapeSequences.bracketedPasteEnd[0...])
             }
@@ -1549,6 +1818,9 @@ open class TerminalView: NSView, NSTextInputClient, NSUserInterfaceValidations, 
         caretView.style = preferredCursorStyle ?? newStyle
         updateCaretView()
     }
+
+    /// Override to deliver native desktop notifications requested by terminal programs.
+    open func notify(source: Terminal, title: String, body: String) {}
 
     open func bell(source: Terminal) {
         terminalDelegate?.bell (source: self)

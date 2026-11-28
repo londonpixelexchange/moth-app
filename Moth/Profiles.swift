@@ -204,9 +204,12 @@ extension App {
             var global = config
             global.keybindings = candidate.keybindings; global.macros = candidate.macros; global.closeConfirmation = candidate.closeConfirmation
             global.enabledEncodings = candidate.enabledEncodings
+            global.dropDown = candidate.dropDown
             global.updates = candidate.updates
             global.lookup = candidate.lookup
             global.showLayoutsOnLaunch = candidate.showLayoutsOnLaunch; global.defaultProfileID = candidate.defaultProfileID
+            global.advanced.gpuAcceleration = candidate.advanced.gpuAcceleration
+            global.advanced.shellIntegration = candidate.advanced.shellIntegration
             global.advanced.sessionRecovery = candidate.advanced.sessionRecovery
             global.advanced.allowDoubleSizeLines = candidate.advanced.allowDoubleSizeLines
             global.advanced.logDirectory = candidate.advanced.logDirectory; global.advanced.allowRemoteClipboard = candidate.advanced.allowRemoteClipboard; global.advanced.copyOnSelect = candidate.advanced.copyOnSelect

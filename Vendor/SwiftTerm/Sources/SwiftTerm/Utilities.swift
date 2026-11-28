@@ -370,3 +370,81 @@ struct UnicodeUtil {
         return 1
     }
 }
+
+/// Bounded, per-terminal metadata for Unicode scalars. Rendering style, cursor
+/// state and grapheme context never enter this cache. A collision just recomputes.
+struct UnicodeScalarPrintCache {
+    struct Entry {
+        var scalar: UInt32 = UInt32.max
+        var width: Int8 = 0
+        var shouldTryCombine = false
+    }
+    private var entries = Array(repeating:Entry(),count:1024)
+    mutating func info(for scalar: UnicodeScalar) -> Entry {
+        let index = Int(scalar.value & 1023)
+        let cached = entries[index]
+        if cached.scalar == scalar.value { return cached }
+        let result = Self.computeInfo(for:scalar)
+        entries[index] = result
+        return result
+    }
+
+    // Opaque Unicode property values require metadata/value-witness storage.
+    // Keep those cold allocations out of the decoder's cache-hit prologue.
+    @inline(never)
+    private static func computeInfo(for scalar: UnicodeScalar) -> Entry {
+        let width = UnicodeUtil.columnWidth(rune:scalar)
+        let properties = scalar.properties
+        let combining = width >= 0 && (width == 0 ||
+            properties.canonicalCombiningClass != .notReordered ||
+            properties.isEmojiModifier || properties.isVariationSelector || scalar.value == 0x200D)
+        return Entry(scalar:scalar.value,width:Int8(width),shouldTryCombine:combining)
+    }
+}
+
+/// Pure lookahead for an ordinary fitting-row transaction. Rejected candidates
+/// consume nothing; the established scalar reader owns all malformed input,
+/// controls and grapheme/variation handling.
+enum OrdinaryUTF8Decoder {
+    struct Scalar {
+        let code: Int32
+        let width: Int8
+        let bytes: Int
+    }
+
+    @inline(__always)
+    static func scalar(_ bytes: UnsafeBufferPointer<UInt8>,at start: Int,
+                       cache: inout UnicodeScalarPrintCache) -> Scalar? {
+        guard start < bytes.count else { return nil }
+        let first = bytes[start]
+        if first >= 0x20 && first < 0x7f { return Scalar(code:Int32(first),width:1,bytes:1) }
+        guard first >= 0xc2 && first <= 0xf4 else { return nil }
+        let count = first < 0xe0 ? 2 : first < 0xf0 ? 3 : 4
+        guard count <= bytes.count-start else { return nil }
+        var value = UInt32(first & (0x7f >> count)),valid = true
+        for index in 1..<count {
+            let byte = bytes[start+index]
+            valid = valid && byte & 0xc0 == 0x80
+            value = (value << 6) | UInt32(byte & 0x3f)
+        }
+        let minimum: UInt32 = count == 2 ? 0x80 : count == 3 ? 0x800 : 0x10000
+        guard valid,value >= minimum,let scalar = UnicodeScalar(value) else { return nil }
+        let info = cache.info(for:scalar)
+        guard (info.width == 1 || info.width == 2),!info.shouldTryCombine else { return nil }
+        return Scalar(code:Int32(value),width:info.width,bytes:count)
+    }
+}
+
+struct OrdinaryUTF8Result {
+    var bytes = 0
+    var columns = 0
+    var lastLeadOffset = 0
+}
+
+enum OrdinaryUTF8WriteResult {
+    /// Storage/style cannot participate; the existing decoded writer remains.
+    case fallback
+    /// No first scalar fits. No row mutation occurred; use the scalar reader.
+    case stopped
+    case written(OrdinaryUTF8Result)
+}

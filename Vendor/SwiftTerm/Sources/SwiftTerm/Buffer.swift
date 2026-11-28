@@ -20,7 +20,17 @@ public final class Buffer {
     private var _lines: CircularBufferLineList
     var xDisp, _yDisp, xBase: Int
     private var _x, _y, _yBase: Int
-    private var _linesWithImagesCount: Int = 0
+    /// The line-list callbacks need only this count, not their owning Buffer.
+    /// Sharing a small state value avoids a retain cycle without making every
+    /// Buffer weakly referenced (which permanently changes its ARC fast path).
+    private final class ImageLineState {
+        var count = 0
+    }
+    private let imageLineState = ImageLineState()
+    private var _linesWithImagesCount: Int {
+        get { imageLineState.count }
+        set { imageLineState.count = newValue }
+    }
     
     // this keeps incrementing even as we run out of space in _lines and trim out
     // old lines.
@@ -238,15 +248,21 @@ public final class Buffer {
         _linesWithImagesCount = count
     }
 
+    func copyLinesForSnapshot(from source: Buffer) {
+        _lines.copySnapshot(from:source._lines)
+        _linesWithImagesCount = source._linesWithImagesCount
+    }
+
     private func setupLinesCallbacks() {
-        _lines.onLineRecycled = { [weak self] hadImages in
+        let state = imageLineState
+        _lines.onLineRecycled = { hadImages in
             if hadImages {
-                self?._linesWithImagesCount -= 1
+                state.count -= 1
             }
         }
-        _lines.onLinePushed = { [weak self] hasImages in
+        _lines.onLinePushed = { hasImages in
             if hasImages {
-                self?._linesWithImagesCount += 1
+                state.count += 1
             }
         }
     }
@@ -1173,6 +1189,47 @@ public final class Buffer {
     // at this location.   We track the buffer (so we can distinguish Alt/Normal), the buffer line
     // that we fetched, and the column.
     var lastBufferStorage: (y: Int, x: Int, cols: Int, rows: Int) = (0, 0, 0, 0)
+
+    /// This context may only be used synchronously, without callbacks or any
+    /// intervening cursor/model mutation. Runs never wrap or scroll.
+    struct OrdinaryRunContext {
+        let line: BufferLine
+        let column: Int
+        let lineIndex: Int
+        let cols: Int
+        let rows: Int
+        let continuation: Attribute
+        var availableColumns: Int { cols-column }
+    }
+
+    func ordinaryRunContext() -> OrdinaryRunContext? {
+        let column = _x,cols = _cols
+        guard !insertMode,!marginMode,column >= 0,column < cols else { return nil }
+        let index = _y+_yBase,line = _lines[index]
+        guard line.renderMode == .single,line.count >= cols else { return nil }
+        return OrdinaryRunContext(line:line,column:column,lineIndex:index,cols:cols,rows:_rows,continuation:curAttr)
+    }
+
+    func insertOrdinaryRun(_ scalars: UnsafeBufferPointer<OrdinaryScalar>,columns: Int,
+                           lastLeadOffset: Int,attribute: Attribute,context: OrdinaryRunContext) {
+        context.line.writeOrdinaryRun(scalars,at:context.column,columns:columns,
+                                      attribute:attribute,continuation:context.continuation)
+        _x = context.column+columns
+        lastBufferStorage = (context.lineIndex,context.column+lastLeadOffset,context.cols,context.rows)
+    }
+
+    /// Context and cache are used only synchronously. The row writer cannot
+    /// wrap, scroll or call a delegate; cursor/anchor commit follows its borrow.
+    func insertOrdinaryUTF8(_ bytes: UnsafeBufferPointer<UInt8>,attribute: Attribute,
+                            cache: inout UnicodeScalarPrintCache,context: OrdinaryRunContext) -> OrdinaryUTF8WriteResult {
+        let result = context.line.writeOrdinaryUTF8(bytes,at:context.column,maximumColumns:context.availableColumns,
+                                                    attribute:attribute,continuation:context.continuation,cache:&cache)
+        if case .written(let written) = result {
+            _x = context.column+written.columns
+            lastBufferStorage = (context.lineIndex,context.column+written.lastLeadOffset,context.cols,context.rows)
+        }
+        return result
+    }
     
     var currentLineColumns: Int {
         let index = _y + _yBase
@@ -1180,7 +1237,47 @@ public final class Buffer {
         return _lines[index].renderMode == .single ? _cols : max(1, _cols / 2)
     }
 
+    /// Bulk ordinary text while keeping special modes and wrap transitions on
+    /// the existing single-character path (including the last grapheme anchor).
+    func insertASCII(_ bytes: ArraySlice<UInt8>,attribute: Attribute) {
+        let fastX = _x,fastCols = _cols
+        if !bytes.isEmpty,!insertMode,!marginMode,fastX >= 0,fastX < fastCols,bytes.count <= fastCols-fastX {
+            let y = _y,yBase = _yBase,rows = _rows
+            let line = _lines[y+yBase]
+            if line.renderMode == .single,line.count >= fastX+bytes.count {
+                line.writeASCII(bytes,at:fastX,attribute:attribute)
+                lastBufferStorage = (y+yBase,fastX+bytes.count-1,fastCols,rows)
+                _x = fastX+bytes.count
+                return
+            }
+        }
+        var position = bytes.startIndex
+        while position < bytes.endIndex {
+            let line = _lines[_y+_yBase]
+            if insertMode || marginMode || _x >= _cols || line.renderMode != .single {
+                insertCharacter(CharData(attribute:attribute,code:Int32(bytes[position]),size:1))
+                position += 1
+                continue
+            }
+            let count = min(_cols-_x,bytes.endIndex-position)
+            line.writeASCII(bytes[position..<position+count],at:_x,attribute:attribute)
+            lastBufferStorage = (_y+_yBase,_x+count-1,_cols,_rows)
+            _x += count; position += count
+        }
+    }
+
     func insertCharacter(_ charData: CharData) {
+        let width = Int(charData.width),fastX = _x,fastCols = _cols
+        if (width == 1 || width == 2),!insertMode,!marginMode,fastX >= 0,fastX < fastCols,width <= fastCols-fastX {
+            let y = _y,yBase = _yBase,rows = _rows
+            let line = _lines[y+yBase]
+            if line.renderMode == .single,line.count >= fastX+width {
+                line.writeCharacter(charData,at:fastX,continuation:width == 2 ? curAttr : nil)
+                lastBufferStorage = (y+yBase,fastX,fastCols,rows)
+                _x = fastX+width
+                return
+            }
+        }
         var chWidth = Int (charData.width)
         
         var right = min(marginMode ? _marginRight : _cols - 1, currentLineColumns - 1)

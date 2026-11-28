@@ -192,13 +192,22 @@ int moth_session_broker(const char *path, int rows, int cols, const char *shell,
             if (pending_offset==pending_count) pending_offset=pending_count=0;
         }
         if (!eof && (fds[1].revents & (POLLIN|POLLHUP|POLLERR))) {
-            unsigned char output[65536]; ssize_t n=read(master,output,sizeof(output));
-            if (n>0) {
+            unsigned char output[65536]; size_t count=0; unsigned int calls=0;
+            // Gather only bytes available now. The byte cap returns control to
+            // input/resize/ACK handling even if the shell continuously writes.
+            while (count < sizeof(output) && calls++ < 64) {
+                ssize_t n=read(master,output+count,sizeof(output)-count);
+                if (n>0) { count+=(size_t)n; continue; }
+                if (n<0 && errno==EINTR) continue;
+                if (n==0 || (n<0 && errno!=EAGAIN && errno!=EWOULDBLOCK)) eof=1;
+                break;
+            }
+            if (count>0) {
                 unsigned char framed[65536+8]; uint64_t value=OSSwapHostToBigInt64(++sequence);
-                memcpy(framed,&value,8); memcpy(framed+8,output,n);
-                journal_add(&journal,packet('O',framed,(uint32_t)n+8));
-                if (client>=0 && moth_session_send(client,'O',framed,(uint32_t)n+8)) { close(client); client=-1; }
-            } else if (n==0 || (n<0 && errno!=EAGAIN && errno!=EINTR)) eof=1;
+                memcpy(framed,&value,8); memcpy(framed+8,output,count);
+                journal_add(&journal,packet('O',framed,(uint32_t)count+8));
+                if (client>=0 && moth_session_send(client,'O',framed,(uint32_t)count+8)) { close(client); client=-1; }
+            }
         }
         if (!reaped && waitpid(child,&status,WNOHANG)==child) { reaped=1; ended_at=time(NULL); }
         if (reaped && eof && client>=0 && !exit_sent) { uint32_t value=htonl(WIFEXITED(status) ? WEXITSTATUS(status) : 128+WTERMSIG(status)); moth_session_send(client,'X',&value,4); exit_sent=1; }

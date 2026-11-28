@@ -9,13 +9,14 @@ import argparse, csv, datetime, hashlib, json, math, os, pathlib, platform, plis
 def command(*args):
     return subprocess.check_output(args,text=True,stderr=subprocess.DEVNULL).strip()
 
-def validate_trial(trial, mode, run, identity, info, quick, payload_sizes):
+def validate_trial(trial, mode, run, identity, info, quick, payload_sizes, terminal_renderer="metal"):
     if not trial.get('complete') or trial.get('phase') != 'complete' or trial.get('error'):
         raise ValueError('Cannot accept an incomplete or failed benchmark trial')
     if (trial.get('version'), str(trial.get('build')), trial.get('commit')) != (info['CFBundleShortVersionString'], str(info['CFBundleVersion']), identity['commit']):
         raise ValueError('Benchmark app identity does not match the selected release')
     if trial.get('mode') != mode or trial.get('run') != run or bool(trial.get('quickWorkloadValidation')) != quick:
         raise ValueError('Benchmark mode, run number or workload protocol does not match')
+    if trial.get('terminalRenderer','metal') != terminal_renderer: raise ValueError('Terminal renderer differs from the requested mode')
     stages = {stage['name']: stage for stage in trial['stages']}
     required = ['output_plain', 'output_ansi', 'render_visible_grid']
     if not quick:
@@ -43,8 +44,10 @@ def main():
     parser=argparse.ArgumentParser()
     parser.add_argument('--runs',type=int,default=3)
     parser.add_argument('--app',type=pathlib.Path,default=pathlib.Path(__file__).resolve().parents[1]/'Build/ReleaseSigned/Moth.app')
+    parser.add_argument('--allow-dirty',action='store_true',help='Measure a development build; results retain its dirty flag and executable hash')
     parser.add_argument('--resume',action='store_true',help='Reuse completed, validated trials from the same release')
     parser.add_argument('--visibility-retries',type=int,default=2,help='Extra attempts after a rejected visibility sample')
+    parser.add_argument('--terminal-renderer',choices=['metal','native'],default='metal',help='Compare actual PTY/startup/idle with the terminal rendering setting on or off')
     parser.add_argument('--quick',action='store_true',help='Validate workload completion without idle sampling')
     parser.add_argument('--modes',nargs='+',choices=['default','minimal'],default=['default','minimal'])
     parser.add_argument('--output',type=pathlib.Path,default=pathlib.Path(__file__).resolve().parents[1]/'Build/Benchmarks/results')
@@ -54,7 +57,7 @@ def main():
     original=args.app.resolve()
     if not original.is_dir(): raise SystemExit('Supply the released app with --app')
     identity=json.loads((original/'Contents/Resources/BuildIdentity.json').read_text())
-    if identity.get('dirty') is not False: raise SystemExit('Benchmark requires an app built from a clean commit')
+    if identity.get('dirty') is not False and not args.allow_dirty: raise SystemExit('Benchmark requires a clean commit, or explicit --allow-dirty for development measurements')
     info=plistlib.loads((original/'Contents/Info.plist').read_bytes())
     subprocess.run(['codesign','--verify','--deep','--strict',str(original)],check=True)
     binary_hash=hashlib.sha256((original/'Contents/MacOS/Moth').read_bytes()).hexdigest()
@@ -79,9 +82,11 @@ def main():
     package_files=[p for p in original.rglob('*') if p.is_file()]
     package={'logicalBytes':sum(p.stat().st_size for p in package_files),'allocatedBytes':sum(p.stat().st_blocks*512 for p in package_files)}
     payload_sizes={p.name:p.stat().st_size for p in payload.glob('*.txt')}
-    manifest={'releaseIdentity':identity,'executableSHA256':binary_hash,'hardware':hardware,'payloads':payload_sizes,'quickWorkloadValidation':args.quick}
+    manifest={'releaseIdentity':identity,'executableSHA256':binary_hash,'hardware':hardware,'payloads':payload_sizes,'quickWorkloadValidation':args.quick,'terminalRenderer':args.terminal_renderer}
     manifest_path=args.output/'run-manifest.json'
-    if manifest_path.exists() and json.loads(manifest_path.read_text()) != manifest:
+    saved_manifest=json.loads(manifest_path.read_text()) if manifest_path.exists() else None
+    if saved_manifest: saved_manifest.setdefault('terminalRenderer','metal')
+    if saved_manifest and saved_manifest != manifest:
         raise SystemExit('Output folder belongs to a different release, machine or workload protocol')
     manifest_path.write_text(json.dumps(manifest,indent=2,sort_keys=True)+'\n')
     results=[]; owned_pid=None; launch=None
@@ -99,26 +104,30 @@ def main():
             if saved.exists():
                 if not args.resume: raise RuntimeError('Existing results found; use --resume or a new output folder')
                 current=json.loads(saved.read_text())
-                validate_trial(current,mode,run,identity,info,args.quick,payload_sizes)
+                validate_trial(current,mode,run,identity,info,args.quick,payload_sizes,args.terminal_renderer)
                 results.append(current)
                 print(f'{mode} run {run}: reused completed trial',flush=True)
                 continue
             for attempt in range(1,args.visibility_retries+2):
                 directory=root/f'{mode}-{run}-attempt-{attempt}'; directory.mkdir(); report=directory/'result.json'
                 params=['/usr/bin/open','-n','-W',str(app),'--stdout',str(directory/'stdout.log'),'--stderr',str(directory/'stderr.log')]
-                for key,value in {'MOTH_CONFIG_PATH':str(directory/'config.toml'),'MOTH_BENCH_RESULT':str(report),'MOTH_BENCH_PAYLOADS':str(payload),'MOTH_BENCH_MODE':mode,'MOTH_BENCH_QUICK':'1' if args.quick else '0'}.items():params+=['--env',key+'='+value]
+                for key,value in {'MOTH_CONFIG_PATH':str(directory/'config.toml'),'MOTH_BENCH_RESULT':str(report),'MOTH_BENCH_PAYLOADS':str(payload),'MOTH_BENCH_MODE':mode,'MOTH_BENCH_QUICK':'1' if args.quick else '0','MOTH_BENCH_GPU':'1' if args.terminal_renderer=='metal' else '0'}.items():params+=['--env',key+'='+value]
                 params+=['--args','--benchmark']
-                start=time.monotonic(); launch=subprocess.Popen(params); last_phase=None; first_ready=None; owned_pid=None; visibility_rejected=False
+                start=time.monotonic(); launch=subprocess.Popen(params); last_phase=None; first_ready=None; owned_pid=None; actual_executable=None; visibility_rejected=False
                 while time.monotonic()-start<110:
                     if report.exists():
                         try: current=json.loads(report.read_text())
                         except (json.JSONDecodeError,FileNotFoundError):time.sleep(.05);continue
                         owned_pid=current.get('pid'); phase=current.get('phase')
+                        if actual_executable is None and isinstance(owned_pid,int):
+                            actual_executable=pathlib.Path(command('/bin/ps','-p',str(owned_pid),'-o','comm=')).resolve()
+                            if actual_executable != (app/'Contents/MacOS/Moth').resolve(): raise RuntimeError('Launched executable differs from selected benchmark build')
                         if phase!=last_phase:
                             print(f'{mode} run {run}, attempt {attempt}: {phase}',flush=True);last_phase=phase
                         if first_ready is None and phase not in ['starting',None]:first_ready=time.monotonic()-start
                         if current.get('complete'):
                             current['run']=run;current['launchServicesToObservedReadySeconds']=first_ready
+                            current['dirty']=identity['dirty'];current['executableSHA256']=binary_hash;current['actualExecutablePath']=str(actual_executable)
                             current['measuredAtUTC']=datetime.datetime.now(datetime.timezone.utc).isoformat()
                             break
                         if current.get('error'):
@@ -145,7 +154,7 @@ def main():
                     time.sleep(5)
                     continue
                 if exit_status != 0: raise RuntimeError('Benchmark app exited unsuccessfully')
-                validate_trial(current,mode,run,identity,info,args.quick,payload_sizes)
+                validate_trial(current,mode,run,identity,info,args.quick,payload_sizes,args.terminal_renderer)
                 results.append(current)
                 saved.write_text(json.dumps(current,indent=2,sort_keys=True))
                 for name in ['stdout.log','stderr.log']:
@@ -163,7 +172,7 @@ def main():
     (args.output/'results.json').write_text(json.dumps(all_results,indent=2,sort_keys=True))
     rows=[]
     for trial in results:
-        for stage in trial['stages']:rows.append({'mode':trial['mode'],'run':trial['run'],**stage})
+        for stage in trial['stages']:rows.append({'mode':trial['mode'],'run':trial['run'],'version':trial['version'],'build':trial['build'],'commit':trial['commit'],'dirty':identity['dirty'],'executableSHA256':binary_hash,**stage})
     keys=sorted(set().union(*(r.keys() for r in rows)))
     with (args.output/'measurements.csv').open('w',newline='') as f:
         writer=csv.DictWriter(f,fieldnames=keys);writer.writeheader();writer.writerows(rows)

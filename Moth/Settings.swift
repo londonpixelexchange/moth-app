@@ -227,7 +227,7 @@ final class AppearancePanel: NSWindowController, NSTextFieldDelegate, NSTableVie
         let section = tabs.selectedTabViewItem?.identifier as? String ?? "Theme"
         let visual = ["Theme","Background","Font","Colours","Cursor","Window"].contains(section)
         livePreview.isHidden = !visual
-        previewHeight.constant = max(196,settingsConfig.fontSize*settingsConfig.typography.lineHeight*6+72)
+        previewHeight.constant = max(max(196,settingsConfig.fontSize*settingsConfig.typography.lineHeight*6+72),settingsConfig.window.padding*2+max(32,settingsConfig.fontSize*settingsConfig.typography.lineHeight*2)+64)
         if visual { pageTopWithoutPreview.isActive = false; pageTop.isActive = true }
         else { pageTop.isActive = false; pageTopWithoutPreview.isActive = true }
     }
@@ -614,6 +614,9 @@ final class AppearancePanel: NSWindowController, NSTextFieldDelegate, NSTableVie
         colour("window.borderColor","Base border colour",get:{NSColor.hex($0.window.borderColor)},set:{$0.window.borderColor = $1},in:page)
         _ = paint("window.borderPaint","Border",\.window.borderPaint,fallback:{NSColor.hex($0.window.borderColor)},in:page)
         number("window.borderWidth","Border width (pt)",range:0...6,get:{$0.window.borderWidth},set:{$0.window.borderWidth = $1},in:page)
+        page = group("Terminal spacing",in:outer)
+        number("window.padding","Padding (pt)",range:0...64,get:{$0.window.padding},set:{$0.window.padding = $1},in:page)
+        note("Space around terminal content in each pane. Zero removes this space for full bleed. Split-pane controls and window chrome keep their own space. Changes apply immediately.",in:page)
         page = group("Window controls",in:outer)
         choice("window.chromePosition","Tabs and session info",\.window.chromePosition,[("Bottom","bottom"),("Title Bar","titlebar")],in:page)
         check("window.showStatusBar","Show status bar",\.window.showStatusBar,in:page)
@@ -699,6 +702,8 @@ final class AppearancePanel: NSWindowController, NSTextFieldDelegate, NSTableVie
         colour("bell.color","Visual colour",get:{$0.bell.color.isEmpty ? $0.colors.2 : NSColor.hex($0.bell.color)},set:{$0.bell.color = $1},in:page)
         page.addArrangedSubview(button("Use Theme Accent") { [weak self] in self?.commit { $0.bell.color = "" } })
         check("bell.badge","Count bells on the Dock icon",\.bell.badge,in:page)
+        check("bell.desktopNotifications","Allow terminal programs to send desktop notifications",\.bell.desktopNotifications,in:page)
+        note("macOS asks for notification permission when a program first sends a notification. Clicking a notification opens its pane.",in:page)
         page.addArrangedSubview(button("Preview Bell") { [weak self] in self?.application.previewBell(nil) })
     }
     private func buildKeyboardSounds() {
@@ -889,9 +894,12 @@ final class AppearancePanel: NSWindowController, NSTextFieldDelegate, NSTableVie
     }
     private let updateStatus = NSTextField(wrappingLabelWithString:"")
     private var updateCheckButton: NSButton?
+    private var automaticUpdateButton: NSButton?
     func refreshUpdateStatus() {
         updateStatus.stringValue = application.updateChecker.status
         updateStatus.isHidden = updateStatus.stringValue.isEmpty
+        automaticUpdateButton?.isEnabled = application.updateChecker.canInstallInApp
+        automaticUpdateButton?.state = application.updateChecker.automaticUpdatesEnabled ? .on:.off
         updateCheckButton?.isEnabled = !application.updateChecker.isChecking
         updateCheckButton?.title = application.updateChecker.isChecking ? "Checking…":"Check for Updates…"
     }
@@ -902,7 +910,12 @@ final class AppearancePanel: NSWindowController, NSTextFieldDelegate, NSTableVie
         note("Moth \(version) (\(build))",in:page)
         let options=group("Software updates",in:page)
         check("updates.checkAtLaunch","Check for updates when Moth launches",\.updates.checkAtLaunch,in:options)
-        note("Checks getmoth.dev for new releases. Downloads open in your browser. This setting applies to all profiles.",in:options)
+        let automatic = NSButton(checkboxWithTitle:"Download updates automatically and install when Moth quits",target:nil,action:nil)
+        register("updates.automaticInstall",automatic); automaticUpdateButton = automatic
+        action(automatic) { [weak self,weak automatic] _ in guard let self,let automatic else { return }; self.application.updateChecker.automaticUpdatesEnabled = automatic.state == .on; self.refreshUpdateStatus() }
+        row("",automatic,in:options)
+        note("Automatic updates are optional and apply to all profiles. Enabling them also checks periodically. Moth keeps running until you choose to quit or restart.",in:options)
+        if !application.updateChecker.canInstallInApp { note("In-app installation is available in signed releases. This build opens downloads in your browser.",in:options) }
         let check=button("Check for Updates…") { [weak self] in self?.application.checkForUpdates(nil) }
         register("updates.checkNow",check);updateCheckButton=check;options.addArrangedSubview(check)
         updateStatus.textColor = .secondaryLabelColor;updateStatus.font = .systemFont(ofSize:12)
@@ -930,9 +943,15 @@ final class AppearancePanel: NSWindowController, NSTextFieldDelegate, NSTableVie
             if line.arrangedSubviews.count == 1 { line.addArrangedSubview(NSView()) }
         }
         let compatibility = group("Terminal compatibility",in:page)
+        check("advanced.gpuAcceleration","Render terminal output with Metal",\.advanced.gpuAcceleration,in:compatibility)
         check("advanced.allowDoubleSizeLines","Allow VT100 double-width and double-height lines",\.advanced.allowDoubleSizeLines,in:compatibility)
         note("Allows terminal programs to enlarge individual lines. Turning this off returns existing double-size lines to normal and ignores new size requests. Applies to all profiles without restarting their shells.",in:compatibility)
+        let dropdown = group("Drop-down terminal",in:page)
+        check("dropDown.enabled","Enable a system-wide drop-down shortcut",\.dropDown.enabled,in:dropdown)
+        _ = text("dropDown.shortcut","Global shortcut",get:{$0.dropDown.shortcut},set:{$0.dropDown.shortcut = $1},in:dropdown)
+        slider("dropDown.height","Screen height",\.dropDown.height,range:0.2...1,in:dropdown)
         let recovery = group("Session recovery",in:page)
+        check("advanced.shellIntegration","Track shell commands and exit status in new sessions",\.advanced.shellIntegration,in:recovery)
         check("advanced.sessionRecovery","Keep new sessions recoverable after an app crash",\.advanced.sessionRecovery,in:recovery)
         note("A local helper keeps shells and jobs running if Moth disconnects. Recovery keeps up to 64 MB of terminal output per pane in the helper’s memory. It cannot survive a Mac restart. Closing a pane or quitting normally ends its session. Use Moth → Quit and Keep Sessions to reconnect later. Changes apply to new sessions.",in:recovery)
         let launch = group("New sessions",in:page)

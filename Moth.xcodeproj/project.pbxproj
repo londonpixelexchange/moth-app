@@ -9,6 +9,9 @@
         A02C00000000000000000002 = { isa = PBXBuildFile; fileRef = A02C00000000000000000001; };
         A02C00000000000000000003 = { isa = PBXFileReference; path = "Resources/Bell Sounds"; lastKnownFileType = folder; sourceTree = "<group>"; };
         A02C00000000000000000004 = { isa = PBXBuildFile; fileRef = A02C00000000000000000003; };
+        A02B00000000000000000001 = { isa = XCRemoteSwiftPackageReference; repositoryURL = "https://github.com/sparkle-project/Sparkle"; requirement = { kind = exactVersion; version = "2.10.1"; }; };
+        A02B00000000000000000002 = { isa = XCSwiftPackageProductDependency; package = A02B00000000000000000001; productName = Sparkle; };
+        A02B00000000000000000003 = { isa = PBXBuildFile; productRef = A02B00000000000000000002; };
         A02A00000000000000000001 = { isa = PBXFileReference; path = ManualPages.swift; lastKnownFileType = sourcecode.swift; sourceTree = "<group>"; };
         A02A00000000000000000002 = { isa = PBXBuildFile; fileRef = A02A00000000000000000001; };
         A02900000000000000000001 = {
@@ -80,6 +83,7 @@
 		00000000000000000000001E = {
 			buildConfigurationList = "00000000000000000000001C";
 			packageReferences = (
+                A02B00000000000000000001,
 				"000000000000000000000011",
 				"D69929E89FFE4CB6AAB2A32B",
 			);
@@ -108,11 +112,13 @@
 				ONLY_ACTIVE_ARCH = "NO";
 				INFOPLIST_KEY_NSHighResolutionCapable = "YES";
                 INFOPLIST_KEY_NSHumanReadableCopyright = "Copyright (c) 2026 T E Vaughan and Moth contributors. GPL-3.0-or-later.";
-				MARKETING_VERSION = "0.28.3";
+				MARKETING_VERSION = "0.29.0";
 				CODE_SIGN_IDENTITY = "-";
 				ENABLE_APP_SANDBOX = "NO";
 				MACOSX_DEPLOYMENT_TARGET = "13.0";
 				GENERATE_INFOPLIST_FILE = "YES";
+                INFOPLIST_FILE = "Moth/Info.plist";
+                LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/../Frameworks",);
 				SWIFT_OPTIMIZATION_LEVEL = "-O";
 				CODE_SIGN_STYLE = "Manual";
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -120,7 +126,7 @@
                 SWIFT_OBJC_BRIDGING_HEADER = "Moth/Moth-Bridging-Header.h";
                 OTHER_LDFLAGS = "-liconv -lproc";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.developer-tools";
-				CURRENT_PROJECT_VERSION = "72";
+				CURRENT_PROJECT_VERSION = "74";
 				COMBINE_HIDPI_IMAGES = "YES";
 				PRODUCT_BUNDLE_IDENTIFIER = "dev.getmoth.Moth";
 				ASSETCATALOG_COMPILER_APPICON_NAME = "Moth";
@@ -150,6 +156,7 @@
 			productReference = "00000000000000000000000D";
 			buildConfigurationList = "00000000000000000000001B";
 			packageProductDependencies = (
+                A02B00000000000000000002,
 				"000000000000000000000012",
 				"7FA2844F4E434C6BB195BF44",
 			);
@@ -224,11 +231,13 @@
 				ONLY_ACTIVE_ARCH = "YES";
 				INFOPLIST_KEY_NSHighResolutionCapable = "YES";
                 INFOPLIST_KEY_NSHumanReadableCopyright = "Copyright (c) 2026 T E Vaughan and Moth contributors. GPL-3.0-or-later.";
-				MARKETING_VERSION = "0.28.3";
+				MARKETING_VERSION = "0.29.0";
 				CODE_SIGN_IDENTITY = "-";
 				ENABLE_APP_SANDBOX = "NO";
 				MACOSX_DEPLOYMENT_TARGET = "13.0";
 				GENERATE_INFOPLIST_FILE = "YES";
+                INFOPLIST_FILE = "Moth/Info.plist";
+                LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/../Frameworks",);
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
 				CODE_SIGN_STYLE = "Manual";
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -236,7 +245,7 @@
                 SWIFT_OBJC_BRIDGING_HEADER = "Moth/Moth-Bridging-Header.h";
                 OTHER_LDFLAGS = "-liconv -lproc";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.developer-tools";
-				CURRENT_PROJECT_VERSION = "72";
+				CURRENT_PROJECT_VERSION = "74";
 				COMBINE_HIDPI_IMAGES = "YES";
 				PRODUCT_BUNDLE_IDENTIFIER = "dev.getmoth.Moth";
 				ASSETCATALOG_COMPILER_APPICON_NAME = "Moth";
@@ -315,6 +324,7 @@
 			files = (
 				"000000000000000000000013",
 				"273401E0092D4049B9B5FAAD",
+                A02B00000000000000000003,
 			);
 			runOnlyForDeploymentPostprocessing = "0";
 		};

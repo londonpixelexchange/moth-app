@@ -3,6 +3,7 @@
 # textEncoding selects the session charset (UTF-8 is recommended).
 # enabledEncodings controls the app-wide encoding choices; current profile/session encodings remain valid when hidden.
 # closeOnExit: true closes an exited pane/tab, then the last window; false retains output and exit status.
+# alwaysRepeatHeldKeys: false follows the macOS accent-menu preference; true repeats held keys only in Moth.
 # alternateScreenScrollback saves received lines in mosh/full-screen sessions (bounded by scrollback).
 # ansiColors: [] for defaults, or 16 hex colours (normal 0–7, bright 8–15).
 # defaultProfileID: empty uses Default; otherwise a named profile UUID from Profiles/*.toml.
@@ -41,10 +42,7 @@ enabledEncodings = [
     'EUC-KR'
 ]
 shell = '/bin/zsh'
-# false preserves macOS keyboard-layout characters such as Option+3 for #.
-# Enable only to send Option combinations as terminal Meta sequences.
 optionAsMeta = false
-# false follows the macOS accent-menu preference; true repeats held keys only in Moth.
 alwaysRepeatHeldKeys = false
 
 # lineHeight: cell height multiplier (1–2). characterSpacing: extra points per cell (0–6).
@@ -63,6 +61,7 @@ useItalic = true
 [typography.features]
 
 # Tabs/session info placement and the inside window border.
+# padding: terminal spacing on all four edges, in points (0–64; default 10). Zero removes outer terminal padding; split controls keep their own strip.
 # chromePosition: bottom or titlebar; showTabBar and showStatusBar control visibility. Colours are six hex digits, without #.
 # showBorder: false hides the custom border without losing its saved paint/width.
 # opacity: 0–1, background only; text stays opaque. frosted: native blur behind the window.
@@ -75,6 +74,7 @@ chromePosition = 'bottom'
 frostIntensity = 1.0
 frosted = false
 opacity = 1.0
+padding = 10.0
 showBorder = false
 showStatusBar = false
 showTabBar = false
@@ -122,15 +122,17 @@ angle = 90.0
 colors = []
 type = 'solid'
 
+# desktopNotifications allows native OSC 777 desktop notifications (off by default).
 # mode: visual (default), sound, both, or off.
 # style: border (pane edge), flash (soft pane wash), window-border (whole window edge).
 # intensity: 0–1; flash peaks at 18% of this value. thickness: border width in points (1–12).
 # sound: system name such as Glass, Ping, Pop, or an absolute audio path. volume: 0–1.
-# badge: count bells on the Dock icon; clears when Moth becomes active.
+# badge: count bells on the Dock icon while Moth is inactive; clears when Moth becomes active.
 # duration: visual highlight seconds (0.08–1). color: empty uses the theme accent, or six hex digits.
 [bell]
 badge = true
 color = ''
+desktopNotifications = false
 duration = 0.2
 intensity = 1.0
 mode = 'visual'
@@ -170,16 +172,25 @@ ignorePrograms = [ 'zsh', 'bash', 'fish', 'sh', 'dash', 'tcsh', 'csh', 'nu' ]
 
 # App-wide text actions. forceClickAction: off | definition | manual.
 # commandClickManual opens local manual pages for command names; URLs keep their normal action.
-# manualPresentation: popover | window. Manuals use this Mac's installed documentation.
+# manualPresentation: popover | window. openManualPage is configurable under keybindings.
 [lookup]
 commandClickManual = true
 forceClickAction = 'definition'
 manualPresentation = 'popover'
 
-# checkAtLaunch checks getmoth.dev for releases at launch. Downloads open in your browser. App-wide.
+# checkAtLaunch checks getmoth.dev for releases at launch. In-app automatic-update preferences are managed in Settings and apply to all profiles.
 [updates]
 checkAtLaunch = true
 
+# enabled registers a global hotkey for a sliding terminal overlay.
+# shortcut uses Command plus optional ctrl/alt/shift. height is 0.2–1 of the screen. App-wide.
+[dropDown]
+enabled = false
+height = 0.5
+shortcut = 'cmd+ctrl+`'
+
+# gpuAcceleration uses Metal to draw terminal rows, with a native fallback.
+# shellIntegration tracks command boundaries and exit status in new zsh/bash/fish sessions without editing dotfiles.
 # allowDoubleSizeLines enables DEC double-width and double-height lines (app-wide).
 # Disabled ignores size requests and returns existing lines to normal.
 # sessionRecovery keeps new PTYs in a local helper for reconnection after an app crash. Up to 64 MB of output per pane stays in helper memory.
@@ -190,15 +201,17 @@ checkAtLaunch = true
 allowDoubleSizeLines = true
 allowRemoteClipboard = false
 copyOnSelect = false
+gpuAcceleration = true
 inheritWorkingDirectory = true
 logDirectory = ''
 loginShell = true
 sessionRecovery = true
+shellIntegration = true
 workingDirectory = ''
 
 [advanced.environment]
 
-# Command shortcuts. selectTab1–selectTab9 select the matching tab in the active window.
+# Command shortcuts. toggleMaximizePane maximises or restores the active split pane. selectTab1–selectTab9 select the matching tab in the active window.
 [keybindings]
 closePane = 'cmd+w'
 newTab = 'cmd+t'
@@ -221,6 +234,7 @@ selectTab9 = 'cmd+9'
 splitDown = 'cmd+shift+d'
 splitRight = 'cmd+d'
 toggleKeyboardSounds = 'cmd+alt+k'
+toggleMaximizePane = 'cmd+shift+return'
 
 # Optional custom terminal palette; uncomment this section to enable.
 # [palette]

@@ -8,6 +8,12 @@
 
 import Foundation
 
+/// Decoded, non-combining input for a single fitting row mutation.
+struct OrdinaryScalar {
+    var code: Int32
+    var width: Int8
+}
+
 /// BufferLines represents a single line of text displayed on the terminal
 
 public final class BufferLine: CustomDebugStringConvertible {
@@ -22,20 +28,130 @@ public final class BufferLine: CustomDebugStringConvertible {
         case doubledDown
     }
     var isWrapped: Bool
-    public internal(set) var renderMode: RenderLineMode = .single
-    private var data: [CharData]
+    private var cachedSnapshot: BufferLine?
+    /// Main-thread render capture assigns this once on first use. It belongs
+    /// to this row object: cell copies, snapshots and resets must not copy it.
+    /// Headless/unrendered rows keep zero and never touch a global allocator.
+    var renderIdentity: UInt64 = 0
+    public private(set) var renderRevision: UInt64 = 0 {
+        didSet { cachedSnapshot = nil }
+    }
+    public internal(set) var renderMode: RenderLineMode = .single { didSet { renderRevision &+= 1 } }
+    /// Ordinary output has one attribute for the written prefix and another
+    /// for untouched/erased tail cells. Glyphs retain only per-cell information.
+    /// Complex edits materialize the traditional dense representation.
+    private struct CompactCell {
+        var code: Int32
+        var width: Int8
+        var unused: UInt8
+        var payload: TinyAtom
+        init(_ cell: CharData) {
+            code = cell.code; width = cell.width; unused = cell.unused; payload = cell.payload
+        }
+        init(ascii byte: UInt8) {
+            code = Int32(byte); width = 1; unused = 0; payload = .empty
+        }
+        init(code: Int32,width: Int8,payload: TinyAtom = .empty,unused: UInt8 = 0) {
+            self.code = code; self.width = width; self.payload = payload; self.unused = unused
+        }
+        // Negative public widths use dense storage. This private tag denotes
+        // a zero-width continuation whose attribute differs from its glyph.
+        var isSeparateContinuation: Bool { width == Int8.min }
+        var logicalWidth: Int8 { isSeparateContinuation ? 0 : width }
+        func expanded(attribute: Attribute) -> CharData {
+            var cell = CharData(attribute:attribute,code:code,size:logicalWidth)
+            cell.payload = payload; cell.unused = unused
+            return cell
+        }
+    }
+    private var compactCells: [CompactCell] = []
+    private var denseCells: [CharData]?
+    private var prefixLength = 0
+    private var prefixAttribute: Attribute
+    private var tailAttribute: Attribute
+    private var continuationAttribute: Attribute?
+    private var data: [CharData] {
+        get { materialize(); return denseCells! }
+        set { denseCells = newValue; compactCells = [] }
+        _modify { materialize(); yield &denseCells! }
+    }
+
+    private static func isBlank(_ cell: CharData) -> Bool {
+        cell.code == 0 && cell.width == 1 && !cell.hasPayload && cell.unused == 0
+    }
+    private func expandedData() -> [CharData] {
+        if let denseCells { return denseCells }
+        var result = Array(repeating:CharData(attribute:tailAttribute),count:dataSize)
+        for column in 0..<prefixLength {
+            let glyph = compactCells[column]
+            result[column] = glyph.expanded(attribute:glyph.isSeparateContinuation ? continuationAttribute! : prefixAttribute)
+        }
+        return result
+    }
+    private func materialize() {
+        if denseCells == nil {
+            denseCells = expandedData()
+            compactCells = []
+        }
+    }
+    private func ensureCompactCells() {
+        if compactCells.count != dataSize {
+            compactCells = Array(repeating:CompactCell(CharData(attribute:tailAttribute)),count:dataSize)
+        }
+    }
+    private func cell(at index: Int) -> CharData {
+        if let denseCells { return denseCells[index] }
+        precondition(index >= 0 && index < dataSize)
+        if index >= prefixLength { return CharData(attribute:tailAttribute) }
+        let glyph = compactCells[index]
+        return glyph.expanded(attribute:glyph.isSeparateContinuation ? continuationAttribute! : prefixAttribute)
+    }
+    private func storeCompact(_ value: CharData,at index: Int) -> Bool {
+        guard denseCells == nil,value.width >= 0 else { return false }
+        if index >= prefixLength,Self.isBlank(value),value.attribute == tailAttribute { return true }
+        guard index <= prefixLength else { return false }
+        if prefixLength == 0 || (index == 0 && prefixLength == 1) { prefixAttribute = value.attribute }
+        var glyph = CompactCell(value)
+        if value.attribute != prefixAttribute {
+            guard value.code == 0,value.width == 0,!value.hasPayload,value.unused == 0,
+                  continuationAttribute == nil || continuationAttribute == value.attribute else { return false }
+            continuationAttribute = value.attribute
+            glyph.width = Int8.min
+        }
+        ensureCompactCells()
+        compactCells[index] = glyph
+        prefixLength = max(prefixLength,index+1)
+        return true
+    }
+    private func resetStorage(to cell: CharData) {
+        denseCells = nil; continuationAttribute = nil
+        prefixAttribute = cell.attribute; tailAttribute = cell.attribute
+        if cell.width < 0 {
+            prefixLength = 0; compactCells = []
+            denseCells = Array(repeating:cell,count:dataSize)
+        } else if Self.isBlank(cell) { prefixLength = 0 }
+        else {
+            prefixLength = dataSize
+            compactCells = Array(repeating:CompactCell(cell),count:dataSize)
+        }
+    }
     private var dataSize: Int
     
     private var fillCharacter: CharData //used to initialise data
     
-    var images: [TerminalImage]?
+    var images: [TerminalImage]? { didSet { renderRevision &+= 1 } }
     
     public init (cols: Int, fillData: CharData? = nil, isWrapped: Bool = false)
     {
         self.fillCharacter = (fillData == nil) ? CharData.Null : fillData!
-        data = Array(repeating: fillCharacter, count: cols)
+        prefixAttribute = fillCharacter.attribute; tailAttribute = fillCharacter.attribute
         dataSize = cols
         self.isWrapped = isWrapped
+        if fillCharacter.width < 0 { denseCells = Array(repeating:fillCharacter,count:cols) }
+        else if !Self.isBlank(fillCharacter) {
+            prefixLength = cols
+            compactCells = Array(repeating:CompactCell(fillCharacter),count:cols)
+        }
     }
     
     public init (from other: BufferLine)
@@ -44,10 +160,22 @@ public final class BufferLine: CustomDebugStringConvertible {
         isWrapped = other.isWrapped
         renderMode = other.renderMode
         images = other.images
-        data = Array(other.data)
+        compactCells = other.compactCells; denseCells = other.denseCells
+        prefixLength = other.prefixLength
+        prefixAttribute = other.prefixAttribute; tailAttribute = other.tailAttribute
+        continuationAttribute = other.continuationAttribute
         dataSize = other.dataSize
     }
     
+    /// Frozen synchronized-output rows share cell storage until the live row
+    /// changes. Keep one copy per unchanged row across successive sync frames.
+    func snapshot() -> BufferLine {
+        if let cachedSnapshot,cachedSnapshot.isWrapped == isWrapped { return cachedSnapshot }
+        let copy = BufferLine(from:self)
+        cachedSnapshot = copy
+        return copy
+    }
+
     /// Returns the number of CharData cells in this row
     public var count: Int {
         get {
@@ -56,7 +184,20 @@ public final class BufferLine: CustomDebugStringConvertible {
     }
     
     public func getData() -> [CharData] {
-        data
+        expandedData()
+    }
+
+    /// Payload collection reads stored identifiers without expanding compact
+    /// history rows into temporary CharData arrays.
+    func collectPayloadCodes(into used: inout Set<UInt16>) {
+        if let denseCells {
+            for cell in denseCells where cell.payload.code != 0 { used.insert(cell.payload.code) }
+        } else {
+            for index in 0..<prefixLength {
+                let code = compactCells[index].payload.code
+                if code != 0 { used.insert(code) }
+            }
+        }
     }
 
     /// Accesses the CharIndex at the specified position
@@ -67,38 +208,188 @@ public final class BufferLine: CustomDebugStringConvertible {
             let dataSize = self.dataSize
             if index >= dataSize {
                 /* print ("Warning: the method \(callingMethod) has not been audited to clamp buffer.x to cols-1; fixing") */
-                return data [dataSize-1]
+                return cell(at:dataSize-1)
             }
-            return data [index]
+            return cell(at:index)
         }
         set(value) {
+            renderRevision &+= 1
             if index >= dataSize {
                 // All bugs I was aware of have been handled, but keep this message here to
                 // help future refactorings.
                 print("BufferLine: You passed an index out of range, adjusting to prevent crash, but you should debug")
-                data[dataSize-1] = value
+                if !storeCompact(value,at:dataSize-1) { data[dataSize-1] = value }
             } else {
-                data[index] = value
+                if !storeCompact(value,at:index) { data[index] = value }
             }
         }
     }
     
+    /// The caller has already bounded a printable ASCII run to this line.
+    func writeASCII(_ bytes: ArraySlice<UInt8>,at column: Int,attribute: Attribute) {
+        renderRevision &+= 1
+        let end = column + bytes.count
+        if denseCells == nil,column <= prefixLength,
+           prefixLength == 0 || attribute == prefixAttribute || (column == 0 && end >= prefixLength) {
+            if prefixLength == 0 || attribute != prefixAttribute { prefixAttribute = attribute }
+            ensureCompactCells()
+            compactCells.withUnsafeMutableBufferPointer { cells in
+                var offset = column
+                for byte in bytes {
+                    cells[offset] = CompactCell(ascii:byte)
+                    offset += 1
+                }
+            }
+            if column == 0 && end >= prefixLength { continuationAttribute = nil }
+            prefixLength = max(prefixLength,end)
+        } else {
+            data.withUnsafeMutableBufferPointer { cells in
+                var offset = column
+                for byte in bytes {
+                    cells[offset] = CharData(attribute:attribute,code:Int32(byte),size:1)
+                    offset += 1
+                }
+            }
+        }
+    }
+
+    /// Ordinary fitting glyphs and their continuation are one row mutation.
+    /// The continuation keeps its original attribute, even when it differs.
+    func writeCharacter(_ value: CharData,at column: Int,continuation: Attribute?) {
+        renderRevision &+= 1
+        let width = continuation == nil ? 1 : 2,end = column + (continuation == nil ? 1 : 2)
+        precondition(column >= 0 && end <= dataSize && Int(value.width) == width)
+        let replacesPrefix = column == 0 && end >= prefixLength
+        let attribute = prefixLength == 0 || replacesPrefix ? value.attribute : prefixAttribute
+        var separate = replacesPrefix ? nil : continuationAttribute
+        var tag = false
+        var compatible = denseCells == nil && column <= prefixLength && value.attribute == attribute
+        if let continuation,continuation != attribute {
+            if let separate, separate != continuation { compatible = false }
+            else { separate = continuation;tag = true }
+        }
+        if compatible {
+            prefixAttribute = attribute;continuationAttribute = separate
+            ensureCompactCells()
+            compactCells.withUnsafeMutableBufferPointer { cells in
+                cells[column] = CompactCell(value)
+                if width == 2 { cells[column+1] = CompactCell(code:0,width:tag ? Int8.min : 0) }
+            }
+            prefixLength = max(prefixLength,end)
+        } else {
+            data.withUnsafeMutableBufferPointer { cells in
+                cells[column] = value
+                if let continuation { cells[column+1] = CharData(attribute:continuation,code:0,size:0) }
+            }
+        }
+    }
+
+    /// Decode and store an ordinary fitting UTF8 prefix in one transaction.
+    /// No model/view callbacks occur while either storage or cache is borrowed.
+    /// Complex storage retains the existing decoded/scalar paths unchanged.
+    func writeOrdinaryUTF8(_ bytes: UnsafeBufferPointer<UInt8>,at column: Int,
+                           maximumColumns: Int,attribute: Attribute,continuation: Attribute,
+                           cache: inout UnicodeScalarPrintCache) -> OrdinaryUTF8WriteResult {
+        guard denseCells == nil,column >= 0,column <= prefixLength,
+              maximumColumns > 0,maximumColumns <= dataSize-column,
+              prefixLength == 0 || attribute == prefixAttribute else { return .fallback }
+        let separate = continuation != attribute
+        if separate,let existing = continuationAttribute,existing != continuation { return .fallback }
+        // Do not detach storage, change attributes or invalidate a snapshot if
+        // the first candidate needs the old scalar/grapheme reader.
+        guard let first = OrdinaryUTF8Decoder.scalar(bytes,at:0,cache:&cache),
+              Int(first.width) <= maximumColumns else { return .stopped }
+        renderRevision &+= 1
+        if prefixLength == 0 { prefixAttribute = attribute }
+        ensureCompactCells()
+        var result = OrdinaryUTF8Result(),hasWide = false
+        compactCells.withUnsafeMutableBufferPointer { cells in
+            var current = first
+            while true {
+                let offset = column+result.columns
+                cells[offset] = CompactCell(code:current.code,width:current.width)
+                if current.width == 2 {
+                    cells[offset+1] = CompactCell(code:0,width:separate ? Int8.min:0)
+                    hasWide = true
+                }
+                result.lastLeadOffset = result.columns
+                result.bytes += current.bytes;result.columns += Int(current.width)
+                guard result.columns < maximumColumns,
+                      let next = OrdinaryUTF8Decoder.scalar(bytes,at:result.bytes,cache:&cache),
+                      Int(next.width) <= maximumColumns-result.columns else { break }
+                current = next
+            }
+        }
+        if separate && hasWide { continuationAttribute = continuation }
+        prefixLength = max(prefixLength,column+result.columns)
+        return .written(result)
+    }
+
+    /// The caller bounds the run to one row and excludes grapheme mutations.
+    /// Resolve the representation and borrow its storage once for the run.
+    func writeOrdinaryRun(_ scalars: UnsafeBufferPointer<OrdinaryScalar>,at column: Int,
+                          columns: Int,attribute: Attribute,continuation: Attribute) {
+        precondition(!scalars.isEmpty && column >= 0 && columns <= dataSize-column)
+        renderRevision &+= 1
+        let end = column+columns,replacesPrefix = column == 0 && end >= prefixLength
+        let prefix = prefixLength == 0 || replacesPrefix ? attribute : prefixAttribute
+        var separate = replacesPrefix ? nil : continuationAttribute
+        let needsSeparate = continuation != attribute && scalars.contains { $0.width == 2 }
+        var compatible = denseCells == nil && column <= prefixLength && attribute == prefix
+        if needsSeparate {
+            if let separate,separate != continuation { compatible = false }
+            else { separate = continuation }
+        }
+        if compatible {
+            prefixAttribute = prefix;continuationAttribute = separate
+            ensureCompactCells()
+            compactCells.withUnsafeMutableBufferPointer { cells in
+                var offset = column
+                for scalar in scalars {
+                    cells[offset] = CompactCell(code:scalar.code,width:scalar.width)
+                    offset += 1
+                    if scalar.width == 2 {
+                        cells[offset] = CompactCell(code:0,width:needsSeparate ? Int8.min : 0)
+                        offset += 1
+                    }
+                }
+                assert(offset == end)
+            }
+            prefixLength = max(prefixLength,end)
+        } else {
+            data.withUnsafeMutableBufferPointer { cells in
+                var offset = column
+                for scalar in scalars {
+                    cells[offset] = CharData(attribute:attribute,code:scalar.code,size:scalar.width)
+                    offset += 1
+                    if scalar.width == 2 {
+                        cells[offset] = CharData(attribute:continuation,code:0,size:0)
+                        offset += 1
+                    }
+                }
+                assert(offset == end)
+            }
+        }
+    }
+
     /// Returns the number of character cells the element at this position occupies.
     public func getWidth (index: Int) -> Int {
-        return Int (data [index].width)
+        if let denseCells { return Int(denseCells[index].width) }
+        precondition(index >= 0 && index < dataSize)
+        return index < prefixLength ? Int(compactCells[index].logicalWidth) : 1
     }
     
     func clear(with attribute: Attribute) {
-        let dataSize = dataSize
-        let empty = CharData(attribute: attribute)
-        data.replaceSubrange(0..<dataSize, with: repeatElement(empty, count: dataSize))
-        images = nil
-        renderMode = .single
+        renderRevision &+= 1
+        resetStorage(to:CharData(attribute:attribute))
+        if images != nil { images = nil }
+        if renderMode != .single { renderMode = .single }
         isWrapped = false
     }
     /// Test whether contains any chars.
     public func hasContent (index: Int) -> Bool {
-        data [index].code != 0 || data [index].attribute != CharData.defaultAttr;
+        let value = cell(at:index)
+        return value.code != 0 || value.attribute != CharData.defaultAttr
     }
     
     /// True if the buffer line has any values stored in it, false otherwise
@@ -118,6 +409,7 @@ public final class BufferLine: CustomDebugStringConvertible {
     ///  - fillData: the data that will be filled into the line
     public func insertCells (pos: Int, n: Int, rightMargin: Int, fillData: CharData)
     {
+        renderRevision &+= 1
         let len = rightMargin + 1
         //let len = data.count
         let pos = pos % len
@@ -138,6 +430,7 @@ public final class BufferLine: CustomDebugStringConvertible {
     /// Removes the cells at the specified position, shifting data leftwards
     public func deleteCells (pos: Int, n: Int, rightMargin: Int, fillData: CharData)
     {
+        renderRevision &+= 1
         // let len = data.count
         let len = rightMargin + 1 
         let p = pos % len
@@ -158,11 +451,25 @@ public final class BufferLine: CustomDebugStringConvertible {
     /// Replaces the cells in the start to end range with the specified fill data
     public func replaceCells (start: Int, end: Int, fillData : CharData)
     {
+        renderRevision &+= 1
         let length = dataSize
-        var idx = start
-        while idx < end && idx < length {
-            data [idx] = fillData
-            idx += 1
+        if denseCells == nil,end >= length,start >= 0,start <= length,Self.isBlank(fillData) {
+            if start <= prefixLength {
+                prefixLength = start;tailAttribute = fillData.attribute
+                if prefixLength == 0 { continuationAttribute = nil }
+                return
+            }
+            // Erasing an already blank tail is a no-op only if its complete
+            // attribute agrees; changing a later suffix needs the dense form.
+            if fillData.attribute == tailAttribute { return }
+        }
+        guard start < end,start < length else { return }
+        precondition(start >= 0)
+        let limit = min(end,length)
+        // Materialize at most once for a complex erase instead of entering a
+        // computed inout accessor separately for each individual cell.
+        data.withUnsafeMutableBufferPointer { cells in
+            for index in start..<limit { cells[index] = fillData }
         }
     }
     
@@ -170,6 +477,7 @@ public final class BufferLine: CustomDebugStringConvertible {
     /// `fillData` values, if it is smaller, the data is trimmed
     public func resize (cols: Int, fillData: CharData)
     {
+        renderRevision &+= 1
         let len = dataSize
         if len == cols {
             return
@@ -198,9 +506,8 @@ public final class BufferLine: CustomDebugStringConvertible {
     /// Fills the entire bufferline with the specified ``CharData``
     public func fill (with: CharData)
     {
-        for i in 0..<dataSize {
-            data [i] = with
-        }
+        renderRevision &+= 1
+        resetStorage(to:with)
     }
     
     /// Fills the specified region of the bufferline with the specified ``CharData``
@@ -210,6 +517,7 @@ public final class BufferLine: CustomDebugStringConvertible {
     ///  - len: number of columns to fill
     public func fill (with: CharData, atCol: Int, len: Int)
     {
+        renderRevision &+= 1
         for i in 0..<len {
             data [i+atCol] = with
         }
@@ -218,7 +526,11 @@ public final class BufferLine: CustomDebugStringConvertible {
     /// Fills the current BufferLine with the contents of another BufferLine.
     public func copyFrom (line: BufferLine)
     {
-        data = line.data
+        renderRevision &+= 1
+        compactCells = line.compactCells; denseCells = line.denseCells
+        prefixLength = line.prefixLength
+        prefixAttribute = line.prefixAttribute; tailAttribute = line.tailAttribute
+        continuationAttribute = line.continuationAttribute
         dataSize = line.dataSize
         isWrapped = line.isWrapped
         renderMode = line.renderMode
@@ -228,9 +540,13 @@ public final class BufferLine: CustomDebugStringConvertible {
     ///
     public func getTrimmedLength () -> Int
     {
-        for i in (0..<dataSize).reversed() {
-            if data [i].code != 0 {
-                return i + Int(data[i].width)
+        if let denseCells {
+            for i in (0..<dataSize).reversed() {
+                if denseCells[i].code != 0 { return i + Int(denseCells[i].width) }
+            }
+        } else {
+            for i in (0..<prefixLength).reversed() {
+                if compactCells[i].code != 0 { return i + Int(compactCells[i].logicalWidth) }
             }
         }
         return 0
@@ -244,6 +560,7 @@ public final class BufferLine: CustomDebugStringConvertible {
     ///  - len: the number of elements to copy
     public func copyFrom (_ src: BufferLine, srcCol: Int, dstCol: Int, len: Int)
     {
+        renderRevision &+= 1
         data.replaceSubrange(dstCol..<(dstCol+len), with: src.data [srcCol..<(srcCol+len)])
     }
     
@@ -263,7 +580,7 @@ public final class BufferLine: CustomDebugStringConvertible {
         if !skipNullCellsFollowingWide {
             var result = ""
             for i in startCol..<limit {
-                let character = characterProvider?(data [i]) ?? data [i].getCharacter ()
+                let character = characterProvider?(self [i]) ?? self [i].getCharacter ()
                 result.append (character)
             }
             return result
@@ -271,16 +588,16 @@ public final class BufferLine: CustomDebugStringConvertible {
         var result = ""
         var idx = startCol
         while idx < limit {
-            if idx > 0 && data [idx].code == 0 && data [idx-1].width == 2 {
+            if idx > 0 && self [idx].code == 0 && self [idx-1].width == 2 {
                 idx += 1
                 continue
             }
-            let cell = data [idx]
+            let cell = self [idx]
             let character = characterProvider?(cell) ?? cell.getCharacter ()
             result.append (character)
             if cell.width == 2 {
                 let nextIndex = idx + 1
-                if nextIndex < limit && data [nextIndex].code == 0 {
+                if nextIndex < limit && self [nextIndex].code == 0 {
                     idx += 2
                     continue
                 }
