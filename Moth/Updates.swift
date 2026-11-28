@@ -34,7 +34,7 @@ enum MothUpdaterE2E {
         let root = URL(fileURLWithPath:path).standardizedFileURL.resolvingSymlinksInPath()
         let prefix = "moth-updater-e2e-"
         var directory: ObjCBool = false
-        guard root.deletingLastPathComponent().path == "/private/tmp",root.lastPathComponent.hasPrefix(prefix),
+        guard root.deletingLastPathComponent().path == URL(fileURLWithPath:"/private/tmp").standardizedFileURL.resolvingSymlinksInPath().path,root.lastPathComponent.hasPrefix(prefix),
               root.lastPathComponent.count > prefix.count,
               FileManager.default.fileExists(atPath:root.path,isDirectory:&directory),directory.boolValue,
               let parts = URLComponents(string:address),parts.scheme == "http",parts.host == "127.0.0.1",
