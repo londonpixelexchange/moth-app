@@ -219,6 +219,16 @@ class CircularList<T> {
 internal class CircularBufferLineList {
     private var array: [BufferLine?]
     private var startIndex: Int
+
+    func copySnapshot(from source: CircularBufferLineList) {
+        precondition(maxLength == source.maxLength)
+        for offset in 0..<source._count {
+            let index = source.getCyclicIndex(offset)
+            array[index] = source.array[index]?.snapshot()
+        }
+        startIndex = source.startIndex
+        _count = source._count
+    }
     var count: Int {
         get {
             return _count
@@ -323,7 +333,7 @@ internal class CircularBufferLineList {
         onLinePushed?(value.images != nil)
     }
 
-    func recycle ()
+    func recycle (attribute: Attribute = CharData.defaultAttr, isWrapped: Bool = false)
     {
         if count != maxLength {
             print ("can only recycle when the buffer is full")
@@ -333,7 +343,8 @@ internal class CircularBufferLineList {
         startIndex += 1
         startIndex = startIndex % maxLength
         let hadImages = array[index]?.images != nil
-        array[index]?.clear(with: CharData.defaultAttr)
+        array[index]?.clear(with: attribute)
+        array[index]?.isWrapped = isWrapped
         onLineRecycled?(hadImages)
         //array [index] = makeEmpty! (-1)
     }

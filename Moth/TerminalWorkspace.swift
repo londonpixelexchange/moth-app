@@ -103,14 +103,15 @@ class ShellView: LocalProcessTerminalView {
     }
     override var acceptsFirstResponder: Bool { !readOnly && super.acceptsFirstResponder }
     var lookup = Configuration.Lookup()
-    var manualShortcut = "cmd+ctrl+m"
+    private var parsedManualShortcut = Configuration.shortcut("cmd+ctrl+m")
+    var manualShortcut = "cmd+ctrl+m" { didSet { parsedManualShortcut = Configuration.shortcut(manualShortcut) } }
     private var manualPopover: NSPopover?
     var presentedManual: ManualPageController? { manualPopover?.isShown == true ? manualPopover?.contentViewController as? ManualPageController : nil }
     private var commandManualDragged = false
     private var commandManual: (reference: ManualReference, point: NSPoint)?
     private var didForceLookup = false
     private func isManualShortcut(_ event: NSEvent) -> Bool {
-        guard let (key,flags) = Configuration.shortcut(manualShortcut) else { return false }
+        guard event.modifierFlags.contains(.command),let (key,flags) = parsedManualShortcut else { return false }
         return event.modifierFlags.intersection([.command,.control,.option,.shift]) == flags && event.charactersIgnoringModifiers?.lowercased() == key
     }
     @objc func openManualSelection(_ sender: Any?) {
@@ -185,6 +186,11 @@ class ShellView: LocalProcessTerminalView {
         guard let target = definitionTarget(at:point) else { return }
         showDefinition(for:target.text,at:target.baselineOrigin)
     }
+    override func keyUp(with event: NSEvent) {
+        guard !readOnly else { return }
+        userInputDepth += 1; defer { userInputDepth -= 1 }
+        super.keyUp(with:event)
+    }
     override func keyDown(with event: NSEvent) {
         // Handle Look Up before SwiftTerm clears the selection or encodes Control-D.
         if isDefinitionShortcut(event) { lookUpSelection(nil); return }
@@ -196,6 +202,8 @@ class ShellView: LocalProcessTerminalView {
     }
     override init(frame: CGRect) {
         super.init(frame: frame)
+        // The inherited output scroll callback is empty in Moth.
+        notifyScrollChanges = false
         pressAndHoldShowsAccentMenu = true
         getTerminal().allowsApplicationColumnModeChanges = false
         fontVariantResolver = FontTypography.styledFont
@@ -204,6 +212,7 @@ class ShellView: LocalProcessTerminalView {
     }
     required init?(coder: NSCoder) {
         super.init(coder: coder)
+        notifyScrollChanges = false
         pressAndHoldShowsAccentMenu = true
         getTerminal().allowsApplicationColumnModeChanges = false
         fontVariantResolver = FontTypography.styledFont
@@ -259,6 +268,10 @@ class ShellView: LocalProcessTerminalView {
         return insertFileDrop(from:sender.draggingPasteboard)
     }
 
+    @objc private func copyLastCommandOutput(_ sender: Any?) {
+        guard let output = getTerminal().lastCommandOutput() else { return }
+        NSPasteboard.general.clearContents(); NSPasteboard.general.setString(output,forType:.string)
+    }
     override func menu(for event: NSEvent) -> NSMenu? {
         window?.makeKeyAndOrderFront(nil); window?.makeFirstResponder(self)
         let menu = NSMenu(); menu.autoenablesItems = false
@@ -273,6 +286,7 @@ class ShellView: LocalProcessTerminalView {
         add("Look Up",#selector(lookUpSelection(_:)),enabled:definition != nil)
         add("Open Manual Page",#selector(openManualSelection(_:)),enabled:definition.flatMap { ManualReference($0.text.string) } != nil)
         menu.addItem(.separator())
+        add("Copy Last Command Output",#selector(copyLastCommandOutput(_:)),enabled:getTerminal().lastCommandOutput() != nil)
         add("Copy",#selector(copy(_:)),enabled:!(getSelection() ?? "").isEmpty)
         add("Paste",#selector(paste(_:)),enabled:!readOnly && NSPasteboard.general.string(forType:.string) != nil)
         add("Select All",#selector(selectAll(_:))); menu.addItem(.separator())
@@ -297,6 +311,14 @@ class ShellView: LocalProcessTerminalView {
     @objc private func contextClosePane() { (superview as? Pane)?.onClose?() }
 
     var onBell: (() -> Void)?
+    var notificationHandler: ((String,String)->Void)?
+    var allowsDesktopNotifications = false
+    override func notify(source: Terminal,title: String,body: String) {
+        guard !replayingSession, !readOnly, allowsDesktopNotifications else { return }
+        if let notificationHandler { notificationHandler(title,body); return }
+        guard let owner = contextOwner else { return }
+        TerminalNotifications.shared.deliver(title:title,body:body,pane:owner.2.id,application:owner.0.application)
+    }
     override func bell(source: Terminal) { if !replayingSession { onBell?() } }
 
     var focused: (() -> Void)?
@@ -374,6 +396,13 @@ final class Pane: NSView, LocalProcessTerminalViewDelegate {
     let recoveryMessage = NSTextField(labelWithString:"Restoring session…")
     private let recoverySpinner = NSProgressIndicator()
     private var terminalTop: NSLayoutConstraint!
+    private var terminalLeading: NSLayoutConstraint!
+    private var terminalTrailing: NSLayoutConstraint!
+    private var terminalBottom: NSLayoutConstraint!
+    private var minimumWidth: NSLayoutConstraint!
+    private var minimumHeight: NSLayoutConstraint!
+    private var terminalPadding: CGFloat = 10
+    private(set) var minimumPaneSize = NSSize(width:200,height:130)
     private var closeCenterX: NSLayoutConstraint!
     private var geometryObservers: [NSObjectProtocol] = []
     private var appliedANSI: [String]?
@@ -405,7 +434,7 @@ final class Pane: NSView, LocalProcessTerminalViewDelegate {
         lastBell = CACurrentMediaTime()
         if ["sound","both"].contains(bellConfig.mode) {
             bellSound?.stop()
-            bellSound = bellConfig.sound.hasPrefix("/") ? NSSound(contentsOfFile: bellConfig.sound, byReference: true) : NSSound(named: NSSound.Name(bellConfig.sound))?.copy() as? NSSound
+            bellSound = BellSounds.sound(for:bellConfig.sound)
             bellSound?.volume = Float(bellConfig.volume); bellSound?.play()
         }
         if ["visual","both"].contains(bellConfig.mode) {
@@ -436,15 +465,17 @@ final class Pane: NSView, LocalProcessTerminalViewDelegate {
         dropPreview.borderWidth = 1; dropPreview.cornerRadius = 5; dropPreview.isHidden = true; dropPreview.zPosition = 100
         layer?.addSublayer(dropPreview)
         terminalTop = terminal.topAnchor.constraint(equalTo:topAnchor,constant:10)
+        terminalLeading = terminal.leadingAnchor.constraint(equalTo:leadingAnchor,constant:10)
+        terminalTrailing = terminal.trailingAnchor.constraint(equalTo:trailingAnchor,constant:-10)
+        terminalBottom = terminal.bottomAnchor.constraint(equalTo:bottomAnchor,constant:-10)
+        minimumWidth = widthAnchor.constraint(greaterThanOrEqualToConstant:200)
+        minimumHeight = heightAnchor.constraint(greaterThanOrEqualToConstant:130)
         closeCenterX = closeButton.centerXAnchor.constraint(equalTo:leadingAnchor,constant:bounds.width-20)
         NSLayoutConstraint.activate([
             dragHandle.trailingAnchor.constraint(equalTo:closeButton.leadingAnchor,constant:-6),dragHandle.centerYAnchor.constraint(equalTo:closeButton.centerYAnchor),dragHandle.widthAnchor.constraint(equalToConstant:16),dragHandle.heightAnchor.constraint(equalToConstant:16),
             closeCenterX, closeButton.topAnchor.constraint(equalTo:topAnchor,constant:4),closeButton.widthAnchor.constraint(equalToConstant:16),closeButton.heightAnchor.constraint(equalToConstant:16),
-            terminal.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 12),
-            terminal.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -10),
-            terminalTop,
-            terminal.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -8),
-            widthAnchor.constraint(greaterThanOrEqualToConstant: 200), heightAnchor.constraint(greaterThanOrEqualToConstant: 130)
+            terminalLeading, terminalTrailing, terminalTop, terminalBottom,
+            minimumWidth, minimumHeight
         ])
         for view in [terminal] + terminal.subviews.filter({ $0 is NSScroller }) {
             view.postsFrameChangedNotifications = true
@@ -452,6 +483,8 @@ final class Pane: NSView, LocalProcessTerminalViewDelegate {
         }
         bellLayer.opacity = 0; bellLayer.borderWidth = 3; bellLayer.cornerRadius = 6
         layer?.addSublayer(bellLayer)
+        terminal.usesGPU = config.advanced.gpuAcceleration
+        terminal.allowsDesktopNotifications = config.bell.desktopNotifications
         terminal.onBell = { [weak self] in self?.ringBell() }
         recoverySpinner.style = .spinning; recoverySpinner.controlSize = .small
         recoveryMessage.font = .systemFont(ofSize:13); recoveryMessage.textColor = .secondaryLabelColor
@@ -480,13 +513,14 @@ final class Pane: NSView, LocalProcessTerminalViewDelegate {
         apply(config)
         if start {
             var env = ShellEnvironment.session(); env.merge(config.advanced.environment) { _,override in override }
+            let arguments = ShellIntegration.launch(shell:config.shell,login:config.advanced.loginShell,environment:&env,enabled:config.advanced.shellIntegration)
             // Each session inherits the user's environment, never a hard-coded minimal PATH.
             let cwd = ProcessInspector.usableDirectory(config.advanced.workingDirectory) ?? FileManager.default.homeDirectoryForCurrentUser.path
             if recovering != nil || (SessionRecovery.enabled && config.advanced.sessionRecovery) {
                 do {
                     let connection: SessionConnection
                     if let recovering { connection = try SessionRecovery.connect(recovering) }
-                    else { let size = terminal.getWindowSize(); connection = try SessionRecovery.launch(shell:config.shell,args:config.advanced.loginShell ? ["-l"] : [],environment:env,directory:cwd,rows:Int(size.ws_row),cols:Int(size.ws_col)) }
+                    else { let size = terminal.getWindowSize(); connection = try SessionRecovery.launch(shell:config.shell,args:arguments,environment:env,directory:cwd,rows:Int(size.ws_row),cols:Int(size.ws_col)) }
                     terminal.beginSession(connection,restoring:recovering != nil)
                 } catch {
                     if let recovering { SessionRecovery.removeRecord(recovering) }
@@ -494,7 +528,7 @@ final class Pane: NSView, LocalProcessTerminalViewDelegate {
                     terminal.feed(text:"Session unavailable\r\n\r\n"+error.localizedDescription+"\r\n\r\nNo commands were rerun. Close this pane and open a new session to continue.")
                 }
             } else {
-                terminal.startProcess(executable: config.shell, args: config.advanced.loginShell ? ["-l"] : [], environment: env.map { "\($0.key)=\($0.value)" }, currentDirectory:cwd)
+                terminal.startProcess(executable: config.shell, args: arguments, environment: env.map { "\($0.key)=\($0.value)" }, currentDirectory:cwd)
             }
         }
     }
@@ -519,6 +553,8 @@ final class Pane: NSView, LocalProcessTerminalViewDelegate {
             }
         }
         bellConfig = config.bell
+        terminal.usesGPU = config.advanced.gpuAcceleration
+        terminal.allowsDesktopNotifications = config.bell.desktopNotifications
         bellLayer.borderWidth = config.bell.style == "flash" ? 0 : config.bell.thickness
         bellLayer.backgroundColor = config.bell.style == "flash" ? (config.bell.color.isEmpty ? accent : NSColor.hex(config.bell.color)).cgColor : NSColor.clear.cgColor
         bellLayer.borderColor = (config.bell.color.isEmpty ? accent : NSColor.hex(config.bell.color)).cgColor
@@ -554,7 +590,19 @@ final class Pane: NSView, LocalProcessTerminalViewDelegate {
         terminal.lookup = config.lookup; terminal.manualShortcut = config.keybindings["openManualPage"] ?? ""
         terminal.pressureConfiguration = NSPressureConfiguration(pressureBehavior:config.lookup.forceClickAction == "off" ? .primaryDefault : .primaryDeepClick)
         if appliedHistory != config.scrollback { terminal.getTerminal().changeHistorySize(config.scrollback); appliedHistory = config.scrollback }
+        terminalPadding = CGFloat(config.window.padding); updateTerminalPadding()
         terminal.needsDisplay = true
+    }
+    private func updateTerminalPadding() {
+        guard terminalTop != nil else { return }
+        terminalLeading.constant = terminalPadding; terminalTrailing.constant = -terminalPadding
+        terminalBottom.constant = -terminalPadding
+        terminalTop.constant = closeButton.isHidden ? terminalPadding : max(24,terminalPadding)
+        let rows = max(1,terminal.getTerminal().rows)
+        let cellHeight = terminal.getOptimalFrameSize().height/CGFloat(rows)
+        minimumPaneSize = NSSize(width:max(200,terminalPadding*2+64),height:max(130,terminalTop.constant+terminalPadding+max(32,cellHeight)))
+        minimumWidth.constant = minimumPaneSize.width; minimumHeight.constant = minimumPaneSize.height
+        needsLayout = true
     }
     func applyForTransfer(_ config: Configuration) {
         var config = config
@@ -566,7 +614,7 @@ final class Pane: NSView, LocalProcessTerminalViewDelegate {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
     override func mouseDown(with event: NSEvent) { window?.makeFirstResponder(terminal) }
 
-    func showSplitControl(_ visible: Bool) { closeButton.isHidden = !visible; dragHandle.isHidden = !visible; terminalTop.constant = visible ? 24 : 10 }
+    func showSplitControl(_ visible: Bool) { closeButton.isHidden = !visible; dragHandle.isHidden = !visible; updateTerminalPadding() }
     func setActive(_ active: Bool) { label.textColor = active ? terminal.caretColor : .secondaryLabelColor; label.stringValue = "\(active ? "●" : "○")  \(title)" }
     func sizeChanged(source: LocalProcessTerminalView, newCols: Int, newRows: Int) { dimensions.stringValue = "\(newCols) × \(newRows)"; if !terminal.replayingSession { changed?() } }
     func setTerminalTitle(source: LocalProcessTerminalView, title: String) {
@@ -658,6 +706,16 @@ final class Workspace {
             for child in view.subviews { fit(child) }
         }
         fit(root); restoredFractions.removeAll(); root.layoutSubtreeIfNeeded()
+    }
+    var minimumSize: NSSize {
+        func measure(_ view: NSView) -> NSSize {
+            if view === maximizedPlaceholder,let pane = maximizedPane { return pane.minimumPaneSize }
+            if let pane = view as? Pane { return pane.minimumPaneSize }
+            guard let split = view as? NSSplitView,split.arrangedSubviews.count == 2 else { return NSSize(width:200,height:130) }
+            let a = measure(split.arrangedSubviews[0]),b = measure(split.arrangedSubviews[1])
+            return split.isVertical ? NSSize(width:a.width+b.width+split.dividerThickness,height:max(a.height,b.height)) : NSSize(width:max(a.width,b.width),height:a.height+b.height+split.dividerThickness)
+        }
+        return (maximizedLayout ?? root.subviews.first).map(measure) ?? NSSize(width:200,height:130)
     }
     func savedTab() throws -> SavedTab {
         var leaves: [Pane] = []
@@ -832,6 +890,9 @@ class FlowBackgroundView: NSView {
     var backgroundOpacity: Float { backdrop.opacity }
     var backdropIsOnTintSurface: Bool { backdrop.superlayer === backgroundSurface.layer }
     private var config = Configuration()
+    private lazy var fieldSettings: [SIMD4<Float>] = Self.settings(config:config,time:0)
+    private var reducedMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+    private var reducedTransparency = NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency
     private var timer: Timer?
     private var paused = false
     private var systemSleeping = false
@@ -933,6 +994,10 @@ class FlowBackgroundView: NSView {
             }
             activityObservers.append((workspace,token))
         }
+        observe(NSWorkspace.accessibilityDisplayOptionsDidChangeNotification) {
+            $0.reducedMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+            $0.reducedTransparency = NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency
+        }
         observe(NSWorkspace.willSleepNotification){$0.systemSleeping=true}
         observe(NSWorkspace.didWakeNotification){$0.systemSleeping=false}
         observe(NSWorkspace.screensDidSleepNotification){$0.screensSleeping=true}
@@ -945,10 +1010,13 @@ class FlowBackgroundView: NSView {
               let window,window.isVisible,!window.isMiniaturized else{return false}
         return window.occlusionState.contains(.visible)
     }
-    private var visibleField: Bool { config.background.style == "flow" && !NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency }
-    private var moving: Bool { visibleField && config.background.animated && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion && !paused }
+    private var visibleField: Bool { config.background.style == "flow" && !reducedTransparency }
+    private var moving: Bool { visibleField && config.background.animated && !reducedMotion && !paused }
     func apply(_ config: Configuration) {
         self.config = config; revision += 1
+        reducedMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        reducedTransparency = NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency
+        fieldSettings = Self.settings(config:config,time:0)
         CATransaction.begin(); CATransaction.setDisableActions(true)
         layer?.backgroundColor = NSColor.clear.cgColor
         backdrop.opacity = Float(config.windowBackgroundOpacity)
@@ -1023,7 +1091,10 @@ class FlowBackgroundView: NSView {
         elapsed += min(0.2, now-lastTick) * config.background.speed; lastTick = now
         guard moving, !inFlight, window?.isVisible == true, !bounds.isEmpty else { return }
         inFlight = true
-        let revision = revision, config = config, time = elapsed, metalLayer = metalField
+        let revision = revision, time = elapsed, metalLayer = metalField
+        var uniforms = fieldSettings
+        uniforms[0].x = Float(time)
+        let prepared = uniforms
         Self.queue.async { [weak self] in
             autoreleasepool {
                 guard let pipeline = Self.pipeline,let commands = Self.commands,
@@ -1031,7 +1102,7 @@ class FlowBackgroundView: NSView {
                       let encoder = command.makeComputeCommandEncoder() else {
                     DispatchQueue.main.async { self?.inFlight = false }; return
                 }
-                var settings = Self.settings(config:config,time:time)
+                var settings = prepared
                 encoder.setComputePipelineState(pipeline); encoder.setTexture(drawable.texture,index:0)
                 encoder.setBytes(&settings,length:MemoryLayout<SIMD4<Float>>.stride*settings.count,index:0)
                 let group = MTLSize(width:pipeline.threadExecutionWidth,height:max(1,pipeline.maxTotalThreadsPerThreadgroup/pipeline.threadExecutionWidth),depth:1)
@@ -1042,9 +1113,12 @@ class FlowBackgroundView: NSView {
                     DispatchQueue.main.async { [weak self] in
                         guard let self else { return }; self.inFlight = false
                         guard command.status == .completed,self.revision == revision,self.moving,self.motionActivityAllowed else { return }
-                        CATransaction.begin(); CATransaction.setDisableActions(true)
-                        self.metalField.isHidden = false; drawable.present(); self.presentedFrames += 1
-                        CATransaction.commit()
+                        if self.metalField.isHidden {
+                            CATransaction.begin(); CATransaction.setDisableActions(true)
+                            self.metalField.isHidden = false
+                            CATransaction.commit()
+                        }
+                        drawable.present(); self.presentedFrames += 1
                         self.onFramePresented?(drawable.texture,time)
                     }
                 }
@@ -1118,3 +1192,115 @@ extension Configuration.Paint {
 }
 
 final class BackgroundTintSurface: NSView { override func hitTest(_ point: NSPoint) -> NSView? { nil } }
+
+/// Installs private startup wrappers; never edits the user's shell configuration.
+enum ShellIntegration {
+    static func launch(shell: String,login: Bool,environment: inout [String:String],enabled: Bool) -> [String] {
+        let fallback = login ? ["-l"] : []
+        guard enabled else { return fallback }
+        let name = URL(fileURLWithPath:shell).lastPathComponent
+        guard ["zsh","bash","fish"].contains(name) else { return fallback }
+        let root = Configuration.url.deletingLastPathComponent().appendingPathComponent("ShellIntegration",isDirectory:true)
+        do {
+            try FileManager.default.createDirectory(at:root,withIntermediateDirectories:true,attributes:[.posixPermissions:0o700])
+            func write(_ name: String,_ text: String) throws {
+                let file = root.appendingPathComponent(name)
+                if (try? String(contentsOf:file)) != text { try text.write(to:file,atomically:true,encoding:.utf8) }
+            }
+            if name == "zsh" {
+                try write(".zshenv",#"""
+                typeset -g MOTH_ORIGINAL_ZDOTDIR=${ZDOTDIR:-$HOME}
+                typeset -g MOTH_INTEGRATION_DIR=$ZDOTDIR
+                # MOTH_USER_ZDOTDIR distinguishes the wrapper directory from the user's.
+                ZDOTDIR=$MOTH_USER_ZDOTDIR
+                [[ -r $ZDOTDIR/.zshenv ]] && source "$ZDOTDIR/.zshenv"
+                MOTH_ORIGINAL_ZDOTDIR=${ZDOTDIR:-$HOME}
+                ZDOTDIR=$MOTH_INTEGRATION_DIR
+                """#)
+                try write(".zprofile",#"""
+                ZDOTDIR=$MOTH_ORIGINAL_ZDOTDIR
+                [[ -r $ZDOTDIR/.zprofile ]] && source "$ZDOTDIR/.zprofile"
+                MOTH_ORIGINAL_ZDOTDIR=${ZDOTDIR:-$HOME}
+                ZDOTDIR=$MOTH_INTEGRATION_DIR
+                """#)
+                try write(".zshrc",#"""
+                ZDOTDIR=$MOTH_ORIGINAL_ZDOTDIR
+                [[ -r $ZDOTDIR/.zshrc ]] && source "$ZDOTDIR/.zshrc"
+                if [[ -o interactive ]]; then
+                  autoload -Uz add-zsh-hook
+                  _moth_precmd() {
+                    local result=$?
+                    [[ ${_moth_command_running:-0} == 1 ]] && printf '\e]133;D;%d\a' "$result"
+                    _moth_command_running=0
+                    printf '\e]7;file://%s%s\a' "$HOST" "${PWD// /%20}"
+                    printf '\e]133;A\a'
+                    [[ $PROMPT != *']133;B'* ]] && PROMPT+=$'%{\e]133;B\a%}'
+                  }
+                  _moth_preexec() { _moth_command_running=1; printf '\e]133;C\a'; }
+                  add-zsh-hook precmd _moth_precmd
+                  add-zsh-hook preexec _moth_preexec
+                fi
+                unset MOTH_INTEGRATION_DIR MOTH_ORIGINAL_ZDOTDIR MOTH_USER_ZDOTDIR
+                """#)
+                environment["MOTH_USER_ZDOTDIR"] = environment["ZDOTDIR"] ?? environment["HOME"] ?? FileManager.default.homeDirectoryForCurrentUser.path
+                environment["ZDOTDIR"] = root.path
+                return fallback
+            }
+            if name == "fish" {
+                try write("moth.fish",#"""
+                if status is-interactive
+                  function _moth_prompt --on-event fish_prompt
+                    set -l result $status
+                    if set -q _moth_running
+                      printf '\e]133;D;%d\a' $result
+                      set -e _moth_running
+                    end
+                    printf '\e]7;file://%s%s\a\e]133;A\a' $hostname (string escape --style=url $PWD | string replace -a '%2F' '/')
+                  end
+                  function _moth_preexec --on-event fish_preexec
+                    set -g _moth_running 1
+                    printf '\e]133;C\a'
+                  end
+                  if functions -q fish_prompt
+                    functions -c fish_prompt _moth_user_prompt
+                    function fish_prompt
+                      _moth_user_prompt
+                      printf '\e]133;B\a'
+                    end
+                  end
+                end
+                """#)
+                return fallback + ["-C","source '" + root.appendingPathComponent("moth.fish").path.replacingOccurrences(of:"'",with:"'\\''") + "'"]
+            }
+            try write("moth.bash",#"""
+            if [[ $MOTH_LOGIN_SHELL == 1 ]]; then
+              shopt -s login_shell
+              [[ -r /etc/profile ]] && source /etc/profile
+              for _moth_profile in "$HOME/.bash_profile" "$HOME/.bash_login" "$HOME/.profile"; do
+                if [[ -r $_moth_profile ]]; then source "$_moth_profile"; break; fi
+              done
+            elif [[ -r $HOME/.bashrc ]]; then source "$HOME/.bashrc"; fi
+            _moth_prompt() {
+              local result=$?
+              [[ $_moth_running == 1 ]] && printf '\e]133;D;%d\a' "$result"
+              _moth_running=0
+              printf '\e]7;file://%s%s\a\e]133;A\a' "${HOSTNAME:-localhost}" "${PWD// /%20}"
+              return "$result"
+            }
+            _moth_debug() {
+              if [[ $_moth_at_prompt == 1 ]]; then
+                _moth_at_prompt=0; _moth_running=1; printf '\e]133;C\a'
+              fi
+            }
+            _moth_saved_prompt_command=${PROMPT_COMMAND:-:}
+            PROMPT_COMMAND='_moth_prompt; eval "$_moth_saved_prompt_command"; _moth_at_prompt=1'
+            PS1+='\[\e]133;B\a\]'
+            # Preserve existing DEBUG traps rather than replacing user instrumentation.
+            if [[ -z $(trap -p DEBUG) ]]; then trap _moth_debug DEBUG; fi
+            unset MOTH_LOGIN_SHELL _moth_profile
+            """#)
+            environment["MOTH_LOGIN_SHELL"] = login ? "1" : "0"
+            return ["--noprofile","--rcfile",root.appendingPathComponent("moth.bash").path,"-i"]
+        } catch { return fallback }
+    }
+}

@@ -15,14 +15,16 @@ int moth_benchmark_metrics(pid_t pid, MothProcessMetrics *result) {
  if(status) { memset(&info,0,sizeof(info)); status=proc_pid_rusage(pid,RUSAGE_INFO_V4,(rusage_info_t *)&info); }
  else result->energy_supported=1;
  if(status) return status;
- result->cpu_ns=info.ri_user_time+info.ri_system_time;
+ mach_timebase_info_data_t clock; mach_timebase_info(&clock);
+ // proc_pid_rusage reports CPU time in Mach absolute ticks, not nanoseconds.
+ // Match XNU's recount tests; widen before multiplication to avoid overflow.
+ result->cpu_ns=(uint64_t)(((__uint128_t)info.ri_user_time+info.ri_system_time)*clock.numer/clock.denom);
  // The benchmark process can also use getrusage's explicitly specified timeval units.
  if(pid==getpid()) { struct rusage own; if(!getrusage(RUSAGE_SELF,&own)) result->cpu_ns=((uint64_t)own.ru_utime.tv_sec+(uint64_t)own.ru_stime.tv_sec)*1000000000ULL+((uint64_t)own.ru_utime.tv_usec+(uint64_t)own.ru_stime.tv_usec)*1000ULL; }
  result->physical_bytes=info.ri_phys_footprint; result->resident_bytes=info.ri_resident_size;
  result->peak_physical_bytes=info.ri_lifetime_max_phys_footprint;
  result->interrupt_wakeups=info.ri_interrupt_wkups; result->package_idle_wakeups=info.ri_pkg_idle_wkups;
  result->energy_nj=info.ri_energy_nj;
- mach_timebase_info_data_t clock; mach_timebase_info(&clock);
  result->process_start_seconds=(double)info.ri_proc_start_abstime*(double)clock.numer/(double)clock.denom/1e9;
  return 0;
 }

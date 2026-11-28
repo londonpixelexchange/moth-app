@@ -32,22 +32,207 @@ typealias TTBezierPath = NSBezierPath
 public typealias TTImage = NSImage
 #endif
 
+/// Immutable font/grid values required by the decoration rasterizer. A worker
+/// never consults a view, screen, font set or appearance while drawing.
+struct TerminalDecorationMetrics {
+    let scale: CGFloat
+    let cellWidth: CGFloat
+    let underlinePosition: CGFloat
+    let underlineThickness: CGFloat
+}
+
+/// Calls from native drawing and immutable GPU frames remain independent.
+/// Worker attributes contain concrete, main-resolved sRGB colors only.
+func drawTerminalRunDecoration(_ attributes: [NSAttributedString.Key:Any],glyphPositions positions: [CGPoint],
+                               metrics: TerminalDecorationMetrics,defaultColor: CGColor,in currentContext: CGContext) {
+    guard attributes[.underlineStyle] != nil else { return }
+    currentContext.saveGState()
+
+    let scale = metrics.scale
+
+    if attributes.keys.contains(.underlineStyle) {
+        let nativeStyle = NSUnderlineStyle(rawValue: attributes[.underlineStyle] as? Int ?? 1)
+        let requested = (attributes[NSAttributedString.Key("SwiftTermUnderlineStyle")] as? Int).flatMap(Attribute.UnderlineStyle.init(rawValue:))
+        let style = requested ?? (nativeStyle.contains(.patternDash) ? .dashed : .single)
+        let color = (attributes[.underlineColor] as? TTColor)?.cgColor ?? defaultColor
+        let thickness = max(round(scale * metrics.underlineThickness) / scale, 1 / scale)
+        currentContext.setStrokeColor(color)
+        currentContext.setLineWidth(thickness)
+        currentContext.setShouldAntialias(style == .curly)
+        for p in positions {
+            let width = ceil(metrics.cellWidth), y = p.y + metrics.underlinePosition
+            currentContext.beginPath()
+            switch style {
+            case .curly:
+                let amplitude = max(1 / scale, thickness)
+                // One complete wave per cell keeps adjoining glyphs continuous.
+                currentContext.move(to:CGPoint(x:p.x,y:y))
+                currentContext.addCurve(to:CGPoint(x:p.x+width/2,y:y),control1:CGPoint(x:p.x+width/6,y:y+amplitude*2),control2:CGPoint(x:p.x+width/3,y:y+amplitude*2))
+                currentContext.addCurve(to:CGPoint(x:p.x+width,y:y),control1:CGPoint(x:p.x+width*2/3,y:y-amplitude*2),control2:CGPoint(x:p.x+width*5/6,y:y-amplitude*2))
+            case .single, .double, .dotted, .dashed:
+                if style == .dotted { currentContext.setLineDash(phase:0,lengths:[thickness,thickness*2]) }
+                if style == .dashed { currentContext.setLineDash(phase:0,lengths:[thickness*3,thickness*2]) }
+                currentContext.move(to:CGPoint(x:p.x,y:y))
+                currentContext.addLine(to:CGPoint(x:p.x+width,y:y))
+                if style == .double {
+                    currentContext.move(to:CGPoint(x:p.x,y:y-thickness-1))
+                    currentContext.addLine(to:CGPoint(x:p.x+width,y:y-thickness-1))
+                }
+            }
+            currentContext.strokePath()
+        }
+    }
+    currentContext.restoreGState()
+}
+
 /// A rendered fragment that starts at a specific column and contains a run of
 /// characters that all occupy the same number of columns.
-struct ViewLineSegment {
+struct PreparedViewRun {
+    let attributes: [NSAttributedString.Key:Any]
+    let font: TTFont
+    let glyphs: [CGGlyph]
+    let positions: [CGPoint]
+    let startColumn: Int
+    let endColumn: Int
+}
+/// The immutable inputs to shaping one complete attributed segment. The GPU
+/// can reuse exact shaping results without changing native reference drawing.
+struct ViewLineSegmentInput {
     let column: Int
-    let columnWidth: Int
     let characterCount: Int
     let attributedString: NSAttributedString
     let utf16Columns: [Int]
+    let utf16Widths: [Int]
+    let cellWidth: CGFloat
+    func prepare() -> ViewLineSegment {
+        ViewLineSegment(column:column,characterCount:characterCount,attributedString:attributedString,
+                        utf16Columns:utf16Columns,utf16Widths:utf16Widths,cellWidth:cellWidth)
+    }
+}
 
+/// An optional main-capture allocation budget. Native drawing passes nil.
+/// Reserve before extending UTF16 maps/text so a rejected row never creates
+/// an arbitrarily large temporary snapshot before the frame budget check.
+final class ViewLineInputBudget {
+    private var remaining: Int
+    private(set) var rejected = false
+    init(maximumBytes: Int) { remaining = max(0,maximumBytes) }
+    func reserveCell() -> Bool { reserve(256) }
+    func reserveText(utf16Count: Int,newSpan: Bool) -> Bool {
+        let (units,overflow) = utf16Count.multipliedReportingOverflow(by:2+2*MemoryLayout<Int>.stride+128)
+        let (bytes,additionOverflow) = units.addingReportingOverflow(newSpan ? 128:0)
+        guard !overflow,!additionOverflow else { rejected = true;return false }
+        return reserve(bytes)
+    }
+    private func reserve(_ bytes: Int) -> Bool {
+        guard !rejected,bytes >= 0,bytes <= remaining else { rejected = true;return false }
+        remaining -= bytes;return true
+    }
+}
+/// Internal extraction controls also exercise each CoreText NULL-pointer
+/// fallback without depending on a particular installed font's storage.
+struct ViewRunPointerAccess: OptionSet {
+    let rawValue: UInt8
+    static let glyphs = Self(rawValue:1)
+    static let positions = Self(rawValue:2)
+    static let stringIndices = Self(rawValue:4)
+    static let all: Self = [.glyphs,.positions,.stringIndices]
+}
+struct ViewLineSegment {
+    let column: Int
+    let characterCount: Int
+    let attributedString: NSAttributedString
+    let utf16Columns: [Int]
+    let utf16Widths: [Int]
+    let runs: [PreparedViewRun]
+    init(input: ViewLineSegmentInput,runs: [PreparedViewRun]) {
+        column = input.column; characterCount = input.characterCount; attributedString = input.attributedString
+        utf16Columns = input.utf16Columns; utf16Widths = input.utf16Widths; self.runs = runs
+    }
+    var columnSpan: Int { (utf16Columns.last ?? column)+(utf16Widths.last ?? 0)-column }
     func column(atUTF16 index: Int) -> Int {
         guard index >= 0 else { return column }
-        return index < utf16Columns.count ? utf16Columns[index] : column + columnSpan
+        return index < utf16Columns.count ? utf16Columns[index] : column+columnSpan
     }
-    
-    var columnSpan: Int {
-        return max(0, characterCount * columnWidth)
+    init(column: Int,characterCount: Int,attributedString: NSAttributedString,utf16Columns: [Int],utf16Widths: [Int],cellWidth: CGFloat,
+         directRunPointers: ViewRunPointerAccess = .all) {
+        self.column = column; self.characterCount = characterCount; self.attributedString = attributedString
+        self.utf16Columns = utf16Columns; self.utf16Widths = utf16Widths
+        let line = CTLineCreateWithAttributedString(attributedString)
+        var prepared: [PreparedViewRun] = []
+        // The builder's map is ordered even for RTL text; CoreText reorders
+        // its source indices, not this input map. Preserve the generic path
+        // for callers supplying a custom, nonmonotonic map.
+        let orderedColumns = zip(utf16Columns,utf16Columns.dropFirst()).allSatisfy { before,after in before <= after }
+        withExtendedLifetime(line) { for run in (CTLineGetGlyphRuns(line) as? [CTRun] ?? []) {
+            let count = CTRunGetGlyphCount(run)
+            if count == 0 { continue }
+            let attrs = CTRunGetAttributes(run) as? [NSAttributedString.Key:Any] ?? [:]
+            let font = attrs[.font] as! TTFont
+            // Prepared runs own their output. CoreText pointers only supply
+            // reads during this live run; each getter may independently fail.
+            let glyphs: [CGGlyph]
+            if directRunPointers.contains(.glyphs),let pointer = CTRunGetGlyphsPtr(run) {
+                glyphs = Array(UnsafeBufferPointer(start:pointer,count:count))
+            } else {
+                glyphs = Array(unsafeUninitializedCapacity:count) { storage,initialized in
+                    CTRunGetGlyphs(run,CFRange(),storage.baseAddress!)
+                    initialized = count
+                }
+            }
+            func withPositions(_ body: (UnsafePointer<CGPoint>) -> Void) {
+                if directRunPointers.contains(.positions),let pointer = CTRunGetPositionsPtr(run) { body(pointer) }
+                else {
+                    withUnsafeTemporaryAllocation(of:CGPoint.self,capacity:count) { storage in
+                        CTRunGetPositions(run,CFRange(),storage.baseAddress!)
+                        body(UnsafePointer(storage.baseAddress!))
+                    }
+                }
+            }
+            func withIndices(_ body: (UnsafePointer<CFIndex>) -> Void) {
+                if directRunPointers.contains(.stringIndices),let pointer = CTRunGetStringIndicesPtr(run) { body(pointer) }
+                else {
+                    withUnsafeTemporaryAllocation(of:CFIndex.self,capacity:count) { storage in
+                        CTRunGetStringIndices(run,CFRange(),storage.baseAddress!)
+                        body(UnsafePointer(storage.baseAddress!))
+                    }
+                }
+            }
+            let orderedRun = !CTRunGetStatus(run).contains(.nonMonotonic)
+            let positions = [CGPoint](unsafeUninitializedCapacity:count) { storage,initialized in
+                withPositions { rawPositions in withIndices { indices in
+                    // Monotonic indices can descend (RTL). Valid endpoints
+                    // bound all source indices, so equal mapped columns stay
+                    // contiguous in either direction.
+                    let firstSource = indices[0],lastSource = indices[count-1]
+                    let contiguous = orderedRun && orderedColumns &&
+                        firstSource >= 0 && lastSource >= 0 &&
+                        firstSource < utf16Columns.count && lastSource < utf16Columns.count
+                    if contiguous {
+                        var lastColumn: Int?,firstX: CGFloat = 0
+                        for index in 0..<count {
+                            let col = utf16Columns[indices[index]],original = rawPositions[index]
+                            if col != lastColumn { lastColumn = col;firstX = original.x }
+                            storage[index] = CGPoint(x:CGFloat(col)*cellWidth+original.x-firstX,y:original.y)
+                        }
+                    } else {
+                        var origins: [Int:CGFloat] = [:]
+                        for index in 0..<count {
+                            let source = indices[index],col = source < utf16Columns.count ? utf16Columns[source] : column
+                            let original = rawPositions[index],first = origins[col] ?? original.x
+                            origins[col] = first
+                            storage[index] = CGPoint(x:CGFloat(col)*cellWidth+original.x-first,y:original.y)
+                        }
+                    }
+                } }
+                initialized = count
+            }
+            let source = CTRunGetStringRange(run)
+            let start = min(max(0,source.location),utf16Columns.count-1)
+            let end = min(max(0,source.location+source.length-1),utf16Columns.count-1)
+            prepared.append(PreparedViewRun(attributes:attrs,font:font,glyphs:glyphs,positions:positions,startColumn:utf16Columns[start],endColumn:utf16Columns[end]+utf16Widths[end]))
+        } }
+        runs = prepared
     }
 }
 
@@ -75,13 +260,31 @@ struct ViewLineInfo {
     var boxDrawings: [BoxDrawingRenderItem]
     var powerline: [PowerlineRenderItem]
     var cellBackgrounds: [CellBackgroundRenderItem] = []
+    var uniformBackground: TTColor? = nil
 }
+
+#if os(macOS)
+struct CachedViewLine {
+    let line: BufferLine
+    let revision: UInt64
+    let cols: Int
+    let row: Int
+    let selection: Range<Int>?
+    let blinkVisible: Bool
+    let info: ViewLineInfo
+}
+#endif
 
 extension TerminalView {
     typealias CellDimension = CGSize
     
     func resetCaches ()
     {
+        #if os(macOS)
+        metalCaptureStyleGeneration &+= 1
+        metalRenderController?.invalidate()
+        lineRenderCache.removeAll(keepingCapacity:true)
+        #endif
         self.attributes = [:]
         self.urlAttributes = [:]
         self.colors = Array(repeating: nil, count: 256)
@@ -261,9 +464,7 @@ extension TerminalView {
     // Clears the cached state for colors and triggers a full display
     func colorsChanged ()
     {
-        urlAttributes = [:]
-        attributes = [:]
-        
+        resetCaches()
         terminal.updateFullScreen ()
         queuePendingDisplay()
     }
@@ -377,7 +578,8 @@ extension TerminalView {
                 mapColor(color: $0, isFg: true, isBold: flags.contains(.bold), useBrightColors: useBrightColors)
             } ?? fg
             nsattr [.underlineColor] = underlineColor
-            nsattr [.underlineStyle] = NSUnderlineStyle.single.rawValue
+            nsattr [.underlineStyle] = attribute.underlineStyle == .double ? NSUnderlineStyle.double.rawValue : NSUnderlineStyle.single.rawValue
+            nsattr [NSAttributedString.Key("SwiftTermUnderlineStyle")] = attribute.underlineStyle.rawValue
         }
         if flags.contains (.crossedOut) {
             nsattr [.strikethroughColor] = fg
@@ -456,7 +658,8 @@ extension TerminalView {
                 mapColor(color: $0, isFg: true, isBold: isBold, useBrightColors: useBrightColors)
             } ?? fgColor
             nsattr [.underlineColor] = underlineColor
-            nsattr [.underlineStyle] = NSUnderlineStyle.single.rawValue
+            nsattr [.underlineStyle] = attribute.underlineStyle == .double ? NSUnderlineStyle.double.rawValue : NSUnderlineStyle.single.rawValue
+            nsattr [NSAttributedString.Key("SwiftTermUnderlineStyle")] = attribute.underlineStyle.rawValue
         }
         if flags.contains (.crossedOut) {
             nsattr [.strikethroughColor] = fgColor
@@ -537,43 +740,193 @@ extension TerminalView {
     //
     // Helper used by buildAttributedString to construct segments.
     //
+    fileprivate struct CellRunKey: Equatable {
+        let attribute: Attribute
+        let url: Bool
+        let selected: Bool
+        let hidden: Bool
+    }
     fileprivate struct ViewLineSegmentBuilder {
         let column: Int
-        let columnWidth: Int
+        let cellWidth: CGFloat
+        private var nextColumn: Int
         private var attributedString = NSMutableAttributedString()
+        private var pendingText = ""
+        private var pendingKey: CellRunKey?
+        private var pendingAttributes: [NSAttributedString.Key:Any] = [:]
         private var characterCount: Int = 0
         private var utf16Columns: [Int] = []
-        
-        init(column: Int, columnWidth: Int) {
-            self.column = column
-            self.columnWidth = columnWidth
+        private var utf16Widths: [Int] = []
+        private let inputBudget: ViewLineInputBudget?
+        init(column: Int,cellWidth: CGFloat,inputBudget: ViewLineInputBudget? = nil) {
+            self.column = column; self.nextColumn = column; self.cellWidth = cellWidth
+            self.inputBudget = inputBudget
         }
         
         var isEmpty: Bool {
             characterCount == 0
         }
         
-        mutating func append(text: String, attributes: [NSAttributedString.Key: Any]) {
-            utf16Columns.append(contentsOf: repeatElement(column + characterCount * columnWidth, count: text.utf16.count))
-            attributedString.append(NSAttributedString(string: text, attributes: attributes))
+        private mutating func flush() {
+            guard !pendingText.isEmpty else { return }
+            attributedString.append(NSAttributedString(string:pendingText,attributes:pendingAttributes))
+            pendingText.removeAll(keepingCapacity:true)
+        }
+        mutating func append(text: String, attributes: [NSAttributedString.Key: Any], key: CellRunKey,width: Int) {
+            let count = text.utf16.count
+            if let inputBudget,!inputBudget.reserveText(utf16Count:count,newSpan:pendingKey != key) { return }
+            utf16Columns.append(contentsOf:repeatElement(nextColumn,count:count))
+            utf16Widths.append(contentsOf:repeatElement(width,count:count))
+            nextColumn += width
+            if pendingKey != key { flush(); pendingKey = key; pendingAttributes = attributes }
+            pendingText += text
             characterCount += 1
         }
-        
-        func buildIfNeeded() -> ViewLineSegment? {
-            guard !isEmpty else {
-                return nil
-            }
-            return ViewLineSegment(column: column, columnWidth: columnWidth, characterCount: characterCount, attributedString: attributedString, utf16Columns: utf16Columns)
+        mutating func buildIfNeeded(preparing: ((ViewLineSegmentInput) -> ViewLineSegment)? = nil) -> ViewLineSegment? {
+            guard !isEmpty else { return nil }
+            flush()
+            let input = ViewLineSegmentInput(column:column,characterCount:characterCount,attributedString:attributedString,
+                                             utf16Columns:utf16Columns,utf16Widths:utf16Widths,cellWidth:cellWidth)
+            return preparing?(input) ?? input.prepare()
         }
     }
-    
+
+    #if os(macOS)
+    /// Main captures primitive cells and one concrete dictionary per style
+    /// transition. Complete text, UTF16 maps and Foundation attributed storage
+    /// are constructed later by the renderer, never by this ordinary path.
+    func captureMetalTextRow(row: Int,line: BufferLine,cols: Int,maximumBytes: Int) -> MetalTextSnapshotResult {
+        precondition(Thread.isMainThread)
+        guard line.renderMode == .single,line.images == nil else { return .fallback }
+        guard let dimension = cellDimension,cols >= 0,cols <= line.count,
+              dimension.width.isFinite,dimension.width > 0,maximumBytes >= 512 else { return .rejected }
+        let model = terminal!,version = model.searchContentVersion,revision = line.renderRevision
+        let generation = metalCaptureStyleGeneration,selection = selectedColumnsRange(row:row,cols:cols),blink = textBlinkVisible
+        let scale = backingScaleFactor()
+        var cells: [MetalTextSnapshot.Cell] = [],compounds: [String] = [],styles: [MetalTextSnapshot.Style] = []
+        var backgrounds: [MetalRenderBackground] = []
+        var estimated = 512,unitCount = 0,col = 0
+        var lastKey: CellRunKey?,lastBlankKey: CellRunKey?,blankColor: SIMD4<Float>?
+        var previousOriginal: [NSAttributedString.Key:Any]?,previousFrozen: [NSAttributedString.Key:Any]?
+        var styleIndex = -1,effectiveStart = 0,effectiveLast = 0
+        let limit = min(maximumBytes,MetalRenderFrame.maximumTextBytes)
+        func reserve(_ amount: Int) -> Bool {
+            guard amount >= 0,amount <= limit-estimated else { return false }
+            estimated += amount;return true
+        }
+        // Compact blank lines can represent enormous logical widths without
+        // allocating cells. Bound scan work before touching even their first
+        // cell, including leading blanks that never produce shaped text.
+        let (scanBytes,scanOverflow) = cols.multipliedReportingOverflow(by:64)
+        guard !scanOverflow,reserve(scanBytes) else { return .rejected }
+        func unchanged() -> Bool {
+            model.searchContentVersion == version && line.renderRevision == revision &&
+            metalCaptureStyleGeneration == generation && textBlinkVisible == blink &&
+            selectedColumnsRange(row:row,cols:cols) == selection && cols <= line.count && cellDimension == dimension
+        }
+        func oversized(_ attributes: [NSAttributedString.Key:Any]?,first: Int,last: Int) -> Bool {
+            guard attributes?[.underlineStyle] != nil else { return false }
+            let width = CGFloat(last-first)*dimension.width*scale+ceil(dimension.width)*scale+2
+            return width > 2048 || max(4,dimension.height*scale)*2 > 2048
+        }
+        while col < cols {
+            let cell = line[col],width = max(1,Int(cell.width)),attribute = cell.attribute,url = cell.hasPayload
+            let hidden = attribute.style.contains(.blink) && !blink
+            let selected = isColumnSelected(selection,column:col,width:width)
+            let key = CellRunKey(attribute:attribute,url:url,selected:selected,hidden:hidden)
+            // Keep all image/custom and DEC drawing on the proven main path.
+            if customBlockGlyphs,
+               (cell.code >= BoxDrawingRenderer.lowerBoundary && cell.code <= BlockElementMapping.upperBoundary ||
+                (0xE0B0...0xE0B7).contains(cell.code)) { return .fallback }
+            if !url,attribute.style.intersection([.underline,.crossedOut]).isEmpty,
+               cells.isEmpty,(cell.code == 0 || cell.code == 32) {
+                if lastBlankKey != key {
+                    let colors = cellColors(attribute)
+                    let color = selected ? selectedTextBackgroundColor:colors.background
+                    blankColor = MetalRenderFrameCapture.rgba(MetalRenderFrameCapture.frozenColor(color))
+                    lastBlankKey = key
+                    guard unchanged() else { return .rejected }
+                }
+                if let color = blankColor,color.w > 0 {
+                    if let previous = backgrounds.last,previous.column+previous.columnWidth == col,previous.color == color {
+                        backgrounds[backgrounds.count-1] = MetalRenderBackground(column:previous.column,columnWidth:previous.columnWidth+width,color:color)
+                    } else {
+                        guard reserve(64) else { return .rejected }
+                        backgrounds.append(MetalRenderBackground(column:col,columnWidth:width,color:color))
+                    }
+                }
+                col += width;continue
+            }
+            if lastKey != key {
+                guard let source = getAttributes(attribute,withUrl:url) else { return .fallback }
+                let original = MetalTextSnapshot.attributes(source,selected:selected,selectionColor:selectedTextBackgroundColor,hidden:hidden)
+                let sameOriginal = previousOriginal.map { NSDictionary(dictionary:$0).isEqual(NSDictionary(dictionary:original)) } ?? false
+                guard unchanged() else { return .rejected }
+                if !sameOriginal {
+                    guard reserve(3072) else { return .rejected }
+                    let frozen = MetalRenderFrameCapture.frozenAttributes(original)
+                    guard unchanged() else { return .rejected }
+                    // Native append coalesces equal original dictionaries even
+                    // across cell keys. Freeze exactly those effective spans.
+                    if let fixed = previousFrozen,NSDictionary(dictionary:fixed).isEqual(NSDictionary(dictionary:frozen)) { return .fallback }
+                    if oversized(previousOriginal,first:effectiveStart,last:effectiveLast) { return .fallback }
+                    effectiveStart = col
+                    styles.append(MetalTextSnapshot.Style(attributes:frozen));styleIndex = styles.count-1
+                    previousOriginal = original;previousFrozen = frozen
+                }
+                lastKey = key
+            }
+            let scalar: UInt32,compound: Int,units: Int
+            if hidden || cell.code == 0 {
+                scalar = 32;compound = -1;units = 1
+            } else if cell.code >= 0,cell.code <= 0x10FFFF,!(0xD800...0xDFFF).contains(cell.code) {
+                scalar = UInt32(cell.code);compound = -1;units = scalar < 0x10000 ? 1:2
+                if scalar == 0x10EEEE { return .fallback }
+            } else {
+                // Synthetic grapheme IDs are dereferenced only on main. The
+                // packet owns this String even if the source terminal dies.
+                let text = String(model.getCharacter(for:cell))
+                if text.unicodeScalars.first?.value == 0x10EEEE { return .fallback }
+                units = text.utf16.count
+                let (bytes,overflow) = units.multipliedReportingOverflow(by:2)
+                guard !overflow,bytes <= Int.max-32,reserve(bytes+32) else { return .rejected }
+                scalar = 0;compound = compounds.count;compounds.append(text)
+            }
+            // Includes retained packet storage plus simultaneous worker UTF16,
+            // maps, string/attribute and owned shaping-result allocations.
+            let (textBytes,overflow) = units.multipliedReportingOverflow(by:2+2*MemoryLayout<Int>.stride+128)
+            guard !overflow,reserve(textBytes),units <= Int.max-unitCount else { return .rejected }
+            unitCount += units
+            cells.append(MetalTextSnapshot.Cell(scalar:scalar,column:col,width:width,style:styleIndex,compound:compound))
+            effectiveLast = col;col += width
+        }
+        guard unchanged() else { return .rejected }
+        if oversized(previousOriginal,first:effectiveStart,last:effectiveLast) { return .fallback }
+        var uniform: SIMD4<Float>?
+        if cells.isEmpty {
+            if backgrounds.isEmpty { uniform = .zero }
+            else if backgrounds.count == 1,backgrounds[0].column == 0,backgrounds[0].columnWidth == cols { uniform = backgrounds[0].color }
+        }
+        return .text(MetalTextSnapshot(cells:cells,compounds:compounds,styles:styles,cellWidth:dimension.width,
+                                       utf16Count:unitCount,estimatedBytes:estimated,cellBackgrounds:backgrounds,uniformBackground:uniform))
+    }
+    #endif
+
     //
     // Given a line of text with attributes, returns column-aware segments that can be drawn later.
     //
-    func buildAttributedString (row: Int, line: BufferLine, cols: Int) -> ViewLineInfo
+    func buildAttributedString (row: Int, line: BufferLine, cols: Int,
+                                preparingSegments: ((ViewLineSegmentInput) -> ViewLineSegment)? = nil,
+                                inputBudget: ViewLineInputBudget? = nil) -> ViewLineInfo
     {
         var segments: [ViewLineSegment] = []
         let selectionColumns = selectedColumnsRange(row: row, cols: cols)
+        #if os(macOS)
+        let identity = ObjectIdentifier(line)
+        if preparingSegments == nil,inputBudget == nil,let cached = lineRenderCache[identity],cached.revision == line.renderRevision,cached.cols == cols,
+           cached.selection == selectionColumns,cached.blinkVisible == textBlinkVisible,
+           cached.row == row || cached.info.kittyPlaceholders.isEmpty { return cached.info }
+        #endif
         var col = 0
         var builder: ViewLineSegmentBuilder?
         var kittyPlaceholders: [KittyPlaceholderCell] = []
@@ -585,6 +938,7 @@ extension TerminalView {
         var powerline: [PowerlineRenderItem] = []
         
         while col < cols {
+            if let inputBudget,!inputBudget.reserveCell() { break }
             let ch: CharData = line[col]
             let width = max(1, Int(ch.width))
             let attr = ch.attribute
@@ -597,12 +951,12 @@ extension TerminalView {
             // produced thousands of CoreText attribute runs every frame.
             if !hasUrl && attr.style.intersection([.underline, .crossedOut]).isEmpty,
                (isSpace && builder == nil) || blockRects != nil {
-                if let finished = builder?.buildIfNeeded() { segments.append(finished) }
+                if let finished = builder?.buildIfNeeded(preparing:preparingSegments) { segments.append(finished) }
                 builder = nil
                 let colors = cellColors(attr)
                 let background = isColumnSelected(selectionColumns, column: col, width: width)
                     ? selectedTextBackgroundColor : colors.background
-                cellBackgrounds.append(CellBackgroundRenderItem(column: col, columnWidth: width, color: background))
+                if background.cgColor.alpha > 0 { cellBackgrounds.append(CellBackgroundRenderItem(column: col, columnWidth: width, color: background)) }
                 #if os(macOS)
                 let hide = attr.style.contains(.blink) && !textBlinkVisible
                 #else
@@ -616,7 +970,7 @@ extension TerminalView {
                 continue
             }
             guard let attributes = getAttributes(attr, withUrl: hasUrl) else {
-                if let finished = builder?.buildIfNeeded() {
+                if let finished = builder?.buildIfNeeded(preparing:preparingSegments) {
                     segments.append(finished)
                 }
                 builder = nil
@@ -626,15 +980,16 @@ extension TerminalView {
                 continue
             }
             
-            if builder == nil || builder!.columnWidth != width {
-                if let finished = builder?.buildIfNeeded() {
+            if builder == nil {
+                if let finished = builder?.buildIfNeeded(preparing:preparingSegments) {
                     segments.append(finished)
                 }
-                builder = ViewLineSegmentBuilder(column: col, columnWidth: width)
+                builder = ViewLineSegmentBuilder(column:col,cellWidth:cellDimension.width,inputBudget:inputBudget)
             }
             
             var currentAttributes = attributes
-            if isColumnSelected(selectionColumns, column: col, width: width) {
+            let selected = isColumnSelected(selectionColumns, column: col, width: width)
+            if selected {
                 currentAttributes[.selectionBackgroundColor] = selectedTextBackgroundColor
             }
             
@@ -645,17 +1000,18 @@ extension TerminalView {
             #else
             let hideBlink = false
             #endif
+            let runKey = CellRunKey(attribute:attr,url:hasUrl,selected:selected,hidden:hideBlink)
             // Blink suppresses foreground and decorations, never the cell background.
             // Emit a space so inverse, truecolor backgrounds and selected cells remain intact.
             if hideBlink {
                 currentAttributes.removeValue(forKey:.underlineStyle)
                 currentAttributes.removeValue(forKey:.strikethroughStyle)
-                builder?.append(text:" ",attributes:currentAttributes)
+                builder?.append(text:" ",attributes:currentAttributes,key:runKey,width:width)
                 previousPlaceholder = nil; previousPlaceholderAttribute = nil
             } else if customBlockGlyphs, (0xE0B0...0xE0B7).contains(ch.code) {
                 let foreground = (currentAttributes[.foregroundColor] as? TTColor) ?? nativeForegroundColor
                 powerline.append(PowerlineRenderItem(column: col, columnWidth: width, codePoint: ch.code, foregroundColor: foreground))
-                builder?.append(text: " ", attributes: currentAttributes)
+                builder?.append(text: " ", attributes: currentAttributes,key:runKey,width:width)
                 previousPlaceholder = nil
                 previousPlaceholderAttribute = nil
             } else if customBlockGlyphs,
@@ -666,7 +1022,7 @@ extension TerminalView {
                                                         columnWidth: width,
                                                         codePoint: UInt32(ch.code),
                                                         foregroundColor: fgColor))
-                builder?.append(text: " ", attributes: currentAttributes)
+                builder?.append(text: " ", attributes: currentAttributes,key:runKey,width:width)
                 previousPlaceholder = nil
                 previousPlaceholderAttribute = nil
             // Renders block elements independently of the font
@@ -676,7 +1032,7 @@ extension TerminalView {
                       let rects = BlockElementMapping.rects(for: UInt32(ch.code)) {
                 let fgColor = (currentAttributes[.foregroundColor] as? TTColor) ?? nativeForegroundColor
                 blockElements.append(BlockElementRenderItem(column: col, columnWidth: width, rects: rects, foregroundColor: fgColor))
-                builder?.append(text: " ", attributes: currentAttributes)
+                builder?.append(text: " ", attributes: currentAttributes,key:runKey,width:width)
                 previousPlaceholder = nil
                 previousPlaceholderAttribute = nil
             } else if let placeholder = KittyPlaceholderDecoder.decode(character: character,
@@ -686,11 +1042,11 @@ extension TerminalView {
                                                                        previous: previousPlaceholder,
                                                                        previousAttribute: previousPlaceholderAttribute) {
                 kittyPlaceholders.append(placeholder)
-                builder?.append(text: " ", attributes: currentAttributes)
+                builder?.append(text: " ", attributes: currentAttributes,key:runKey,width:width)
                 previousPlaceholder = placeholder
                 previousPlaceholderAttribute = attr
             } else {
-                builder?.append(text: String(character), attributes: currentAttributes)
+                builder?.append(text: String(character), attributes: currentAttributes,key:runKey,width:width)
                 previousPlaceholder = nil
                 previousPlaceholderAttribute = nil
             }
@@ -698,17 +1054,33 @@ extension TerminalView {
             col += width
         }
         
-        if let finished = builder?.buildIfNeeded() {
+        if let finished = builder?.buildIfNeeded(preparing:preparingSegments) {
             segments.append(finished)
         }
         
-        return ViewLineInfo(segments: segments,
+        var info = ViewLineInfo(segments: segments,
                             images: line.images,
                             kittyPlaceholders: kittyPlaceholders,
                             blockElements: blockElements,
                             boxDrawings: boxDrawings,
                             powerline: powerline,
                             cellBackgrounds: cellBackgrounds)
+        if segments.isEmpty,kittyPlaceholders.isEmpty,blockElements.isEmpty,boxDrawings.isEmpty,powerline.isEmpty,line.images == nil {
+            if cellBackgrounds.isEmpty { info.uniformBackground = .clear }
+            else if let first = cellBackgrounds.first,first.column == 0,
+                    cellBackgrounds.reduce(0, { $0+$1.columnWidth }) == cols,
+                    cellBackgrounds.allSatisfy({ $0.color == first.color }) {
+                info.uniformBackground = first.color
+                info.cellBackgrounds = [CellBackgroundRenderItem(column:0,columnWidth:cols,color:first.color)]
+            }
+        }
+        #if os(macOS)
+        if preparingSegments == nil,inputBudget == nil {
+            if lineRenderCache.count >= max(64,terminal.rows*3) { lineRenderCache.removeAll(keepingCapacity:true) }
+            lineRenderCache[identity] = CachedViewLine(line:line,revision:line.renderRevision,cols:cols,row:row,selection:selectionColumns,blinkVisible:textBlinkVisible,info:info)
+        }
+        #endif
+        return info
     }
     
     /// Returns the selection range for the specified row, if any.
@@ -787,64 +1159,9 @@ extension TerminalView {
     }
 
     func drawRunAttributes(_ attributes: [NSAttributedString.Key : Any], glyphPositions positions: [CGPoint], in currentContext: CGContext) {
-        currentContext.saveGState()
-
-        let scale = backingScaleFactor()
-
-        if attributes.keys.contains(.underlineStyle) {
-            // draw underline at font.normal.underlinePosition baseline
-            let underlineStyle = NSUnderlineStyle(rawValue: attributes[.underlineStyle] as? NSUnderlineStyle.RawValue ?? 0)
-            let underlineColor = attributes[.underlineColor] as? TTColor ?? nativeForegroundColor
-            let underlinePosition = fontSet.underlinePosition ()
-
-            // draw line at the baseline
-            currentContext.setShouldAntialias(false)
-            currentContext.setStrokeColor(underlineColor.cgColor)
-
-            let underlineThickness = max(round(scale * fontSet.underlineThickness ()) / scale, 0.5)
-            for p in positions {
-                switch underlineStyle {
-                case let style where style.contains(.single):
-                    let path = TTBezierPath()
-                    path.move(to: p.applying(.init(translationX: 0, y: underlinePosition)))
-                    path.addLine(to: p.applying(.init(translationX: ceil(cellDimension.width), y: underlinePosition)))
-                    path.lineWidth = underlineThickness
-                    switch underlineStyle {
-                    case let pattern where pattern.contains(.patternDash):
-                        let pattern: [CGFloat] = [2.0]
-                        path.setLineDash(pattern, count: pattern.count, phase: 0)
-                    default:
-                        break
-                    }
-                    path.stroke()
-                case let style where style.contains(.double):
-                    let path1 = TTBezierPath()
-                    path1.move(to: p.applying(.init(translationX: 0, y: underlinePosition)))
-                    path1.addLine(to: p.applying(.init(translationX: ceil(cellDimension.width), y: underlinePosition)))
-                    path1.lineWidth = underlineThickness
-
-                    let path2 = TTBezierPath()
-                    path2.move(to: p.applying(.init(translationX: 0, y: underlinePosition - underlineThickness - 1)))
-                    path2.addLine(to: p.applying(.init(translationX: ceil(cellDimension.width), y: underlinePosition - underlineThickness - 1)))
-                    path2.lineWidth = underlineThickness
-
-                    switch underlineStyle {
-                    case let pattern where pattern.contains(.patternDash):
-                        let pattern: [CGFloat] = [2.0]
-                        path1.setLineDash(pattern, count: pattern.count, phase: 0)
-                        path2.setLineDash(pattern, count: pattern.count, phase: 0)
-                    default:
-                        break
-                    }
-                    path1.stroke()
-                    path2.stroke()
-                default:
-                    preconditionFailure("Unsupported underline style.")
-                    break
-                }
-            }
-        }
-        currentContext.restoreGState()
+        let metrics = TerminalDecorationMetrics(scale:backingScaleFactor(),cellWidth:cellDimension.width,
+                                                underlinePosition:fontSet.underlinePosition(),underlineThickness:fontSet.underlineThickness())
+        drawTerminalRunDecoration(attributes,glyphPositions:positions,metrics:metrics,defaultColor:nativeForegroundColor.cgColor,in:currentContext)
     }
 
     private func alignToPixel(_ value: CGFloat, scale: CGFloat, rule: FloatingPointRoundingRule) -> CGFloat {
@@ -1007,7 +1324,7 @@ extension TerminalView {
 
     
     // TODO: this should not render any lines outside the dirtyRect
-    func drawTerminalContents (dirtyRect: TTRect, context: CGContext, bufferOffset: Int)
+    func drawTerminalContents (dirtyRect: TTRect, context: CGContext, bufferOffset: Int, onlyRow: Int? = nil)
     {
         let lineDescent = CTFontGetDescent(fontSet.normal)
         let lineLeading = CTFontGetLeading(fontSet.normal)
@@ -1044,7 +1361,7 @@ extension TerminalView {
         }
         var placeholderImageCache: [UInt32: TTImage] = [:]
 
-        for row in firstRow...lastRow {
+        for row in (onlyRow ?? firstRow)...(onlyRow ?? lastRow) {
             if row < 0 {
                 continue
             }
@@ -1142,19 +1459,10 @@ extension TerminalView {
                     continue
                 }
                 
-                let ctline = CTLineCreateWithAttributedString(segment.attributedString)
-                guard let runs = CTLineGetGlyphRuns(ctline) as? [CTRun] else {
-                    continue
-                }
-                for run in runs {
-                    let runGlyphsCount = CTRunGetGlyphCount(run)
-                    if runGlyphsCount == 0 {
-                        continue
-                    }
-                    let runAttributes = CTRunGetAttributes(run) as? [NSAttributedString.Key: Any] ?? [:]
-                    let sourceRange = CTRunGetStringRange(run)
-                    let startColumn = segment.column(atUTF16: sourceRange.location)
-                    let endColumn = segment.column(atUTF16: sourceRange.location + sourceRange.length - 1) + segment.columnWidth
+                for run in segment.runs {
+                    let runAttributes = run.attributes
+                    let startColumn = run.startColumn
+                    let endColumn = run.endColumn
                     var backgroundColor: TTColor?
                     if runAttributes.keys.contains(.selectionBackgroundColor) {
                         backgroundColor = runAttributes[.selectionBackgroundColor] as? TTColor
@@ -1162,7 +1470,7 @@ extension TerminalView {
                         backgroundColor = runAttributes[.backgroundColor] as? TTColor
                     }
                     
-                    if let backgroundColor = backgroundColor {
+                    if let backgroundColor = backgroundColor, backgroundColor.cgColor.alpha > 0 {
                         let columnSpan = max(0, endColumn - startColumn)
                         if columnSpan > 0 {
                             context.saveGState ()
@@ -1203,6 +1511,7 @@ extension TerminalView {
                 context.saveGState()
                 context.setShouldAntialias(false)
                 for background in lineInfo.cellBackgrounds {
+                    if background.color.cgColor.alpha == 0 { continue }
                     let rect = CGRect(x: lineOrigin.x + CGFloat(background.column) * cellDimension.width,
                                       y: lineOrigin.y, width: CGFloat(background.columnWidth) * cellDimension.width,
                                       height: cellDimension.height)
@@ -1244,8 +1553,10 @@ extension TerminalView {
             #if os(macOS)
             context.setShouldAntialias(antialiasText)
             context.setAllowsAntialiasing(antialiasText)
-            context.setShouldSmoothFonts(antialiasText)
-            context.setAllowsFontSmoothing(antialiasText)
+            // Grayscale coverage is independent of foreground colour, so native
+            // rendering and reusable GPU masks have identical antialiasing.
+            context.setShouldSmoothFonts(false)
+            context.setAllowsFontSmoothing(false)
             #else
             context.setShouldAntialias(true)
             context.setAllowsAntialiasing(true)
@@ -1256,59 +1567,34 @@ extension TerminalView {
                     continue
                 }
                 
-                let ctline = CTLineCreateWithAttributedString(segment.attributedString)
-                guard let runs = CTLineGetGlyphRuns(ctline) as? [CTRun] else {
-                    continue
-                }
-                for run in runs {
-                    let runGlyphsCount = CTRunGetGlyphCount(run)
-                    if runGlyphsCount == 0 {
-                        continue
-                    }
-                    let runAttributes = CTRunGetAttributes(run) as? [NSAttributedString.Key: Any] ?? [:]
-                    let runFont = runAttributes[.font] as! TTFont
-                    
-                    let runGlyphs = [CGGlyph](unsafeUninitializedCapacity: runGlyphsCount) { (bufferPointer, count) in
-                        CTRunGetGlyphs(run, CFRange(), bufferPointer.baseAddress!)
-                        count = runGlyphsCount
-                    }
-                    
-                    var coreTextPositions = [CGPoint](repeating: .zero, count: runGlyphsCount)
-                    CTRunGetPositions(run, CFRange(), &coreTextPositions)
-                    
-                    var stringIndices = [CFIndex](repeating: 0, count: runGlyphsCount)
-                    CTRunGetStringIndices(run, CFRange(), &stringIndices)
-                    var clusterOrigins: [Int: CGFloat] = [:]
-                    var positions = [CGPoint](repeating: .zero, count: runGlyphsCount)
-                    for i in 0..<runGlyphsCount {
-                        let ctPosition = coreTextPositions[i]
-                        // Glyph count is not character count (ligatures, combining marks,
-                        // emoji and fallback-font runs). Resolve the source UTF-16 index
-                        // back to the terminal cell that produced this glyph.
-                        let glyphColumn = segment.column(atUTF16: stringIndices[i])
-                        let clusterX = clusterOrigins[glyphColumn] ?? ctPosition.x
-                        clusterOrigins[glyphColumn] = clusterX
-                        positions[i] = CGPoint(
-                            x: lineOrigin.x + CGFloat(glyphColumn) * cellDimension.width + ctPosition.x - clusterX,
-                            y: lineOrigin.y + yOffset + ctPosition.y)
-                    }
-
-                    nativeForegroundColor.set()
-
-                    if runAttributes.keys.contains(.foregroundColor) {
-                        let color = runAttributes[.foregroundColor] as! TTColor
-                        let cgColor = color.cgColor
-                        if let colorSpace = cgColor.colorSpace {
-                            context.setFillColorSpace(colorSpace)
+                for run in segment.runs {
+                    context.saveGState()
+                    context.translateBy(x:lineOrigin.x,y:lineOrigin.y+yOffset)
+                    let color = run.attributes[.foregroundColor] as? TTColor ?? nativeForegroundColor
+                    context.setFillColor(color.cgColor)
+                    #if os(macOS)
+                    let colored = CTFontGetSymbolicTraits(run.font).contains(.traitColorGlyphs)
+                    #else
+                    let colored = false
+                    #endif
+                    if colored {
+                        // Colour bitmap glyphs use a local zero glyph origin.
+                        // Keep translation in the CTM consistently with the GPU atlas.
+                        context.setFillColor(TTColor.white.cgColor)
+                        for index in run.glyphs.indices {
+                            context.saveGState()
+                            context.translateBy(x:run.positions[index].x,y:run.positions[index].y)
+                            var glyph = run.glyphs[index],origin = CGPoint.zero
+                            CTFontDrawGlyphs(run.font,&glyph,&origin,1,context)
+                            context.restoreGState()
                         }
-                        context.setFillColor(cgColor)
+                    } else {
+                        run.glyphs.withUnsafeBufferPointer { glyphs in run.positions.withUnsafeBufferPointer { positions in
+                            CTFontDrawGlyphs(run.font,glyphs.baseAddress!,positions.baseAddress!,glyphs.count,context)
+                        } }
                     }
-                    
-                    CTFontDrawGlyphs(runFont, runGlyphs, &positions, positions.count, context)
-
-                    // Draw other attributes
-                    drawRunAttributes(runAttributes, glyphPositions: positions, in: context)
-                    
+                    drawRunAttributes(run.attributes,glyphPositions:run.positions,in:context)
+                    context.restoreGState()
                 }
             }
 

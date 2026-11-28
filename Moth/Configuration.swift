@@ -66,6 +66,7 @@ struct Configuration: Codable {
         var borderColor = "596582"
         var borderPaint = Paint()
         var borderWidth: Double = 1
+        var padding: Double = 10
         var opacity: Double = 1
         var frosted = false
         var frostIntensity: Double = 1
@@ -78,6 +79,7 @@ struct Configuration: Codable {
             borderColor = try c.decodeIfPresent(String.self, forKey: .borderColor) ?? "596582"
             borderPaint = try c.decodeIfPresent(Paint.self, forKey: .borderPaint) ?? Paint()
             borderWidth = try c.number(forKey: .borderWidth, default: 1)
+            padding = try c.number(forKey: .padding, default: 10)
             showBorder = try c.decodeIfPresent(Bool.self,forKey:.showBorder) ?? (borderWidth > 0)
             opacity = try c.number(forKey: .opacity, default: 1)
             frosted = try c.decodeIfPresent(Bool.self, forKey: .frosted) ?? false
@@ -162,6 +164,7 @@ struct Configuration: Codable {
         }
     }
     struct Bell: Codable {
+        var desktopNotifications = false
         var badge = true
         var mode = "visual"
         var style = "border"
@@ -174,6 +177,7 @@ struct Configuration: Codable {
         init() {}
         init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: CodingKeys.self)
+            desktopNotifications = try c.decodeIfPresent(Bool.self,forKey:.desktopNotifications) ?? false
             badge = try c.decodeIfPresent(Bool.self, forKey: .badge) ?? true
             mode = try c.decodeIfPresent(String.self, forKey: .mode) ?? "visual"
             style = try c.decodeIfPresent(String.self, forKey: .style) ?? "border"
@@ -241,11 +245,25 @@ struct Configuration: Codable {
             checkAtLaunch=try c.decodeIfPresent(Bool.self,forKey:.checkAtLaunch) ?? true
         }
     }
+    struct DropDown: Codable {
+        var enabled = false
+        var height: Double = 0.5
+        var shortcut = "cmd+ctrl+`"
+        init() {}
+        init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy:CodingKeys.self)
+            enabled = try c.decodeIfPresent(Bool.self,forKey:.enabled) ?? false
+            height = try c.number(forKey:.height,default:0.5)
+            shortcut = try c.decodeIfPresent(String.self,forKey:.shortcut) ?? "cmd+ctrl+`"
+        }
+    }
     struct Advanced: Codable {
         var environment: [String:String] = [:]
         var workingDirectory = ""
         var inheritWorkingDirectory = true
         var loginShell = true
+        var shellIntegration = true
+        var gpuAcceleration = true
         var sessionRecovery = true
         var allowDoubleSizeLines = true
         var logDirectory = ""
@@ -258,6 +276,8 @@ struct Configuration: Codable {
             workingDirectory = try c.decodeIfPresent(String.self,forKey:.workingDirectory) ?? ""
             inheritWorkingDirectory = try c.decodeIfPresent(Bool.self,forKey:.inheritWorkingDirectory) ?? true
             loginShell = try c.decodeIfPresent(Bool.self,forKey:.loginShell) ?? true
+            shellIntegration = try c.decodeIfPresent(Bool.self,forKey:.shellIntegration) ?? true
+            gpuAcceleration = try c.decodeIfPresent(Bool.self,forKey:.gpuAcceleration) ?? true
             sessionRecovery = try c.decodeIfPresent(Bool.self,forKey:.sessionRecovery) ?? true
             allowDoubleSizeLines = try c.decodeIfPresent(Bool.self,forKey:.allowDoubleSizeLines) ?? true
             logDirectory = try c.decodeIfPresent(String.self,forKey:.logDirectory) ?? ""
@@ -377,6 +397,7 @@ struct Configuration: Codable {
     var bell = Bell()
     var keyboardSound = KeyboardSound()
     var closeConfirmation = CloseConfirmation()
+    var dropDown = DropDown()
     var advanced = Advanced()
     var updates = Updates()
     var lookup = Lookup()
@@ -414,6 +435,7 @@ struct Configuration: Codable {
         bell = try c.decodeIfPresent(Bell.self, forKey: .bell) ?? bell
         keyboardSound = try c.decodeIfPresent(KeyboardSound.self,forKey:.keyboardSound) ?? keyboardSound
         closeConfirmation = try c.decodeIfPresent(CloseConfirmation.self, forKey: .closeConfirmation) ?? closeConfirmation
+        dropDown = try c.decodeIfPresent(DropDown.self,forKey:.dropDown) ?? dropDown
         advanced = try c.decodeIfPresent(Advanced.self,forKey:.advanced) ?? advanced
         updates = try c.decodeIfPresent(Updates.self,forKey:.updates) ?? updates
         lookup = try c.decodeIfPresent(Lookup.self,forKey:.lookup) ?? lookup
@@ -452,12 +474,16 @@ struct Configuration: Codable {
         }
     }
     static var url: URL {
+        #if MOTH_UPDATER_E2E
+        return MothUpdaterE2E.root.appendingPathComponent("config.toml")
+        #else
         if let root = RecoveryHostFixture.root { return root.appendingPathComponent("config.toml") }
-        if CommandLine.arguments.contains("--self-test") || CommandLine.arguments.contains("--benchmark") || CommandLine.arguments.contains("--site-screenshots") {
+        if CommandLine.arguments.contains("--self-test") || CommandLine.arguments.contains("--benchmark") || CommandLine.arguments.contains("--external-benchmark") || CommandLine.arguments.contains("--site-screenshots") {
             if let path = ProcessInfo.processInfo.environment["MOTH_CONFIG_PATH"] { return URL(fileURLWithPath: path) }
             return FileManager.default.temporaryDirectory.appendingPathComponent("moth-selftest-\(getpid())/config.toml")
         }
         return FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".config/moth/config.toml")
+        #endif
     }
     static func validHex(_ string: String) -> Bool { string.count == 6 && Int(string, radix: 16) != nil }
     static func load(from url: URL = Configuration.url) throws -> Configuration {
@@ -497,9 +523,11 @@ struct Configuration: Codable {
         }
         guard TerminalTextEncoding.choices.contains(where: { $0.id == textEncoding }),!enabledEncodings.isEmpty,Set(enabledEncodings).count == enabledEncodings.count,enabledEncodings.allSatisfy({ id in TerminalTextEncoding.choices.contains { $0.id == id } }) else { throw Self.invalid("Choose a supported text encoding and enable at least one encoding for the menus.") }
         guard defaultProfileID.isEmpty || UUID(uuidString:defaultProfileID) != nil else { throw Self.invalid("Default profile must be empty or a valid profile ID.") }
+        guard (0.2...1).contains(dropDown.height), Configuration.shortcut(dropDown.shortcut) != nil else { throw Self.invalid("Drop-down height must be 0.2–1, with a Command shortcut.") }
         guard palette?.valid != false, (9...32).contains(fontSize), (0...100000).contains(scrollback), Self.themeNames.contains(theme), FileManager.default.isExecutableFile(atPath: shell), NSFont(name: fontName, size: fontSize) != nil else {
             throw Self.invalid("Check the theme, font, font size (9–32), history limit (0–100000), and executable shell path.")
         }
+        guard window.padding.isFinite,(0...64).contains(window.padding) else { throw Self.invalid("Window padding must be between 0 and 64 points. Zero removes terminal padding.") }
         guard ["bottom","titlebar"].contains(window.chromePosition),Self.validHex(window.borderColor), (0...6).contains(window.borderWidth), (0...1).contains(window.opacity), (0...1).contains(window.frostIntensity), Self.backgroundStyles.contains(background.style), (background.effectColors.isEmpty || (2...6).contains(background.effectColors.count)), background.effectColors.allSatisfy(Self.validHex), (2...6).contains(background.colors.count), background.colors.allSatisfy(Self.validHex), (0...1).contains(background.intensity), (0.05...3).contains(background.speed) else {
             throw Self.invalid("Check the window border and background settings. Window opacity must be 0–1. Colours need six hexadecimal digits, without #.")
         }
@@ -508,8 +536,8 @@ struct Configuration: Codable {
             throw Self.invalid("Cursor shape: block, underline, or bar. Animation: blink, breathe, or noblink. Period: 0.2–5 seconds.")
         }
         guard ["off","visual","sound","both"].contains(bell.mode), Self.bellStyles.contains(bell.style), (0...1).contains(bell.intensity), (1...12).contains(bell.thickness), (0...1).contains(bell.volume), (0.08...1).contains(bell.duration), bell.color.isEmpty || Self.validHex(bell.color),
-              (bell.sound.hasPrefix("/") ? NSSound(contentsOfFile: bell.sound, byReference: true) != nil : NSSound(named: NSSound.Name(bell.sound)) != nil) else {
-            throw Self.invalid("Bell mode: off, visual, sound, or both. Style: border, flash, or window-border; intensity 0–1; thickness 1–12 points. Use a system sound name or absolute audio file path, volume 0–1, duration 0.08–1 seconds, and an optional six-digit colour.")
+              BellSounds.sound(for:bell.sound) != nil else {
+            throw Self.invalid("Bell mode: off, visual, sound, or both. Style: border, flash, or window-border; intensity 0–1; thickness 1–12 points. Use a macOS sound name, a bundled Moth sound, or an absolute audio file path, volume 0–1, duration 0.08–1 seconds, and an optional six-digit colour.")
         }
         guard closeConfirmation.ignorePrograms.count <= 128, closeConfirmation.ignorePrograms.allSatisfy({ !$0.isEmpty && !$0.contains("*") && !$0.contains("?") && (!$0.contains("/") || $0.hasPrefix("/")) && !$0.unicodeScalars.contains(where: { $0.value < 32 }) }) else {
             throw Self.invalid("Close confirmation exceptions must be exact program names or absolute executable paths, without wildcards.")

@@ -410,7 +410,13 @@ open class Terminal {
     /// the terminal, the content will be wrapped in "ESC [ 200 ~" to start, and "ESC [ 201 ~" to end.
     public private(set) var bracketedPasteMode: Bool = false
     
-    private var charset: [UInt8:String]? = nil
+    private var charset: [UInt8:String]? = nil {
+        didSet {
+            // ESC ( B designates US ASCII with an empty map. It has the same
+            // meaning as the default nil map, including during shift/restore.
+            if charset?.isEmpty == true { charset = nil }
+        }
+    }
     private var gCharsets: [[UInt8:String]?] = [CharSets.defaultCharset, nil, nil, nil]
     var gcharset: Int = 0
     var reverseWraparound: Bool = false
@@ -428,6 +434,11 @@ open class Terminal {
     var allow80To132 = true
     
     public var parser: EscapeSequenceParser
+    public internal(set) var shellState = ShellState.unknown
+    public internal(set) var shellCommands: [ShellCommand] = []
+    var shellInputStart: (BufferLine,Int)?
+    var normalKeyboard = KittyKeyboardState()
+    var alternateKeyboard = KittyKeyboardState()
     var kittyGraphicsState = KittyGraphicsState()
     var kittyPlacementContext: KittyPlacementContext?
     
@@ -948,6 +959,7 @@ open class Terminal {
             }
         }
         parser.printHandler = { [unowned self] slice in handlePrint (slice) }
+        parser.asciiPrintHandler = { [unowned self] slice in handleASCII(slice) }
         parser.printStateReset = { [unowned self] in printStateReset() }
 
         parser.errorHandler = { [unowned self] state in
@@ -1034,6 +1046,26 @@ open class Terminal {
             return v
         }
         
+        mutating func takeASCII() -> ArraySlice<UInt8>? {
+            guard idx >= putbackBuffer.count else { return nil }
+            let start = rest.startIndex+idx-putbackBuffer.count
+            var end = start
+            while end < rest.endIndex,rest[end] >= 32,rest[end] < 127 { end += 1 }
+            guard end > start else { return nil }
+            idx += end-start
+            return rest[start..<end]
+        }
+
+        func contiguousUnread() -> ArraySlice<UInt8>? {
+            guard putbackBuffer.isEmpty,idx < count else { return nil }
+            return rest[(rest.startIndex+idx)...]
+        }
+
+        mutating func consumeContiguous(_ byteCount: Int) {
+            assert(putbackBuffer.isEmpty && byteCount >= 0 && byteCount <= count-idx)
+            idx += byteCount
+        }
+
         // Puts back the code, and everything that was pending
         mutating func putback (_ code: UInt8)
         {
@@ -1064,6 +1096,96 @@ open class Terminal {
     }
     
     private var readingBuffer = ReadingBuffer ()
+    private var scalarPrintCache = UnicodeScalarPrintCache()
+
+    /// Internal differential-test hook; it does not affect ASCII batching.
+    var ordinaryUnicodeRunsEnabled = true
+
+    private struct DecodedOrdinaryRun {
+        var bytes = 0
+        var scalars = 0
+        var columns = 0
+        var lastLeadOffset = 0
+    }
+
+    /// Invalid or unfinished UTF-8 is left entirely to the established reader.
+    /// One cache borrow covers all scalars; there are no terminal/model calls.
+    private static func decodeOrdinaryRun(_ bytes: UnsafeBufferPointer<UInt8>,
+                                          into output: UnsafeMutableBufferPointer<OrdinaryScalar>,
+                                          columns: Int,cache: inout UnicodeScalarPrintCache) -> DecodedOrdinaryRun {
+        var result = DecodedOrdinaryRun()
+        while result.bytes < bytes.count && result.scalars < output.count {
+            let start = result.bytes,first = bytes[start]
+            var value: UInt32,width: Int8,count: Int
+            if first >= 0x20 && first < 0x7f {
+                // Mixed-script text can stay in this run after its first
+                // Unicode scalar. Pure ASCII still uses the existing sink.
+                value = UInt32(first);width = 1;count = 1
+            } else {
+                // C1/DEL/control bytes and invalid UTF-8 starters retain
+                // their existing handling, with no speculative consumption.
+                guard first >= 0xc2 && first <= 0xf4 else { break }
+                count = first < 0xe0 ? 2 : first < 0xf0 ? 3 : 4
+                guard count <= bytes.count-start else { break }
+                value = UInt32(first & (0x7f >> count))
+                var valid = true
+                for index in 1..<count {
+                    let byte = bytes[start+index]
+                    valid = valid && byte & 0xc0 == 0x80
+                    value = (value << 6) | UInt32(byte & 0x3f)
+                }
+                let minimum: UInt32 = count == 2 ? 0x80 : count == 3 ? 0x800 : 0x10000
+                guard valid,value >= minimum,let scalar = UnicodeScalar(value) else { break }
+                let info = cache.info(for:scalar)
+                guard (info.width == 1 || info.width == 2),!info.shouldTryCombine else { break }
+                width = info.width
+            }
+            guard Int(width) <= columns-result.columns else { break }
+            output[result.scalars] = OrdinaryScalar(code:Int32(value),width:width)
+            result.lastLeadOffset = result.columns
+            result.bytes += count;result.scalars += 1;result.columns += Int(width)
+        }
+        return result
+    }
+
+    private func handleOrdinaryUnicodeRun(borrowing buffer: borrowing Buffer) -> Bool {
+        guard ordinaryUnicodeRunsEnabled,charset == nil,
+              let unread = readingBuffer.contiguousUnread(),let first = unread.first,first >= 0xc2,
+              let context = buffer.ordinaryRunContext() else { return false }
+        // Only the first scalar can follow an existing ZWJ: accepted scalars
+        // themselves are never ZWJ or grapheme continuations.
+        let last = buffer.lastBufferStorage
+        if last.cols == cols && last.rows == rows {
+            let previousLine = last.y == context.lineIndex ? context.line:buffer.lines[last.y]
+            let previous = previousLine[last.x >= cols ? cols-1 : last.x]
+            if previous.code == 0x200d || (previous.code > Int32(CharData.maxRune) && getCharacter(for:previous).unicodeScalars.last?.value == 0x200d) {
+                return false
+            }
+        }
+        let fused = unread.withUnsafeBufferPointer {
+            buffer.insertOrdinaryUTF8($0,attribute:curAttr,cache:&scalarPrintCache,context:context)
+        }
+        switch fused {
+        case .written(let result):
+            readingBuffer.consumeContiguous(result.bytes)
+            return true
+        case .stopped:
+            return false
+        case .fallback:
+            break
+        }
+        return withUnsafeTemporaryAllocation(of:OrdinaryScalar.self,capacity:64) { output in
+            let decoded = unread.withUnsafeBufferPointer {
+                Self.decodeOrdinaryRun($0,into:output,columns:context.availableColumns,cache:&scalarPrintCache)
+            }
+            guard decoded.scalars > 0 else { return false }
+            buffer.insertOrdinaryRun(UnsafeBufferPointer(start:output.baseAddress,count:decoded.scalars),
+                                     columns:decoded.columns,lastLeadOffset:decoded.lastLeadOffset,
+                                     attribute:curAttr,context:context)
+            readingBuffer.consumeContiguous(decoded.bytes)
+            return true
+        }
+    }
     
     func printStateReset ()
     {
@@ -1073,6 +1195,19 @@ open class Terminal {
     // TODO: was this unused
     var lastBufferCol: Int = 0
     
+    /// The parser has checked the entire span already. Keep the ordinary path
+    /// whenever it must finish UTF-8 bytes or apply a designated character set.
+    private func handleASCII(_ data: ArraySlice<UInt8>) {
+        guard charset == nil,readingBuffer.putbackBuffer.isEmpty else {
+            handlePrint(data)
+            return
+        }
+        let buffer = self.buffer
+        updateRange(borrowing:buffer,buffer.y)
+        buffer.insertASCII(data,attribute:curAttr)
+        updateRange(borrowing:buffer,buffer.y)
+    }
+
     func handlePrint (_ data: ArraySlice<UInt8>)
     {
         let buffer = self.buffer
@@ -1080,7 +1215,13 @@ open class Terminal {
 
         updateRange(borrowing: buffer, buffer.y)
         while readingBuffer.hasNext() {
-            var ch: Character = " "
+            if charset == nil,let bytes = readingBuffer.takeASCII() {
+                buffer.insertASCII(bytes,attribute:curAttr)
+                continue
+            }
+            if handleOrdinaryUnicodeRun(borrowing:buffer) { continue }
+            var printedScalar: UnicodeScalar?
+            var intrinsicCombine = false
             var chWidth: Int = 0
             let code = readingBuffer.getNext()
             
@@ -1098,7 +1239,7 @@ open class Terminal {
                     // Notice that the charset mapping can contain the dutch unicode sequence for "ij",
                     // so it is not a simple byte, it is a Character
                     if let str = charset! [UInt8 (code)] {
-                        ch = str.first!
+                        let ch = str.first!
                         
                         // Every single mapping in the charset only takes one slot
                         chWidth = 1
@@ -1116,42 +1257,31 @@ open class Terminal {
 		}
                 continue
             } else if readingBuffer.bytesLeft() >= (n-1) {
-                var x : [UInt8] = [code]
+                // Decode a scalar directly from the input slice. The old path
+                // created a temporary byte array, UTF8 iterator and Character
+                // for every non-ASCII scalar, even when no grapheme combines.
+                var value = UInt32(code & (0x7f >> n))
+                var valid = true
                 for _ in 1..<n {
-                    x.append (readingBuffer.getNext())
+                    let byte = readingBuffer.getNext()
+                    valid = valid && byte & 0xc0 == 0x80
+                    value = (value << 6) | UInt32(byte & 0x3f)
                 }
-
-                var iterator = x.makeIterator()
-                var decoder = UTF8()
-                switch decoder.decode(&iterator) {
-                case .scalarValue(let scalar):
-                    ch = Character(scalar)
-                default:
-                    // Invalid UTF-8 sequence, fall back to interpreting the first byte
+                let minimum: UInt32 = n == 2 ? 0x80 : n == 3 ? 0x800 : 0x10000
+                guard valid,value >= minimum,let scalar = UnicodeScalar(value) else {
+                    // Preserve the established malformed-input behavior: the
+                    // whole candidate is consumed, then its first byte printed.
                     let rune = UnicodeScalar(code)
-                    chWidth = UnicodeUtil.columnWidth(rune: rune)
+                    chWidth = UnicodeUtil.columnWidth(rune:rune)
                     if chWidth > 0 {
-                    	let charData = makeCharData (attribute: curAttr, scalar: rune, size: Int8 (chWidth))
-                    	buffer.insertCharacter(charData)
-		    }
+                        buffer.insertCharacter(makeCharData(attribute:curAttr,scalar:rune,size:Int8(chWidth)))
+                    }
                     continue
                 }
-
-                // Now the challenge is that we have a character, not a rune, and we want to compute
-                // the width of it.
-                if ch.unicodeScalars.count == 1 {
-                    chWidth = UnicodeUtil.columnWidth(rune: ch.unicodeScalars.first!)
-                } else {
-                    chWidth = 0
-                    for scalar in ch.unicodeScalars {
-                        let width = UnicodeUtil.columnWidth(rune: scalar)
-                        if width < 0 {
-                            chWidth = -1
-                            break
-                        }
-                        chWidth = max (chWidth, width)
-                    }
-                }
+                printedScalar = scalar
+                let metadata = scalarPrintCache.info(for:scalar)
+                chWidth = Int(metadata.width)
+                intrinsicCombine = metadata.shouldTryCombine
             } else {
                 readingBuffer.putback (code)
                 return
@@ -1161,7 +1291,7 @@ open class Terminal {
                 continue
             }
 
-            if let firstScalar = ch.unicodeScalars.first {
+            if let firstScalar = printedScalar {
                 // Check if we should try to combine this character with the previous one.
                 // This applies to:
                 // 1. Unicode combining characters (diacritics, etc.)
@@ -1169,11 +1299,7 @@ open class Terminal {
                 // 3. Zero Width Joiner (ZWJ) for emoji sequences (e.g., 👩 + ZWJ + 👩 + ZWJ + 👦 = 👩‍👩‍👦)
                 // 4. Variation selectors (e.g., U+FE0F for emoji presentation of ❤️)
                 // 5. Any character following a ZWJ (to complete the sequence)
-                var shouldTryCombine = chWidth == 0 ||
-                                       firstScalar.properties.canonicalCombiningClass != .notReordered ||
-                                       firstScalar.properties.isEmojiModifier ||
-                                       firstScalar.properties.isVariationSelector ||
-                                       firstScalar.value == 0x200D  // ZWJ
+                var shouldTryCombine = intrinsicCombine
 
                 // Also check if the previous character ends with ZWJ - if so, we should combine
                 if !shouldTryCombine {
@@ -1181,8 +1307,10 @@ open class Terminal {
                     if last.cols == cols && last.rows == rows {
                         let existingLine = buffer.lines [last.y]
                         let lastx = last.x >= cols ? cols-1 : last.x
-                        let lastChar = getCharacter (for: existingLine [lastx])
-                        if lastChar.unicodeScalars.last?.value == 0x200D {
+                        let previous = existingLine[lastx]
+                        // Ordinary scalars cannot hide a trailing ZWJ. Only
+                        // materialize a Character for an extended grapheme.
+                        if previous.code == 0x200D || (previous.code > Int32(CharData.maxRune) && getCharacter(for:previous).unicodeScalars.last?.value == 0x200D) {
                             shouldTryCombine = true
                         }
                     }
@@ -1198,7 +1326,7 @@ open class Terminal {
                         var cd = existingLine [lastx]
 
                         // Attempt the combination
-                        let newStr = String ([getCharacter (for: cd), ch])
+                        let newStr = String ([getCharacter (for: cd), Character(firstScalar)])
 
                         // If the resulting string is 1 grapheme cluster, then it combined properly
                         if newStr.count == 1 {
@@ -1250,7 +1378,7 @@ open class Terminal {
             //if screenReaderMode {
             //    emitChar (ch)
             //}
-            let charData = makeCharData (attribute: curAttr, char: ch, size: Int8 (chWidth))
+            let charData = makeCharData (attribute: curAttr, scalar: printedScalar!, size: Int8 (chWidth))
             buffer.insertCharacter(charData)
         }
         updateRange(borrowing: buffer, buffer.y)
@@ -3512,6 +3640,7 @@ open class Terminal {
         var fg = curAttr.fg
         var bg = curAttr.bg
         var underlineColor = curAttr.underlineColor
+        var underlineStyle = curAttr.underlineStyle
         let def = CharData.defaultAttr
 
         var i = 0
@@ -3529,22 +3658,10 @@ open class Terminal {
         // need to continue processing
         //
         //
-        func parseParamSeparators(parsTxt: [UInt8], paramCount: Int) -> [UInt8?] {
-            guard paramCount > 0 else { return [] }
-            var separators: [UInt8?] = Array(repeating: nil, count: paramCount)
-            var paramIndex = 0
-            for code in parsTxt {
-                if code == UInt8(ascii: ";") || code == UInt8(ascii: ":") {
-                    if paramIndex < separators.count {
-                        separators[paramIndex] = code
-                    }
-                    paramIndex += 1
-                }
-            }
-            return separators
-        }
-
-        let paramSeparators = parseParamSeparators(parsTxt: parser._parsTxt, paramCount: pars.count)
+        // The parser only stores separator bytes when a colon occurs. Its
+        // final parameter has no trailing separator, so existing bounds checks
+        // treat that position (and all semicolon-only commands) as ordinary SGR.
+        let paramSeparators = parser._paramSeparators
 
         func countColons(from index: Int) -> Int {
             guard index >= 0, index < paramSeparators.count else { return 0 }
@@ -3631,6 +3748,7 @@ open class Terminal {
                 fg = def.fg
                 bg = def.bg
                 underlineColor = def.underlineColor
+                underlineStyle = .single
             case 1:
                 // bold text
                 style = [style, .bold]
@@ -3641,8 +3759,16 @@ open class Terminal {
                 // italic text
                 style = [style, .italic]
             case 4:
-                // underlined text
-                style = [style, .underline]
+                // Colon subparameters belong to this SGR, never to later attributes.
+                if i < paramSeparators.count, paramSeparators[i] == UInt8(ascii: ":"), i + 1 < parCount {
+                    let value = pars[i + 1]
+                    i += 1
+                    if value == 0 { style.remove(.underline); underlineStyle = .single }
+                    else if let requested = Attribute.UnderlineStyle(rawValue:value) {
+                        style.insert(.underline); underlineStyle = requested
+                    }
+                    while i < paramSeparators.count, paramSeparators[i] == UInt8(ascii: ":"), i + 1 < parCount { i += 1 }
+                } else { style.insert(.underline); underlineStyle = .single }
             case 5, 6:
                 // blink (slow and rapid share the text blink phase)
                 style = [style, .blink]
@@ -3656,8 +3782,8 @@ open class Terminal {
             case 9:
                 style = [style, .crossedOut]
             case 21:
-                // double underline
-                break
+                style.insert(.underline)
+                underlineStyle = .double
             case 22:
                 // not bold nor faint
                 style.remove (.bold)
@@ -3668,6 +3794,7 @@ open class Terminal {
             case 24:
                 // not underlined
                 style.remove (.underline)
+                underlineStyle = .single
             case 25:
                 // not blink
                 style.remove (.blink)
@@ -3730,7 +3857,7 @@ open class Terminal {
             }
             i += 1
         }
-        curAttr = Attribute(fg: fg, bg: bg, style: style, underlineColor: underlineColor)
+        curAttr = Attribute(fg: fg, bg: bg, style: style, underlineStyle: underlineStyle, underlineColor: underlineColor)
     }
 
     //
@@ -4844,14 +4971,7 @@ open class Terminal {
         for buffer in [normalBuffer, altBuffer] {
             // TODO use a better system than this ugly nest
             for line in buffer.lines.getArray() {
-                if let array = line?.getData() {
-                    for data in array {
-                        let code = data.payload.code
-                        if code > 0 {
-                            used.insert(code)
-                        }
-                    }
-                }
+                line?.collectPayloadCodes(into:&used)
             }
         }
         
@@ -4925,6 +5045,8 @@ open class Terminal {
 
     public func resetToInitialState ()
     {
+        normalKeyboard = KittyKeyboardState(); alternateKeyboard = KittyKeyboardState()
+        shellState = .unknown; shellCommands.removeAll(); shellInputStart = nil
         endSynchronizedOutput ()
         options.rows = rows
         options.cols = cols
@@ -5005,16 +5127,38 @@ open class Terminal {
     }
     
     var blankLine: BufferLine = BufferLine(cols: 0)
+
+    /// Recycling and partial-column scrolling never consume this template.
+    /// Only prepare it when a branch needs a newly inserted/replaced row.
+    private func copyBlankLine(borrowing buffer: borrowing Buffer,attribute: Attribute,isWrapped: Bool) -> BufferLine {
+        if blankLine.count != cols || blankLine[0].attribute != attribute {
+            blankLine = buffer.getBlankLine(attribute:attribute,isWrapped:isWrapped)
+        }
+        blankLine.isWrapped = isWrapped
+        return BufferLine(from:blankLine)
+    }
+
+    /// Union the two scroll endpoints once. Keep the ordinary refresh range
+    /// distinct from scroll-invariant damage, just like updateRange does.
+    private func updateScrollRange(borrowing buffer: borrowing Buffer) {
+        let first = min(buffer.scrollTop,buffer.scrollBottom),last = max(buffer.scrollTop,buffer.scrollBottom)
+        if last >= 0 {
+            refreshStart = min(refreshStart,first >= 0 ? first : last)
+            refreshEnd = max(refreshEnd,last)
+        }
+        if !buffer.hasScrollback {
+            let effectiveFirst = buffer._yDisp+first,effectiveLast = buffer._yDisp+last
+            if effectiveLast >= 0 {
+                scrollInvariantRefreshStart = min(scrollInvariantRefreshStart,effectiveFirst >= 0 ? effectiveFirst : effectiveLast)
+                scrollInvariantRefreshEnd = max(scrollInvariantRefreshEnd,effectiveLast)
+            }
+        }
+    }
     
     public func scroll (isWrapped: Bool = false)
     {
         let buffer = self.buffer
-        var newLine = blankLine
-        if newLine.count != cols || newLine [0].attribute != eraseAttr () {
-            newLine = buffer.getBlankLine (attribute: eraseAttr (), isWrapped: isWrapped)
-            blankLine = newLine
-        }
-        newLine.isWrapped = isWrapped
+        let attribute = eraseAttr()
 
         let topRow = buffer.yBase + buffer.scrollTop
         let bottomRow = buffer.yBase + buffer.scrollBottom
@@ -5027,7 +5171,6 @@ open class Terminal {
         if hasNarrowMargins {
             let scrollRegionHeight = bottomRow - topRow + 1
             let columnCount = buffer.marginRight - buffer.marginLeft + 1
-            let ea = eraseAttr()
 
             // Shift content up within the margin columns only.
             //
@@ -5053,7 +5196,7 @@ open class Terminal {
 
             // Clear the bottom row within the margin columns.
             let bottomLine = buffer.lines[bottomRow]
-            bottomLine.fill(with: CharData(attribute: ea), atCol: buffer.marginLeft, len: columnCount)
+            bottomLine.fill(with: CharData(attribute: attribute), atCol: buffer.marginLeft, len: columnCount)
             bottomLine.isWrapped = false
             buffer.clearImagesFromLine(at: bottomRow)
             bottomLine.renderMode = .single
@@ -5064,13 +5207,13 @@ open class Terminal {
             // Insert the line using the fastest method
             if bottomRow == buffer.lines.count - 1 {
                 if willBufferBeTrimmed {
-                    buffer.lines.recycle ()
+                    buffer.lines.recycle (attribute: attribute, isWrapped: isWrapped)
                 } else {
-                    buffer.lines.push (BufferLine (from: newLine))
+                    buffer.lines.push (copyBlankLine(borrowing:buffer,attribute:attribute,isWrapped:isWrapped))
                 }
             } else {
                 buffer.lines.splice (start: bottomRow + 1, deleteCount: 0,
-                                     items: [BufferLine (from: newLine)],
+                                     items: [copyBlankLine(borrowing:buffer,attribute:attribute,isWrapped:isWrapped)],
                                      change: { line in updateRange (line)})
             }
 
@@ -5109,7 +5252,7 @@ open class Terminal {
                     print ("Assertion on scroll, state was: bottomRow=\(bottomRow) topRow=\(topRow) yDisp=\(buffer.yDisp) linesTop=\(buffer.linesTop) isAlternate=\(isCurrentBufferAlternate)")
                 }
             }
-            buffer.lines [bottomRow] = BufferLine (from: newLine)
+            buffer.lines [bottomRow] = copyBlankLine(borrowing:buffer,attribute:attribute,isWrapped:isWrapped)
         }
 
         // Move the viewport to the bottom of the buffer unless the user is
@@ -5120,12 +5263,7 @@ open class Terminal {
 
         //buffer.dump ()
         // Flag rows that need updating
-        updateRange (buffer.scrollTop, scrolling: true)
-        updateRange (buffer.scrollBottom, scrolling: true)
-        
-        if !buffer.hasScrollback {
-            updateRange(startLine: buffer.scrollTop, endLine: buffer.scrollBottom)
-        }
+        updateScrollRange(borrowing:buffer)
 
         if buffer.hasAnyImages {
             updateKittyRelativePlacementsForCurrentBuffer()
@@ -5354,9 +5492,7 @@ open class Terminal {
         copy.savedCharset = source.savedCharset
         copy.scrollback = source.scrollback
 
-        for idx in 0..<source.lines.count {
-            copy.lines.push(BufferLine(from: source.lines[idx]))
-        }
+        copy.copyLinesForSnapshot(from:source)
         return copy
     }
 

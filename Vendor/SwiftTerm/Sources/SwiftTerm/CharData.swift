@@ -100,12 +100,14 @@ public struct Attribute: Equatable, Hashable {
     public private(set) var fg, bg: Color
     // The cell attributes
     public private(set) var style: CharacterStyle
+    public enum UnderlineStyle: Int, Hashable { case single = 1, double, curly, dotted, dashed }
+    public private(set) var underlineStyle: UnderlineStyle = .single
     /// Optional underline color
     public private(set) var underlineColor: Color? = nil
     
     public static func ==(lhs: Attribute, rhs: Attribute) -> Bool
     {
-        lhs.style == rhs.style && lhs.fg == rhs.fg && lhs.bg == rhs.bg && lhs.underlineColor == rhs.underlineColor
+        lhs.style == rhs.style && lhs.fg == rhs.fg && lhs.bg == rhs.bg && lhs.underlineColor == rhs.underlineColor && lhs.underlineStyle == rhs.underlineStyle
     }
     
     // Returns an attribute with just the colors
@@ -123,7 +125,7 @@ public struct Attribute: Equatable, Hashable {
             result += ";1"
         }
         if style.contains (.underline) {
-            result += ";4"
+            result += ";4:\(underlineStyle.rawValue)"
         }
         if style.contains (.blink) {
             result += ";5"

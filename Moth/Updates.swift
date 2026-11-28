@@ -4,6 +4,54 @@
 
 import AppKit
 import CoreFoundation
+import Sparkle
+import Security
+
+#if MOTH_UPDATER_E2E
+/// Compiled only into private signed updater-test hosts. Production builds
+/// contain neither this environment override nor a configurable feed endpoint.
+enum MothUpdaterE2E {
+    private struct Context { let root: URL; let feed: URL }
+    private static let context: Context = {
+        let environment = ProcessInfo.processInfo.environment
+        let path: String, address: String
+        if CommandLine.arguments.contains("--updater-e2e") {
+            guard let launchRoot = environment["MOTH_UPDATER_E2E_ROOT"],
+                  let launchFeed = environment["MOTH_UPDATER_E2E_FEED"] else {
+                fatalError("Private updater host requires its isolated test launch configuration")
+            }
+            path = launchRoot; address = launchFeed
+        } else {
+            // Sparkle relaunches the replacement bundle without forwarding the
+            // original launch arguments or environment. These values are part
+            // of the private host's signed Info.plist, never a user default.
+            guard let signedRoot = Bundle.main.object(forInfoDictionaryKey:"MothUpdaterE2ERoot") as? String,
+                  let signedFeed = Bundle.main.object(forInfoDictionaryKey:"MothUpdaterE2EFeed") as? String else {
+                fatalError("Private updater host requires its signed isolated test configuration")
+            }
+            path = signedRoot; address = signedFeed
+        }
+        let root = URL(fileURLWithPath:path).standardizedFileURL.resolvingSymlinksInPath()
+        let prefix = "moth-updater-e2e-"
+        var directory: ObjCBool = false
+        guard root.deletingLastPathComponent().path == "/private/tmp",root.lastPathComponent.hasPrefix(prefix),
+              root.lastPathComponent.count > prefix.count,
+              FileManager.default.fileExists(atPath:root.path,isDirectory:&directory),directory.boolValue,
+              let parts = URLComponents(string:address),parts.scheme == "http",parts.host == "127.0.0.1",
+              let port = parts.port,(1...65535).contains(port),parts.user == nil,parts.password == nil,
+              parts.query == nil,parts.fragment == nil,parts.path == "/appcast.xml",let feed = parts.url else {
+            fatalError("Private updater host requires an existing isolated root and loopback feed")
+        }
+        let token = String(root.lastPathComponent.dropFirst(prefix.count))
+        guard Bundle.main.object(forInfoDictionaryKey:"SUDefaultsDomain") as? String == "dev.getmoth.Moth.updater-e2e."+token else {
+            fatalError("Private updater host requires an isolated Sparkle preferences domain")
+        }
+        return Context(root:root,feed:feed)
+    }()
+    static var root: URL { context.root }
+    static var feed: URL { context.feed }
+}
+#endif
 
 enum MothBuild {
     struct Identity: Decodable { let commit:String; let shortCommit:String; let dirty:Bool }
@@ -87,7 +135,23 @@ final class UpdateChecker {
     private let systemVersion: OperatingSystemVersion
     var onStateChange: (()->Void)?
     var presenter: ((Result<UpdateOutcome,Error>)->Void)?
-    private(set) var isChecking=false
+    private var legacyChecking=false
+    private var installer: MothUpdateInstalling?
+    var isChecking: Bool { installer.map { !$0.canCheckForUpdates } ?? legacyChecking }
+    var canInstallInApp: Bool { installer != nil }
+    var automaticUpdatesEnabled: Bool {
+        get { installer?.automaticUpdatesEnabled ?? false }
+        set { installer?.automaticUpdatesEnabled = newValue; onStateChange?() }
+    }
+    func useInstaller(_ value: MothUpdateInstalling?) {
+        installer?.onStateChange = nil; installer = value
+        value?.onStateChange = { [weak self,weak value] in guard let self,let value else { return }; self.status = value.status; self.onStateChange?() }
+        onStateChange?()
+    }
+    func enableInstallation() {
+        guard installer == nil,MothBuild.identity?.dirty == false,SparkleUpdateInstaller.isOfficialSignedHost,let value = SparkleUpdateInstaller() else { return }
+        useInstaller(value)
+    }
     private(set) var status=""
     private var manualRequested=false
     init(version: String=Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? "0.0.0",build: Int=Int(Bundle.main.object(forInfoDictionaryKey:"CFBundleVersion") as? String ?? "0") ?? 0,systemVersion: OperatingSystemVersion=ProcessInfo.processInfo.operatingSystemVersion,loader: @escaping Loader=UpdateChecker.load) {
@@ -121,9 +185,10 @@ final class UpdateChecker {
         return .available(release)
     }
     func check(manual: Bool) {
+        if let installer { installer.check(manual:manual); return }
         manualRequested = manualRequested || manual
         guard !isChecking else { return }
-        isChecking=true;status="Checking for updates…";onStateChange?()
+        legacyChecking=true;status="Checking for updates…";onStateChange?()
         var request=URLRequest(url:Self.endpoint,cachePolicy:.reloadIgnoringLocalCacheData,timeoutInterval:12)
         request.setValue("application/json",forHTTPHeaderField:"Accept")
         request.setValue("Moth/"+currentVersion,forHTTPHeaderField:"User-Agent")
@@ -134,7 +199,7 @@ final class UpdateChecker {
                     guard let value=Self.evaluate(data,currentVersion:self.currentVersion,currentBuild:self.currentBuild,systemVersion:self.systemVersion) else { return .failure(MothUpdateError.invalidRelease) }
                     return .success(value)
                 }
-                self.isChecking=false
+                self.legacyChecking=false
                 switch outcome {
                 case .success(.noPublicRelease):self.status="No public release is available yet."
                 case .success(.upToDate):self.status="Moth is up to date."
@@ -186,6 +251,95 @@ final class UpdateChecker {
         let finish: (NSApplication.ModalResponse)->Void = { response in if response == .alertFirstButtonReturn,let download { NSWorkspace.shared.open(download) } }
         if let window=NSApp.keyWindow ?? NSApp.windows.first(where: { $0.isVisible && $0.attachedSheet==nil }) { alert.beginSheetModal(for:window,completionHandler:finish) }
         else { finish(alert.runModal()) }
+    }
+}
+
+/// Sparkle owns its persistent automatic-update preferences. They are app-wide,
+/// rather than duplicated into profile TOML or reset on every launch.
+protocol MothUpdateInstalling: AnyObject {
+    var onStateChange: (()->Void)? { get set }
+    var status: String { get }
+    var canCheckForUpdates: Bool { get }
+    var automaticUpdatesEnabled: Bool { get set }
+    func check(manual: Bool)
+}
+
+final class SparkleUpdateInstaller: NSObject, MothUpdateInstalling, SPUUpdaterDelegate {
+    static let feedURL = URL(string:"https://getmoth.dev/updates/appcast.xml")!
+    static var isOfficialSignedHost: Bool {
+        guard Bundle.main.bundleIdentifier == "dev.getmoth.Moth" else { return false }
+        var running: SecCode?,code: SecStaticCode?,raw: CFDictionary?
+        guard SecCodeCopySelf([], &running) == errSecSuccess,let running,
+              SecCodeCheckValidity(running,[],nil) == errSecSuccess,
+              SecCodeCopyStaticCode(running,[],&code) == errSecSuccess,let code,
+              SecCodeCopySigningInformation(code,SecCSFlags(rawValue:kSecCSSigningInformation),&raw) == errSecSuccess,
+              let info = raw as? [String:Any] else { return false }
+        return info[kSecCodeInfoTeamIdentifier as String] as? String == "2DGZBJB93C"
+    }
+    static func validConfiguration(_ info: [String:Any]) -> Bool {
+        guard let feed = info["SUFeedURL"] as? String,URL(string:feed) == feedURL,
+              let key = info["SUPublicEDKey"] as? String,let bytes = Data(base64Encoded:key),bytes.count == 32,
+              bytes.contains(where: { $0 != 0 }) else { return false }
+        return (info["SUVerifyUpdateBeforeExtraction"] as? Bool) == true && (info["SURequireSignedFeed"] as? Bool) == true
+    }
+    var onStateChange: (()->Void)?
+    private(set) var status = ""
+    private var controller: SPUStandardUpdaterController!
+    private var observation: NSKeyValueObservation?
+    var canCheckForUpdates: Bool { controller.updater.canCheckForUpdates }
+    var automaticUpdatesEnabled: Bool {
+        get { controller.updater.automaticallyDownloadsUpdates }
+        set {
+            // This setter runs only in response to an explicit settings change.
+            controller.updater.automaticallyChecksForUpdates = newValue
+            controller.updater.automaticallyDownloadsUpdates = newValue
+            onStateChange?()
+        }
+    }
+    init?(bundle: Bundle = .main) {
+        guard Self.validConfiguration(bundle.infoDictionary ?? [:]) else { return nil }
+        super.init()
+        controller = SPUStandardUpdaterController(startingUpdater:false,updaterDelegate:self,userDriverDelegate:nil)
+        do { try controller.updater.start() }
+        catch { NSLog("Moth in-app updater could not start: %@",error.localizedDescription); return nil }
+        observation = controller.updater.observe(\.canCheckForUpdates,options:[.new]) { [weak self] _,_ in
+            DispatchQueue.main.async { self?.onStateChange?() }
+        }
+    }
+    func check(manual: Bool) {
+        if manual {
+            status = "Checking for updates…"; onStateChange?(); controller.checkForUpdates(nil)
+        } else if !controller.updater.sessionInProgress {
+            controller.updater.checkForUpdatesInBackground()
+        }
+    }
+    func feedURLString(for updater: SPUUpdater) -> String? {
+        #if MOTH_UPDATER_E2E
+        return MothUpdaterE2E.feed.absoluteString
+        #else
+        return Self.feedURL.absoluteString
+        #endif
+    }
+    func updater(_ updater: SPUUpdater,didFindValidUpdate item: SUAppcastItem) {
+        status = "Moth \(item.displayVersionString) is available."; onStateChange?()
+    }
+    func updaterDidNotFindUpdate(_ updater: SPUUpdater) {
+        status = "Moth is up to date."; onStateChange?()
+    }
+    func updater(_ updater: SPUUpdater,willDownloadUpdate item: SUAppcastItem,with request: NSMutableURLRequest) {
+        status = "Downloading Moth \(item.displayVersionString)…"; onStateChange?()
+    }
+    func updater(_ updater: SPUUpdater,willInstallUpdateOnQuit item: SUAppcastItem,immediateInstallationBlock immediateInstallHandler: @escaping ()->Void) -> Bool {
+        status = "Moth \(item.displayVersionString) is ready to install when you quit."; onStateChange?()
+        // Never invoke the immediate handler automatically: terminal sessions
+        // must not be interrupted by a background update.
+        return false
+    }
+    func updater(_ updater: SPUUpdater,didFinishUpdateCycleFor updateCheck: SPUUpdateCheck,error: Error?) {
+        if let error = error as NSError?,!(error.domain == SUSparkleErrorDomain && error.code == SUError.noUpdateError.rawValue) {
+            status = "Couldn’t complete the update. Try Check for Updates again."
+        }
+        onStateChange?()
     }
 }
 

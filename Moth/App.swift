@@ -4,9 +4,13 @@
 
 import AppKit
 import SwiftTerm
+import UserNotifications
+import Carbon
 
 @main
 final class App: NSObject, NSApplicationDelegate, NSMenuItemValidation {
+    lazy var dropDownController = DropDownController(application:self)
+    @objc func toggleDropDown(_ sender: Any?) { dropDownController.toggle() }
     var keepingSessions = false
     var shuttingDown = false
     var recoveryTimer: Timer?
@@ -96,7 +100,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             DispatchQueue.main.async { guard let self,self.config.theme == "system" || self.windows.contains(where: { $0.config.theme == "system" }) else { return }; self.applyAppearance(); self.buildMenu() }
         }
         let settingsSection = CommandLine.arguments.first(where: { $0.hasPrefix("--settings-section=") }).map { String($0.dropFirst("--settings-section=".count)) }
-        let reviewing = SiteScreenshots.enabled || MothBenchmark.enabled || settingsSection != nil || CommandLine.arguments.contains("--appearance") || CommandLine.arguments.contains("--customise-background") || CommandLine.arguments.contains("--self-test") || CommandLine.arguments.contains("--about") || CommandLine.arguments.contains("--settings") || CommandLine.arguments.contains("--keyboard-sounds")
+        let reviewing = SiteScreenshots.enabled || MothBenchmark.enabled || CommandLine.arguments.contains("--external-benchmark") || settingsSection != nil || CommandLine.arguments.contains("--appearance") || CommandLine.arguments.contains("--customise-background") || CommandLine.arguments.contains("--self-test") || CommandLine.arguments.contains("--about") || CommandLine.arguments.contains("--settings") || CommandLine.arguments.contains("--keyboard-sounds")
         if reviewing { SessionRecovery.runtimeEnabled = false }
         if !reviewing {
             do { try SessionRecovery.claimOwnership() } catch { SessionRecovery.runtimeEnabled = false; showError(error); NSApp.terminate(nil); return }
@@ -113,14 +117,27 @@ final class App: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(accessibilityChanged), name: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil)
         if CommandLine.arguments.contains("--self-test") { SelfTest.run(app: self) }
         if MothBenchmark.enabled { MothBenchmark.run(self) }
+        if CommandLine.arguments.contains("--external-benchmark") {
+            // Isolate the app's configuration and lifecycle only. The external
+            // workload uses the ordinary PTY/parser/renderer, with no timing hooks.
+            DispatchQueue.main.asyncAfter(deadline:.now()+0.3) { [weak self] in
+                guard let host = self?.active,let window = host.window,let content = window.contentView else { return }
+                let view = host.workspace.active.terminal,previous = view.bounds.size
+                view.resize(cols:100,rows:30)
+                let desired = view.getOptimalFrameSize().size,current = content.bounds.size
+                window.setContentSize(NSSize(width:current.width+desired.width-previous.width,height:current.height+desired.height-previous.height))
+                content.layoutSubtreeIfNeeded()
+            }
+        }
         if SiteScreenshots.enabled { SiteScreenshots.run(self) }
-        if !reviewing { startRecoveryCheckpoints() }
+        if !reviewing { updateChecker.enableInstallation(); startRecoveryCheckpoints() }
         if !reviewing,RecoveryHostFixture.root == nil,config.updates.checkAtLaunch {
             DispatchQueue.main.asyncAfter(deadline:.now()+2) { [weak self] in
                 guard let self,!self.shuttingDown,self.config.updates.checkAtLaunch else { return }
                 self.updateChecker.check(manual:false)
             }
         }
+        if !reviewing { dropDownController.configure(config.dropDown) }
         RecoveryHostFixture.run(self)
     }
     @objc func accessibilityChanged() { applyAppearance() }
@@ -202,7 +219,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         catch { configError = error; windows.forEach { $0.refreshFooter() }; appearancePanel?.refresh(); if showError { self.showError(error) } }
         buildMenu()
     }
-    func applyAppearance() { KeyboardSoundPlayer.shared.update((active?.config ?? config).keyboardSound); if !config.bell.badge { clearBellBadge(nil) }; windows.forEach { $0.applyAppearance() }; appearancePanel?.refresh() }
+    func applyAppearance() { dropDownController.configure(config.dropDown); KeyboardSoundPlayer.shared.update((active?.config ?? config).keyboardSound); if !config.bell.badge { clearBellBadge(nil) }; windows.forEach { $0.applyAppearance() }; appearancePanel?.refresh() }
     @objc func editConfig(_ sender: Any?) {
         do {
             if FileManager.default.fileExists(atPath: Configuration.url.path) { _ = try? Configuration.expandFile() }
@@ -262,6 +279,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         item(app, "Edit Configuration…", #selector(editConfig(_:)))
         item(app, "Reload Configuration", #selector(reloadConfig(_:)), action: "reloadConfig")
         app.addItem(.separator()); item(app, "Hide Moth", #selector(NSApplication.hide(_:)), "h", target: NSApp)
+        item(app,"Toggle Drop-down Terminal",#selector(toggleDropDown(_:)))
         item(app,"Quit and Keep Sessions",#selector(quitKeepingSessions(_:)))
         item(app, "Quit Moth", #selector(NSApplication.terminate(_:)), "q", target: NSApp)
         item(app,"Secure Keyboard Entry",#selector(toggleSecureKeyboardEntry(_:)))
@@ -544,7 +562,7 @@ final class TerminalWindowController: NSWindowController, NSWindowDelegate {
     }
     func fitMinimumSize() {
         guard let window else { return }
-        let size = workspaces.compactMap { try? $0.savedTab().root.minimumSize }.reduce(NSSize(width:560,height:360)) {
+        let size = workspaces.map(\.minimumSize).reduce(NSSize(width:560,height:360)) {
             NSSize(width:max($0.width,$1.width+2),height:max($0.height,$1.height+60))
         }
         window.minSize = size
@@ -1097,5 +1115,118 @@ final class TerminalPreviewView: FlowBackgroundView {
         let bright = (0..<8).map { "\u{1b}[\(90+$0)m██ \u{1b}[0m" }.joined()
         terminalPane.terminal.feed(text:"\(prompt) echo \"Hello, Moth.\"\r\nHello, Moth.\r\n->  !=  ===  0O  1lI\r\n\(normal)\r\n\(bright)")
         glyphsDirty = true; needsLayout = true; renderGlyphs()
+    }
+}
+
+/// Native OSC 777 notifications. Permission is requested only after the user opts in.
+final class TerminalNotifications: NSObject, UNUserNotificationCenterDelegate {
+    static let shared = TerminalNotifications()
+    weak var application: App?
+    private var lastDelivery: [UUID:TimeInterval] = [:]
+    func deliver(title: String,body: String,pane: UUID,application: App) {
+        guard !CommandLine.arguments.contains("--self-test") else { return }
+        let now = ProcessInfo.processInfo.systemUptime
+        guard now - (lastDelivery[pane] ?? -.infinity) >= 1 else { return }
+        lastDelivery = lastDelivery.filter { now - $0.value < 60 }; lastDelivery[pane] = now
+        self.application = application
+        let center = UNUserNotificationCenter.current(); center.delegate = self
+        let content = UNMutableNotificationContent()
+        content.title = String(title.prefix(256)); content.body = String(body.prefix(4096))
+        content.userInfo = ["pane":pane.uuidString]
+        center.requestAuthorization(options:[.alert,.sound]) { allowed,_ in
+            guard allowed else { return }
+            center.add(UNNotificationRequest(identifier:pane.uuidString,content:content,trigger:nil))
+        }
+    }
+    func userNotificationCenter(_ center: UNUserNotificationCenter,didReceive response: UNNotificationResponse,withCompletionHandler completion: @escaping () -> Void) {
+        let id = response.notification.request.content.userInfo["pane"] as? String
+        DispatchQueue.main.async { [weak self] in
+            defer { completion() }
+            guard let app = self?.application else { return }
+            for window in app.windows {
+                for workspace in window.workspaces {
+                    if let pane = workspace.panes.first(where:{$0.id.uuidString == id}) {
+                        window.selectTab(at:window.workspaces.firstIndex(where:{$0 === workspace})!); workspace.active = pane; workspace.highlight()
+                        window.presentAndFocus(); return
+                    }
+                }
+            }
+        }
+    }
+    func userNotificationCenter(_ center: UNUserNotificationCenter,willPresent notification: UNNotification,withCompletionHandler completion: @escaping (UNNotificationPresentationOptions) -> Void) { completion([.banner,.list]) }
+}
+
+/// Carbon hot keys work across applications without an Accessibility permission.
+final class DropDownController {
+    unowned let application: App
+    private var hotkey: EventHotKeyRef?
+    private var handler: EventHandlerRef?
+    private var configured: String?
+    private(set) var hotkeyRegistered = false
+    private(set) var controller: TerminalWindowController?
+    private var previousApplication: NSRunningApplication?
+    private var generation = 0
+    private var shown = false
+    init(application: App) { self.application = application }
+    deinit { if let hotkey { UnregisterEventHotKey(hotkey) }; if let handler { RemoveEventHandler(handler) } }
+    static let keyCodes: [String:UInt32] = ["`":50,"a":0,"s":1,"d":2,"f":3,"h":4,"g":5,"z":6,"x":7,"c":8,"v":9,"b":11,"q":12,"w":13,"e":14,"r":15,"y":16,"t":17,"1":18,"2":19,"3":20,"4":21,"6":22,"5":23,"=":24,"9":25,"7":26,"-":27,"8":28,"0":29,"]":30,"o":31,"u":32,"[":33,"i":34,"p":35,"l":37,"j":38,"'":39,"k":40,";":41,"\\":42,",":43,"/":44,"n":45,"m":46,".":47," ":49,"\r":36]
+    func configure(_ config: Configuration.DropDown) {
+        let value = config.enabled ? config.shortcut : nil
+        guard configured != value else { return }
+        configured = value; hotkeyRegistered = false
+        if let hotkey { UnregisterEventHotKey(hotkey); self.hotkey = nil }
+        guard config.enabled else { hide(); return }
+        guard let (key,flags) = Configuration.shortcut(config.shortcut), let code = Self.keyCodes[key] else { application.showError(Configuration.invalid("Choose a letter, number, punctuation, Space or Return for the drop-down shortcut.")); return }
+        if handler == nil {
+            var type = EventTypeSpec(eventClass:OSType(kEventClassKeyboard),eventKind:UInt32(kEventHotKeyPressed))
+            InstallEventHandler(GetApplicationEventTarget(), { _,_,pointer in
+                guard let pointer else { return OSStatus(eventNotHandledErr) }
+                let owner = Unmanaged<DropDownController>.fromOpaque(pointer).takeUnretainedValue()
+                owner.toggle(); return noErr
+            },1,&type,Unmanaged.passUnretained(self).toOpaque(),&handler)
+        }
+        var modifiers = UInt32(cmdKey)
+        if flags.contains(.control) { modifiers |= UInt32(controlKey) }
+        if flags.contains(.option) { modifiers |= UInt32(optionKey) }
+        if flags.contains(.shift) { modifiers |= UInt32(shiftKey) }
+        let result = RegisterEventHotKey(code,modifiers,EventHotKeyID(signature:0x4d4f5448,id:1),GetApplicationEventTarget(),0,&hotkey)
+        hotkeyRegistered = result == noErr
+        if result != noErr { application.showError(Configuration.invalid("The drop-down shortcut is unavailable. Choose another shortcut in Settings.")) }
+    }
+    func toggle() {
+        if controller?.window?.isVisible != true { shown = false }
+        if shown { hide(); return }
+        if controller == nil || !application.windows.contains(where:{$0 === controller}) {
+            let created = TerminalWindowController(application:application)
+            application.windows.append(created); controller = created
+        }
+        guard let controller,let window = controller.window else { return }
+        if NSWorkspace.shared.frontmostApplication?.processIdentifier != ProcessInfo.processInfo.processIdentifier { previousApplication = NSWorkspace.shared.frontmostApplication }
+        let screen = NSScreen.screens.first(where:{ NSMouseInRect(NSEvent.mouseLocation,$0.frame,false) }) ?? NSScreen.main
+        guard let screen else { return }
+        let visible = screen.visibleFrame
+        let target = NSRect(x:visible.minX,y:visible.maxY-visible.height*application.config.dropDown.height,width:visible.width,height:visible.height*application.config.dropDown.height)
+        window.level = .floating; window.collectionBehavior = [.canJoinAllSpaces,.fullScreenAuxiliary]
+        generation += 1; shown = true
+        controller.workspaces.flatMap(\.panes).forEach { $0.terminal.invalidateRendererVisibility() }
+        window.setFrame(target.offsetBy(dx:0,dy:target.height),display:false)
+        controller.presentAndFocus()
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? 0 : 0.18
+            window.animator().setFrame(target,display:true)
+        }
+    }
+    func hide() {
+        guard shown,let controller,let window = controller.window else { return }
+        controller.workspaces.flatMap(\.panes).forEach { $0.terminal.invalidateRendererVisibility() }
+        shown = false; generation += 1; let token = generation
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? 0 : 0.18
+            window.animator().setFrame(window.frame.offsetBy(dx:0,dy:window.frame.height),display:true)
+        } completionHandler: { [weak self,weak window] in
+            guard let self,self.generation == token else { return }
+            window?.orderOut(nil)
+            self.previousApplication?.activate(options:[]); self.previousApplication = nil
+        }
     }
 }

@@ -273,6 +273,9 @@ public class EscapeSequenceParser {
         table.add (codes: printables, state: .dcsPassthrough, action: .dcsPut, next: .dcsPassthrough)
         table.add (code: 0x7f, state: .dcsPassthrough, action: .ignore, next: .dcsPassthrough)
         table.add (codes: [0x1b, 0x9c], state: .dcsPassthrough, action: .dcsUnhook, next: .ground)
+        // CAN belongs to the executable range above, but cancels a DCS just
+        // like SUB rather than becoming part of its payload.
+        table.add (codes: [0x18, 0x1a], state: .dcsPassthrough, action: .execute, next: .ground)
         table.add (code: NonAsciiPrintable, state: .oscString, action: .oscPut, next: .oscString)
         table.add (code: NonAsciiPrintable, state: .apcString, action: .oscPut, next: .apcString)
         return table
@@ -319,8 +322,12 @@ public class EscapeSequenceParser {
     var activeDcsHandler: DcsHandler? = nil
     var errorHandler: (ParsingState) -> ParsingState = { (state : ParsingState) -> ParsingState in return state; }
 
-    // Reference to the terminal for direct dispatch
-    unowned var terminal: Terminal?
+    // Reference to the terminal for direct dispatch. A callback can reassign
+    // this association; invalidate the per-parse execute target in that case.
+    private var terminalAssociationVersion: UInt64 = 0
+    unowned var terminal: Terminal? {
+        didSet { terminalAssociationVersion &+= 1 }
+    }
 
     var initialState: ParserState = .ground
     var currentState: ParserState = .ground
@@ -329,9 +336,16 @@ public class EscapeSequenceParser {
     var _osc: cstring
     var _apc: cstring
     var _pars: [Int]
-    var _parsTxt: [UInt8]
+    // Empty for the common semicolon-only form. After the first colon this
+    // records one separator per preceding parameter, without retaining digits.
+    var _paramSeparators: [UInt8]
     var _collect: cstring
-    var printHandler: PrintHandler = { (slice : ArraySlice<UInt8>) -> () in }
+    // An optional sink for spans already known to contain only printable ASCII.
+    // Replacing the regular handler restores its ownership of every print span.
+    var asciiPrintHandler: PrintHandler?
+    var printHandler: PrintHandler = { (slice : ArraySlice<UInt8>) -> () in } {
+        didSet { asciiPrintHandler = nil }
+    }
     var printStateReset: () -> () = {  }
     
     var table: TransitionTable
@@ -343,7 +357,7 @@ public class EscapeSequenceParser {
         _osc = []
         _apc = []
         _pars = [0]
-        _parsTxt = []
+        _paramSeparators = []
         _collect = []
     }
 
@@ -351,6 +365,10 @@ public class EscapeSequenceParser {
 
     func dispatchExecute(code: UInt8) {
         guard let terminal = terminal else { return }
+        execute(code:code,on:terminal)
+    }
+
+    private func execute(code: UInt8,on terminal: borrowing Terminal) {
         switch code {
         case 7:    terminal.tdel?.bell(source: terminal)
         case 8:    terminal.cmdBackspace()
@@ -415,7 +433,7 @@ public class EscapeSequenceParser {
                 terminal.cmdSaveCursor(pars, collect)
             }
         case 0x74: terminal.csit(pars, collect)                 // t
-        case 0x75: terminal.cmdRestoreCursor(pars, collect)     // u
+        case 0x75: terminal.cmdKeyboard(pars, collect)     // u
         case 0x76: terminal.csiCopyRectangularArea(pars, collect) // v
         case 0x78: terminal.csiX(pars, collect)                 // x (DECFRA)
         case 0x79: terminal.cmdDECRQCRA(pars, collect)          // y
@@ -525,6 +543,7 @@ public class EscapeSequenceParser {
         case 52:   terminal.oscClipboard(data)
         case 104:  terminal.oscResetColor(data)
         case 112:  terminal.tdel?.setCursorColor(source: terminal, color: nil)
+        case 133:  terminal.oscShellIntegration(data)
         case 777:  terminal.oscNotification(data)
         case 1337: terminal.osciTerm2(data)
         default:
@@ -576,12 +595,25 @@ public class EscapeSequenceParser {
         
     }
     
+    @inline(__always)
+    private static func clearParameters(_ parameters: inout [Int], separators: inout [UInt8]) {
+        // Reuse ordinary small CSI storage, but do not retain an allocation
+        // grown by an unusually long command. Array COW preserves any handler
+        // which kept the previous parameter array after dispatch.
+        if parameters.capacity <= 128 {
+            parameters.removeAll(keepingCapacity:true)
+            parameters.append(0)
+        } else { parameters = [0] }
+        if separators.capacity <= 128 { separators.removeAll(keepingCapacity:true) }
+        else { separators = [] }
+    }
+
     func reset ()
     {
         currentState = initialState
         _osc = []
         _apc = []
-        _pars = [0]
+        Self.clearParameters(&_pars,separators:&_paramSeparators)
         _collect = []
         activeDcsHandler = nil
         printStateReset()
@@ -604,6 +636,12 @@ public class EscapeSequenceParser {
     
     func parse (data: ArraySlice<UInt8>)
     {
+        // The ordinary parser has one associated terminal throughout a feed.
+        // Load its unowned reference once rather than retaining/releasing it
+        // for every control byte. Custom dispatch subclasses keep their path.
+        // This is an owned local, never a borrow of mutable parser storage.
+        let executeTarget = type(of:self) == EscapeSequenceParser.self ? terminal : nil
+        let executeVersion = terminalAssociationVersion
         var code : UInt8 = 0
         var transition : UInt8 = 0
         var error = false
@@ -614,7 +652,7 @@ public class EscapeSequenceParser {
         var apc = self._apc
         var collect = self._collect
         var pars = self._pars
-        var parsTxt = self._parsTxt
+        var separators = self._paramSeparators
         var dcsHandler = activeDcsHandler
         
         //dump (data)
@@ -632,6 +670,13 @@ public class EscapeSequenceParser {
             
             // The nice code is commented out, because this ends up consuming valid utf8 code when
             // we are in the middle of things (force a small reading buffer to see more easily)
+            if currentState == .ground, print < 0, code >= 0x20, code < 0x7f,
+               let asciiPrintHandler {
+                let start = i
+                repeat { i += 1 } while i < end && data[i] >= 0x20 && data[i] < 0x7f
+                asciiPrintHandler(data[start..<i])
+                continue
+            }
             if currentState == .ground && code > 0x1f  { // }(code > 0x1f && code < 0x80 || (code > 0xc2 && code < 0xf3)) {
                 print = (~print != 0) ? print : i
                 repeat {
@@ -641,13 +686,12 @@ public class EscapeSequenceParser {
             }
             
             // shortcut for CSI params
-            if currentState == .csiParam && (code > 0x2f && code < 0x39) {
+            if currentState == .csiParam && (code >= 0x30 && code <= 0x39) {
                 let newV = pars [pars.count - 1] * 10 + Int(code) - 48
                 
                 // Prevent attempts at overflowing - crash 
                 let willOverflow =  newV > ((Int.max/10)-10)
                 pars [pars.count - 1] = willOverflow ? 0 : newV
-                parsTxt.append(code)
                 i += 1
                 continue
             }
@@ -659,11 +703,22 @@ public class EscapeSequenceParser {
             case .print:
                 print = (~print != 0) ? print : i
             case .execute:
+                if currentState == .dcsPassthrough && (code == 0x18 || code == 0x1a) {
+                    // Cancellation discards the handler without completing it.
+                    // A later DCS terminator must not finalize this old payload.
+                    dcsHandler = nil
+                    dcs = -1
+                }
                 if ~print != 0 {
                     printHandler (data [print..<i])
                     print = -1
                 }
-                dispatchExecute(code: code)
+                switch executeTarget {
+                case .some(let target) where terminalAssociationVersion == executeVersion:
+                    execute(code:code,on:target)
+                default:
+                    dispatchExecute(code:code)
+                }
             case .ignore:
                 // handle leftover print or dcs chars
                 if ~print != 0 {
@@ -713,11 +768,17 @@ public class EscapeSequenceParser {
                     error = false;
                 }
             case .csiDispatch:
-                _parsTxt = parsTxt
+                _paramSeparators = separators
                 dispatchCsi(code: code, pars: pars, collect: collect)
             case .param:
-                parsTxt.append(code)
                 if code == 0x3b || code == 0x3a {
+                    if code == 0x3a || !separators.isEmpty {
+                        if separators.isEmpty {
+                            // Before the first colon, every separator was ';'.
+                            separators = Array(repeating:0x3b,count:pars.count-1)
+                        }
+                        separators.append(code)
+                    }
                     pars.append (0)
                 } else {
                     let newV = pars [pars.count - 1] * 10 + Int(code) - 48
@@ -737,8 +798,7 @@ public class EscapeSequenceParser {
                 }
                 osc = []
                 apc = []
-                pars = [0]
-                parsTxt = []
+                Self.clearParameters(&pars,separators:&separators)
                 collect = []
                 dcs = -1
                 printStateReset()
@@ -753,17 +813,18 @@ public class EscapeSequenceParser {
                 if let d = dcsHandler {
                     if ~dcs != 0 {
                         d.put (data: data[dcs..<i])
-                        d.unhook ()
-                        dcsHandler = nil
                     }
+                    // Earlier chunks have already been put. ST must still
+                    // complete the handler when this chunk contains no payload.
+                    d.unhook ()
+                    dcsHandler = nil
                 }
                 if code == 0x1b {
                     transition |= ParserState.escape.rawValue
                 }
                 osc = []
                 apc = []
-                pars = [0]
-                parsTxt = []
+                Self.clearParameters(&pars,separators:&separators)
                 collect = []
                 dcs = -1
                 printStateReset()
@@ -822,8 +883,7 @@ public class EscapeSequenceParser {
                 }
                 osc = []
                 apc = []
-                pars = [0]
-                parsTxt = []
+                Self.clearParameters(&pars,separators:&separators)
                 collect = []
                 dcs = -1
                 printStateReset()
@@ -842,7 +902,7 @@ public class EscapeSequenceParser {
         _apc = apc
         _collect = collect
         _pars = pars
-        _parsTxt = parsTxt
+        _paramSeparators = separators
         
         // save active dcs handler reference
         activeDcsHandler = dcsHandler

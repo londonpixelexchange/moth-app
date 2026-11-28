@@ -15,6 +15,8 @@ import Metal
 enum SelfTest {
     static func run(app: App) {
         setbuf(stdout,nil)
+        if CommandLine.arguments.contains("--features-only") { FeatureIntegrationChecks(app).run(); return }
+        if CommandLine.arguments.contains("--renderer-queue-only") { TerminalRendererQueueChecks(app).run(); return }
         if CommandLine.arguments.contains("--focus-only") {
             DispatchQueue.main.asyncAfter(deadline:.now()+0.5) {
                 var checks: [String:Bool] = [:];activationClickChecks(app:app,into:&checks)
@@ -188,6 +190,7 @@ enum SelfTest {
         keyboardSoundChecks(app:app,into:&checks)
         developmentChecks(app:app,into:&checks)
         windowGlassChecks(into: &checks)
+        windowPaddingChecks(into: &checks)
         cursorChecks(into: &checks)
         configurationExpansionChecks(into: &checks)
         closePolicyChecks(into: &checks)
@@ -269,6 +272,7 @@ enum SelfTest {
             terminal.send(txt: "printf 'Moth_SIZE='; stty size\r")
         }
         DispatchQueue.main.asyncAfter(deadline: .now()+3.2) {
+            fullScreenChecks.whenFinished {
             let text = (0..<500).compactMap { terminal.getTerminal().getScrollInvariantLine(row: $0)?.translateToString(trimRight: true) }.joined(separator: "\n")
             checks["realPTYOutput"] = text.contains("Moth_PTY_OK") && text.contains("Moth_IS_TTY")
             checks["pasteIntoPTY"] = text.contains("Moth_PASTE_OK")
@@ -328,6 +332,7 @@ enum SelfTest {
                 }
                 }
                 }
+            }
             }
         }
     }
@@ -1157,6 +1162,19 @@ enum SelfTest {
     }
 
     static func bellChecks(into checks: inout [String: Bool]) {
+        checks["allBundledMothAlertsDecode"] = BellSounds.moth.count == 54 && BellSounds.moth.allSatisfy { BellSounds.sound(for:$0.id)?.duration ?? 0 > 0 }
+        checks["bellSoundIdentifiersAreUnique"] = Set((BellSounds.system+BellSounds.moth).map(\.id)).count == BellSounds.system.count+BellSounds.moth.count
+        if let first = BellSounds.moth.first {
+            var bundled = Configuration(); bundled.bell.sound = first.id; bundled.bell.mode = "sound"; bundled.bell.volume = 0
+            let player = Pane(config:bundled,start:false); player.terminal.feed(text:"\u{7}")
+            checks["bundledBellUsesConfiguredVolume"] = player.bellSound != nil && player.bellSound?.volume == 0
+            player.bellSound?.stop()
+            let path = Configuration.url.deletingLastPathComponent().appendingPathComponent("bundled-bell.toml")
+            do { try bundled.validate(); try Configuration.save(bundled,to:path); checks["bundledBellIDRoundTrips"] = try Configuration.load(from:path).bell.sound == first.id }
+            catch { checks["bundledBellIDRoundTrips"] = false }
+        } else { checks["bundledBellUsesConfiguredVolume"] = false; checks["bundledBellIDRoundTrips"] = false }
+        var missingSound = Configuration(); missingSound.bell.sound = "moth:missing-alert"
+        do { try missingSound.validate(); checks["missingBundledBellRejected"] = false } catch { checks["missingBundledBellRejected"] = true }
         var config = Configuration(); config.bell.mode = "visual"; config.bell.color = "123456"
         let visual = Pane(config: config, start: false)
         visual.terminal.feed(text: "\u{7}")
@@ -1373,6 +1391,23 @@ enum SelfTest {
         checks["commandCommaOpensSettingsNotConfigEditor"] = commaItems.count == 1 && commaItems.first?.title == "Settings…" && commaItems.first?.action == #selector(App.showSettings(_:)) && allItems.first(where: { $0.action == #selector(App.editConfig(_:)) })?.keyEquivalent == ""
         let picker = AppearancePanel(application:app)
         app.appearancePanel = picker
+        if let sound = picker.fields["bell.sound"] as? NSPopUpButton {
+            let savedBell = app.config.bell.sound
+            let identifiers = sound.itemArray.compactMap { $0.representedObject as? String }
+            checks["bellDropdownContainsSystemAndMothGroups"] = ["macOS","Moth"].allSatisfy { title in sound.itemArray.contains { $0.title == title && !$0.isEnabled && $0.representedObject == nil } } && (BellSounds.system+BellSounds.moth).allSatisfy { identifiers.contains($0.id) }
+            checks["bellDropdownRetainsConfiguredSelection"] = sound.selectedItem?.representedObject as? String == savedBell
+            if let first = BellSounds.moth.first,let index = sound.itemArray.firstIndex(where: { ($0.representedObject as? String) == first.id }) {
+                sound.selectItem(at:index); _ = NSApp.sendAction(sound.action!,to:sound.target,from:sound)
+                checks["bellDropdownPersistsMothSelection"] = app.config.bell.sound == first.id && (try? Configuration.load(from:Configuration.url).bell.sound) == first.id
+            } else { checks["bellDropdownPersistsMothSelection"] = false }
+            if let custom = BellSounds.system.first?.fileURL.path {
+                _ = picker.commit { $0.bell.sound = custom }
+                checks["bellDropdownRetainsCustomSoundFile"] = sound.selectedItem?.representedObject as? String == custom && sound.itemArray.contains { $0.title == "Custom" && !$0.isEnabled }
+            } else { checks["bellDropdownRetainsCustomSoundFile"] = false }
+            _ = picker.commit { $0.bell.sound = savedBell }
+        } else {
+            for key in ["bellDropdownContainsSystemAndMothGroups","bellDropdownRetainsConfiguredSelection","bellDropdownPersistsMothSelection","bellDropdownRetainsCustomSoundFile"] { checks[key] = false }
+        }
         picker.window?.contentView?.layoutSubtreeIfNeeded()
         checks["oneAppearanceMenuIncludesBackground"] = view?.items.filter { $0.title == "Settings…" }.count == 1 && view?.items.contains(where: { $0.title == "Dynamic Backgrounds…" }) == false && picker.pages["Background"] != nil
         checks["themeSelectionHasTick"] = picker.paletteButtons.count == Configuration.themeNames.count && picker.paletteButtons.filter { $0.state == .on }.count == 1
@@ -1449,6 +1484,12 @@ enum SelfTest {
             border.performClick(nil)
             checks["settingsBorderTogglePersistsWithoutLosingWidth"] = hidden && app.config.window.showBorder && app.config.window.borderWidth == 1.75
         }
+        if let padding = picker.fields["window.padding"] as? NSTextField {
+            let original = app.config.window.padding
+            padding.stringValue = "0"; picker.controlTextDidEndEditing(Notification(name:NSControl.textDidEndEditingNotification,object:padding))
+            checks["windowPaddingSettingSupportsFullBleed"] = app.config.window.padding == 0 && (try? Configuration.load().window.padding) == 0
+            _ = picker.commit { $0.window.padding = original }
+        } else { checks["windowPaddingSettingSupportsFullBleed"] = false }
         let before = try! Data(contentsOf:Configuration.url)
         checks["settingsRejectInvalidEditWithoutChangingFile"] = !picker.commit { $0.fontSize = 4 } && (try? Data(contentsOf:Configuration.url)) == before && app.config.fontSize == 18
         let stops = ["112233","334455","556677","778899","99AABB","BBDDFF"]
@@ -1853,6 +1894,50 @@ enum SelfTest {
         checks["layoutAndReloadMenusHaveDistinctShortcuts"] = launch?.keyEquivalent == "R" && launch?.keyEquivalentModifierMask == [.command,.shift] && reload?.keyEquivalent == "r" && reload?.keyEquivalentModifierMask == [.command,.option]
     }
 
+    static func windowPaddingChecks(into checks: inout [String: Bool]) {
+        var config = Configuration()
+        checks["windowPaddingDefaultsToTenPoints"] = config.window.padding == 10 && (try? JSONDecoder().decode(Configuration.Window.self,from:Data("{}".utf8)).padding) == 10
+        let pane = Pane(config:config,start:false)
+        let host = NSWindow(contentRect:NSRect(x:0,y:0,width:600,height:420),styleMask:[.borderless],backing:.buffered,defer:false)
+        host.isReleasedWhenClosed = false; host.contentView = pane
+        defer { host.orderOut(nil) }
+        func matches(_ padding:CGFloat,top:CGFloat? = nil) -> Bool {
+            pane.layoutSubtreeIfNeeded()
+            let expected = NSRect(x:padding,y:padding,width:pane.bounds.width-padding*2,height:pane.bounds.height-padding-(top ?? padding))
+            let actual = pane.terminal.frame
+            return abs(actual.minX-expected.minX)<0.01 && abs(actual.minY-expected.minY)<0.01 && abs(actual.width-expected.width)<0.01 && abs(actual.height-expected.height)<0.01
+        }
+        var live = true,roundTrips = true
+        let path = Configuration.url.deletingLastPathComponent().appendingPathComponent("padding-config.toml")
+        for value in [0.0,10.0,32.0] {
+            config.window.padding = value; pane.apply(config)
+            live = live && matches(CGFloat(value))
+            do { try Configuration.save(config,to:path); let loaded = try Configuration.load(from:path); roundTrips = roundTrips && loaded.window.padding == value } catch { roundTrips = false }
+        }
+        checks["windowPaddingAppliesLiveOnAllFourEdges"] = live
+        checks["windowPaddingRoundTripsIncludingFullBleed"] = roundTrips
+        config.window.padding = 0; pane.apply(config)
+        checks["zeroWindowPaddingFillsPaneBounds"] = matches(0)
+        pane.showSplitControl(true)
+        checks["zeroPaddingKeepsSplitControlsClearOfOutput"] = matches(0,top:24)
+        pane.showSplitControl(false)
+        checks["hidingSplitControlsRestoresConfiguredPadding"] = matches(0)
+        config.window.padding = 64; pane.apply(config); host.setContentSize(pane.minimumPaneSize); pane.layoutSubtreeIfNeeded()
+        checks["maximumPaddingPreservesUsableMinimumPane"] = matches(64) && pane.terminal.bounds.width >= 64 && pane.terminal.bounds.height >= 31.9 && pane.terminal.getTerminal().rows >= 1
+        let workspace = Workspace(config:config,startProcesses:false)
+        host.contentView = workspace.root; host.setContentSize(NSSize(width:700,height:600))
+        workspace.root.layoutSubtreeIfNeeded()
+        workspace.split(vertical:false,config:config); workspace.root.layoutSubtreeIfNeeded()
+        let minimum = workspace.minimumSize
+        let heightSum = workspace.panes.reduce(CGFloat(0)) { $0+$1.minimumPaneSize.height }
+        let widestPane = workspace.panes.map { $0.minimumPaneSize.width }.max() ?? 0
+        checks["splitMinimumSizeIncludesConfiguredPadding"] = workspace.panes.count == 2 && minimum.height >= heightSum && minimum.width >= widestPane
+        checks["invalidWindowPaddingIsRejected"] = [-1.0,64.01,Double.infinity,Double.nan].allSatisfy { value in
+            var invalid = Configuration(); invalid.window.padding = value
+            do { try invalid.validate(); return false } catch { return true }
+        }
+    }
+
     static func windowGlassChecks(into checks: inout [String: Bool]) {
         var config = Configuration(); config.background.style = "solid"; config.window.opacity = 0.45
         let view = FlowBackgroundView(frame:NSRect(x:0,y:0,width:180,height:100))
@@ -2173,7 +2258,17 @@ enum SelfTest {
     final class FullScreenChecks {
         var results: [String: Bool] = [:]
         var panes: [Pane] = []
-        func stop() { panes.forEach { $0.stop() } }
+        private(set) var finished = false
+        private var completion: (() -> Void)?
+        func whenFinished(_ completion: @escaping () -> Void) {
+            if finished { completion() } else { self.completion = completion }
+        }
+        func finish() {
+            guard !finished else { return }
+            finished = true
+            let callback = completion;completion = nil;callback?()
+        }
+        func stop() { panes.forEach { $0.onExit = nil; $0.stop() } }
     }
     static func startGNUScreenChecks() -> FullScreenChecks {
         let suite = FullScreenChecks()
@@ -2221,34 +2316,56 @@ enum SelfTest {
 
     static func startFullScreenChecks() -> FullScreenChecks {
         let suite = FullScreenChecks()
+        for key in ["vimUsesAlternateScreen","lessDisplaysPTYOutput","lessNavigatesToEnd","vimKeyboardInputSavesFile","vimAndLessExitCleanly"] {
+            suite.results[key] = false
+        }
         let folder = Configuration.url.deletingLastPathComponent()
         let vimFile = folder.appendingPathComponent("vim-probe.txt"), lessFile = folder.appendingPathComponent("less-probe.txt")
         try! Data("MOTH_VIM_FIXTURE\n".utf8).write(to: vimFile)
         try! Data((0..<250).map { "MOTH_PAGER_LINE_\($0)\n" }.joined().utf8).write(to: lessFile)
         let vim = Pane(config: Configuration(), start: false), less = Pane(config: Configuration(), start: false)
         suite.panes = [vim, less]
+        var vimExited = false,lessExited = false,quitRequested = false
+        func finishExitIfReady() {
+            guard quitRequested,vimExited,lessExited else { return }
+            suite.results["vimAndLessExitCleanly"] = !vim.terminal.process.running && !less.terminal.process.running
+            suite.finish()
+        }
+        vim.onExit = { vimExited = true;finishExitIfReady() }
+        less.onExit = { lessExited = true;finishExitIfReady() }
         let environment = ShellEnvironment.session().map { "\($0.key)=\($0.value)" }
         vim.terminal.startProcess(executable: "/usr/bin/vim", args: ["-Nu", "NONE", "-n", "-i", "NONE", "-N", vimFile.path], environment: environment)
         less.terminal.startProcess(executable: "/usr/bin/less", args: ["-R", lessFile.path], environment: environment)
         func text(_ pane: Pane) -> String { let t = pane.terminal.getTerminal(); return (0..<t.rows).compactMap { t.getLine(row: $0)?.translateToString(trimRight: true) }.joined(separator: "\n") }
-        func awaitInitialFrame(_ attempts: Int) {
-            if attempts > 0 && (!vim.terminal.getTerminal().isCurrentBufferAlternate || !text(vim).contains("MOTH_VIM_FIXTURE") || !text(less).contains("MOTH_PAGER_LINE_0")) {
-                DispatchQueue.main.asyncAfter(deadline:.now()+0.05) { awaitInitialFrame(attempts-1) }; return
-            }
+        DispatchQueue.main.asyncAfter(deadline:.now()+0.1) {
+        waitFor({ vim.terminal.getTerminal().isCurrentBufferAlternate && text(vim).contains("MOTH_VIM_FIXTURE") && text(less).contains("MOTH_PAGER_LINE_0") },timeout:1) { ready in
             suite.results["vimUsesAlternateScreen"] = vim.terminal.getTerminal().isCurrentBufferAlternate && text(vim).contains("MOTH_VIM_FIXTURE")
             suite.results["lessDisplaysPTYOutput"] = text(less).contains("MOTH_PAGER_LINE_0")
+            guard ready else {
+                print("Vim/less initial-frame deadline:",vim.terminal.process.running,less.terminal.process.running)
+                suite.finish();return
+            }
             vim.terminal.frame.size = NSSize(width: 570, height: 320)
             vim.terminal.send(txt: "gg0iEDITED_\u{1b}:wq\r")
             less.terminal.send(txt: "G")
+            waitFor({ text(less).contains("MOTH_PAGER_LINE_249") && (try? String(contentsOf:vimFile,encoding:.utf8)) == "EDITED_MOTH_VIM_FIXTURE\n" },timeout:1.8) { _ in
+                suite.results["lessNavigatesToEnd"] = text(less).contains("MOTH_PAGER_LINE_249")
+                suite.results["vimKeyboardInputSavesFile"] = (try? String(contentsOf:vimFile,encoding:.utf8)) == "EDITED_MOTH_VIM_FIXTURE\n"
+                quitRequested = true
+                less.terminal.send(txt:"q")
+                finishExitIfReady()
+                // This is a failure bound after dispatching quit, not a fixed
+                // timestamp that can race delayed Main PTY exit callbacks.
+                DispatchQueue.main.asyncAfter(deadline:.now()+0.9) {
+                    guard !suite.finished else { return }
+                    finishExitIfReady()
+                    if !suite.finished {
+                        print("Vim/less exit deadline:","vim",vim.terminal.process.shellPid,vim.terminal.process.running,vim.title,"less",less.terminal.process.shellPid,less.terminal.process.running,less.title)
+                        suite.finish()
+                    }
+                }
+            }
         }
-        DispatchQueue.main.asyncAfter(deadline:.now()+0.1) { awaitInitialFrame(20) }
-        DispatchQueue.main.asyncAfter(deadline: .now()+1.8) {
-            suite.results["lessNavigatesToEnd"] = text(less).contains("MOTH_PAGER_LINE_249")
-            less.terminal.send(txt: "q")
-            suite.results["vimKeyboardInputSavesFile"] = (try? String(contentsOf: vimFile, encoding: .utf8)) == "EDITED_MOTH_VIM_FIXTURE\n"
-        }
-        DispatchQueue.main.asyncAfter(deadline: .now()+2.7) {
-            suite.results["vimAndLessExitCleanly"] = !vim.terminal.process.running && !less.terminal.process.running
         }
         return suite
     }
@@ -3205,9 +3322,30 @@ private final class VTCompatibilityChecks: TerminalViewDelegate {
     }
 }
 
+private final class UpdateInstallerFixture: MothUpdateInstalling {
+    var onStateChange: (()->Void)?
+    var status = "Fixture update is ready"
+    var canCheckForUpdates = true
+    var automaticUpdatesEnabled = false
+    var checks: [Bool] = []
+    func check(manual: Bool) { checks.append(manual); onStateChange?() }
+}
+
 private enum UpdateAndPromptChecks {
     static func run(_ app: App) {
         var checks: [String:Bool] = [:]
+        let key = Data((1...32).map(UInt8.init)).base64EncodedString()
+        let secureInfo: [String:Any] = ["SUFeedURL":"https://getmoth.dev/updates/appcast.xml","SUPublicEDKey":key,"SUVerifyUpdateBeforeExtraction":true,"SURequireSignedFeed":true]
+        checks["signedUpdaterConfigurationIsAccepted"] = SparkleUpdateInstaller.validConfiguration(secureInfo)
+        checks["unsafeUpdaterConfigurationsAreRejected"] = [
+            ["SUFeedURL":"http://getmoth.dev/updates/appcast.xml"],
+            ["SUFeedURL":"https://elsewhere.example/appcast.xml"],
+            ["SUPublicEDKey":""],["SUPublicEDKey":Data(repeating:0,count:32).base64EncodedString()],
+            ["SUVerifyUpdateBeforeExtraction":false],["SURequireSignedFeed":false]
+        ].allSatisfy { changes in var info = secureInfo; info.merge(changes) { _,new in new }; return !SparkleUpdateInstaller.validConfiguration(info) }
+        checks["automaticInstallationDefaultsOff"] = Bundle.main.object(forInfoDictionaryKey:"SUAutomaticallyUpdate") as? Bool == false
+        checks["updateSystemProfilingDefaultsOff"] = Bundle.main.object(forInfoDictionaryKey:"SUEnableSystemProfiling") as? Bool == false
+        checks["reviewBuildDoesNotStartAutomaticInstaller"] = !app.updateChecker.canInstallInApp
         for key in ["newerBuildOfSameVersionIsOffered","unsupportedMacOSDoesNotOfferInstall","automaticCheckAnnouncesNewRelease"] { checks[key]=false }
         let output=URL(fileURLWithPath:ProcessInfo.processInfo.environment["MOTH_TEST_RESULT"] ?? "/tmp/moth-updates.json")
         let system=OperatingSystemVersion(majorVersion:14,minorVersion:0,patchVersion:0)
@@ -3260,6 +3398,18 @@ private enum UpdateAndPromptChecks {
             checks["oldConfigurationDefaultsToLaunchCheck"] = try JSONDecoder().decode(Configuration.Updates.self,from:Data("{}".utf8)).checkAtLaunch
             let panel=AppearancePanel(application:app)
             checks["dedicatedUpdatesSettingsPageExists"] = panel.pages["Updates"] != nil && panel.fields["updates.checkNow"] is NSButton
+            let installation = UpdateInstallerFixture(),oldLaunchCheck = app.config.updates.checkAtLaunch
+            app.updateChecker.useInstaller(installation); panel.refreshUpdateStatus()
+            if let automatic = panel.fields["updates.automaticInstall"] as? NSButton {
+                checks["automaticUpdateOptionStartsDisabled"] = automatic.isEnabled && automatic.state == .off
+                automatic.performClick(nil)
+                checks["automaticUpdateOptionIsExplicitAndAppWide"] = installation.automaticUpdatesEnabled && app.config.updates.checkAtLaunch == oldLaunchCheck
+                automatic.performClick(nil)
+                checks["automaticUpdateOptionCanBeDisabled"] = !installation.automaticUpdatesEnabled
+            }
+            app.updateChecker.check(manual:true); app.updateChecker.check(manual:false)
+            checks["inAppChecksRouteToInstaller"] = installation.checks == [true,false] && app.updateChecker.status == installation.status
+            app.updateChecker.useInstaller(nil); panel.refreshUpdateStatus()
             if let box=panel.fields["updates.checkAtLaunch"] as? NSButton {
                 app.config.updates.checkAtLaunch=true;panel.refresh();box.performClick(nil)
                 checks["settingsTogglePersistsLaunchCheck"] = try !Configuration.load().updates.checkAtLaunch
@@ -3735,14 +3885,20 @@ private enum HeldKeyPTYChecks {
         guard let terminal = app.active?.workspace.active.terminal else { done(["heldKeysReachPTY":false]);return }
         let previousRepeatSetting = terminal.alwaysRepeatHeldKeys
         terminal.alwaysRepeatHeldKeys = true
-        let finish: ([String:Bool])->Void = { checks in terminal.alwaysRepeatHeldKeys = previousRepeatSetting; done(checks) }
+        // Actual keyboard input must not enter od while synthetic test events
+        // are dispatched directly to the terminal view below.
+        let inputMonitor = NSEvent.addLocalMonitorForEvents(matching:[.keyDown,.keyUp]) { _ in nil }
+        let finish: ([String:Bool])->Void = { checks in
+            if let inputMonitor { NSEvent.removeMonitor(inputMonitor) }
+            terminal.alwaysRepeatHeldKeys = previousRepeatSetting; done(checks)
+        }
         let cases: [(String,UInt16,NSEvent.ModifierFlags,String)] = [
             ("a",0,[],"a"),("j",38,[],"j"),("q",12,[],"q"),("x",7,[],"x"),("s",1,[],"s"),
             ("A",0,.shift,"A"),(" ",49,[]," "),
             ("\u{7f}",51,[],"\u{7f}"),("\u{f703}",124,[.function,.numericPad],"\u{1b}[C"),("d",2,.control,"\u{4}")]
         let expected = cases.map { String(repeating:$0.3,count:12) }.joined()
         let hex = expected.utf8.map { String(format:"%02x",$0) }.joined()
-        terminal.sendUserText("stty -echo -icanon min 1 time 0; printf '\\033[?1l\\nMOTH_HELD_%s\\n' READY; /usr/bin/od -An -v -tx1 -N\(expected.utf8.count); stty echo icanon; printf '\\nMOTH_HELD_%s\\n' DONE\r")
+        terminal.sendUserText("\u{15}stty -echo -icanon min 1 time 0; printf '\\033[?1l\\nMOTH_HELD_%s\\n' READY; /usr/bin/od -An -v -tx1 -N\(expected.utf8.count); stty echo icanon; printf '\\nMOTH_HELD_%s\\n' DONE\r")
         func wait(_ marker: String, _ remaining: Int, _ completion: @escaping (Bool)->Void) {
             if terminal.getTerminal().exportPlainText().components(separatedBy:"\n").contains(marker) { completion(true);return }
             guard remaining > 0 else { completion(false);return }
@@ -3762,5 +3918,447 @@ private enum HeldKeyPTYChecks {
                 finish(["heldKeysReachPTY":complete && output.contains(hex)])
             }
         }
+    }
+}
+
+/// Exercise ordinary asynchronous display without using a capture barrier to
+/// make the final frame current. Run only after asynchronous display is enabled.
+private final class TerminalRendererQueueChecks {
+    let app: App
+    var pane: Pane!
+    var window: NSWindow!
+    var checks: [String:Bool] = [:]
+    init(_ app: App) { self.app = app }
+
+    func run() {
+        var config = Configuration()
+        config.background.animated = false; config.background.style = "solid"
+        config.advanced.gpuAcceleration = true
+        pane = Pane(config:config,start:false)
+        window = NSWindow(contentRect:NSRect(x:120,y:120,width:720,height:380),styleMask:[.titled,.closable,.resizable],backing:.buffered,defer:false)
+        window.isReleasedWhenClosed = false; window.contentView = pane
+        window.makeKeyAndOrderFront(nil); NSApp.activate(ignoringOtherApps:true)
+        pane.layoutSubtreeIfNeeded()
+        stream(0)
+    }
+    func stream(_ index: Int) {
+        let before = pane.terminal.gpuFrameQueueStatistics["lastAcceptedNormalIdentifier"] ?? 0
+        pane.terminal.feed(text:"\u{1b}[H\u{1b}[38;2;\(index%256);160;210mframe \(index): λ界 café 🦋\u{1b}[0m\u{1b}[K")
+        if index < 80 {
+            DispatchQueue.main.asyncAfter(deadline:.now()+0.001) { self.stream(index+1) }
+        } else {
+            waitForNormal(after:before,label:"rendererQueueCompletesLatestOrdinaryFrame") {
+                let stats = self.pane.terminal.gpuFrameQueueStatistics
+                self.checks["rendererQueueBoundsActiveAndPending"] = stats["maximumActiveCount"] == 1 && (stats["maximumPendingCount"] ?? 2) <= 1
+                self.checks["rendererQueueBoundsSnapshotBytes"] = (stats["maximumRetainedByteCount"] ?? UInt64.max) <= 96*1024*1024
+                self.checks["rendererQueueReportsCompletionAge"] = (stats["lastCompletionAgeNanoseconds"] ?? 0) > 0
+                self.resize()
+            }
+        }
+    }
+    func waitForNormal(after previous: UInt64,label: String,done: @escaping () -> Void) {
+        pane.terminal.needsDisplay = true; window.displayIfNeeded()
+        let deadline = ProcessInfo.processInfo.systemUptime+5
+        func poll() {
+            let stats = pane.terminal.gpuFrameQueueStatistics
+            let accepted = stats["lastAcceptedNormalIdentifier"] ?? 0
+            let completed = stats["lastCompletedNormalIdentifier"] ?? 0
+            if accepted > previous && completed == accepted {
+                checks[label] = true; done(); return
+            }
+            if ProcessInfo.processInfo.systemUptime >= deadline {
+                print("Renderer normal-frame deadline",label,stats)
+                checks[label] = false; done(); return
+            }
+            DispatchQueue.main.asyncAfter(deadline:.now()+0.01,execute:poll)
+        }
+        poll()
+    }
+    func resize() {
+        let before = pane.terminal.gpuFrameQueueStatistics["lastAcceptedNormalIdentifier"] ?? 0
+        window.setContentSize(NSSize(width:830,height:420)); pane.layoutSubtreeIfNeeded()
+        pane.terminal.feed(text:"\u{1b}[HRESIZED latest normal frame\u{1b}[K")
+        waitForNormal(after:before,label:"rendererQueueRefreshesAfterResize") { self.toggle() }
+    }
+    func toggle() {
+        pane.terminal.usesGPU = false
+        checks["rendererQueueCanDisableGPU"] = !pane.terminal.renderGPUFrame()
+        pane.terminal.feed(text:"\u{1b}[HGPU disabled and parser remains live\u{1b}[K")
+        window.displayIfNeeded()
+        pane.terminal.usesGPU = true
+        let before = pane.terminal.gpuFrameQueueStatistics["lastAcceptedNormalIdentifier"] ?? 0
+        pane.terminal.feed(text:"\u{1b}[HGPU reenabled latest normal frame\u{1b}[K")
+        waitForNormal(after:before,label:"rendererQueueReenablesFreshOrdinaryFrames") { self.hideAndShow() }
+    }
+    func hideAndShow() {
+        pane.terminal.invalidateRendererVisibility(); window.orderOut(nil)
+        pane.terminal.feed(text:"\u{1b}[HHIDDEN UPDATE latest normal frame\u{1b}[K")
+        checks["rendererQueueSkipsHiddenOrdinaryFrames"] = !pane.terminal.renderGPUFrame()
+        DispatchQueue.main.asyncAfter(deadline:.now()+0.05) {
+            self.pane.terminal.invalidateRendererVisibility()
+            self.window.makeKeyAndOrderFront(nil); NSApp.activate(ignoringOtherApps:true)
+            let before = self.pane.terminal.gpuFrameQueueStatistics["lastAcceptedNormalIdentifier"] ?? 0
+            self.waitForNormal(after:before,label:"rendererQueueShowsLatestAfterHiddenUpdates") { self.detach() }
+        }
+    }
+    func detach() {
+        pane.terminal.invalidateRendererVisibility(); window.contentView = nil; window.orderOut(nil)
+        checks["rendererQueueRejectsDetachedOrdinaryFrames"] = !pane.terminal.renderGPUFrame()
+        let deadline = ProcessInfo.processInfo.systemUptime+5
+        func poll() {
+            let stats = pane.terminal.gpuFrameQueueStatistics
+            if (stats["activeCount"] ?? 0) == 0 && (stats["pendingCount"] ?? 0) == 0 && (stats["retainedByteCount"] ?? 0) == 0 {
+                checks["rendererQueueReleasesDetachedWork"] = true; finish(); return
+            }
+            if ProcessInfo.processInfo.systemUptime >= deadline {
+                checks["rendererQueueReleasesDetachedWork"] = false; finish(); return
+            }
+            DispatchQueue.main.asyncAfter(deadline:.now()+0.01,execute:poll)
+        }
+        poll()
+    }
+    func finish() {
+        pane.stop(); window.close(); app.windows.forEach { $0.stop() }
+        let path = ProcessInfo.processInfo.environment["MOTH_TEST_RESULT"]!
+        try! JSONSerialization.data(withJSONObject:checks,options:[.prettyPrinted,.sortedKeys]).write(to:URL(fileURLWithPath:path))
+        print(checks); exit(checks.values.allSatisfy { $0 } ? 0:1)
+    }
+}
+
+private final class FeatureIntegrationChecks {
+    let app: App
+    var checks: [String:Bool] = [:]
+    var probeShell = "Zsh"
+    var inputMonitor: Any?
+    var windows: [NSWindow] = []
+    var panes: [Pane] = []
+    let directory = FileManager.default.temporaryDirectory.appendingPathComponent("moth-features-"+UUID().uuidString)
+    init(_ app: App) { self.app = app }
+    func run() {
+        inputMonitor = NSEvent.addLocalMonitorForEvents(matching:[.keyDown,.keyUp]) { _ in nil }
+        do {
+            try FileManager.default.createDirectory(at:directory,withIntermediateDirectories:true)
+            try "PROMPT='probe> '; export MOTH_STARTUP_SENTINEL=loaded\n".write(to:directory.appendingPathComponent(".zshrc"),atomically:true,encoding:.utf8)
+            try "export MOTH_ENV_SENTINEL=loaded\n".write(to:directory.appendingPathComponent(".zshenv"),atomically:true,encoding:.utf8)
+            var config = Configuration(); config.shell = "/bin/zsh"; config.advanced.environment = ["HOME":directory.path,"ZDOTDIR":directory.path]; config.advanced.workingDirectory = directory.path
+            let pane = Pane(config:config,start:true); panes.append(pane)
+            let window = NSWindow(contentRect:NSRect(x:80,y:80,width:680,height:360),styleMask:[.titled],backing:.buffered,defer:false)
+            window.contentView = pane; window.makeKeyAndOrderFront(nil); window.contentView?.layoutSubtreeIfNeeded(); windows.append(window)
+            let notification = ShellView(frame:NSRect(x:0,y:0,width:600,height:200))
+            var received: [String] = []
+            notification.notificationHandler = { received.append($0+":"+$1) }
+            notification.allowsDesktopNotifications = true
+            notification.feed(text:"\u{1b}]777;notify;Build;Done;now\u{7}")
+            checks["osc777ReachesNativeNotificationBridge"] = received == ["Build:Done;now"]
+            notification.replayingSession = true
+            notification.feed(text:"\u{1b}]777;notify;Old;Replay\u{7}")
+            checks["notificationReplayDoesNotNotifyAgain"] = received.count == 1
+            waitForPrompt(pane,remaining:100)
+        } catch { checks["featureSetup"] = false; finish() }
+    }
+    func waitForPrompt(_ pane: Pane,remaining: Int) {
+        if pane.terminal.getTerminal().shellState == .input {
+            pane.terminal.sendUserText("printf 'sentinel:%s:%s\\n' \"$MOTH_STARTUP_SENTINEL\" \"$MOTH_ENV_SENTINEL\"; false\r")
+            waitForCommand(pane,remaining:100); return
+        }
+        guard remaining > 0 else { checks["automatic\(probeShell)IntegrationStarts"] = false; finish(); return }
+        DispatchQueue.main.asyncAfter(deadline:.now()+0.1) { self.waitForPrompt(pane,remaining:remaining-1) }
+    }
+    func waitForCommand(_ pane: Pane,remaining: Int) {
+        if let command = pane.terminal.getTerminal().shellCommands.last,command.exitCode != nil {
+            checks["automatic\(probeShell)TracksExitStatus"] = command.exitCode == 1
+            checks["automatic\(probeShell)PreservesUserStartup"] = pane.terminal.getTerminal().lastCommandOutput()?.contains("sentinel:loaded:loaded") == true
+            if checks["automatic\(probeShell)PreservesUserStartup"] != true {
+                print("SHELL_STARTUP_PROBE",probeShell,"command",command.command,"output",pane.terminal.getTerminal().lastCommandOutput() ?? "<unavailable>","screen",pane.terminal.getTerminal().exportPlainText())
+            }
+            checks["automatic\(probeShell)TracksWorkingDirectory"] = command.directory?.contains(directory.path) == true
+            if pane.terminal.getTerminal().shellCommands.count == 1 {
+                pane.terminal.sendUserText("true\r")
+                waitForSecondCommand(pane,remaining:100); return
+            }
+            gpuChecks(); return
+        }
+        guard remaining > 0 else { checks["automatic\(probeShell)CompletesCommand"] = false; finish(); return }
+        DispatchQueue.main.asyncAfter(deadline:.now()+0.1) { self.waitForCommand(pane,remaining:remaining-1) }
+    }
+    func waitForSecondCommand(_ pane: Pane,remaining: Int) {
+        if pane.terminal.getTerminal().shellCommands.count == 2,pane.terminal.getTerminal().shellCommands.last?.exitCode == 0 {
+            checks["automatic\(probeShell)TracksSubsequentCommands"] = true
+            if probeShell == "Zsh" { startBashProbe() } else { gpuChecks() }; return
+        }
+        guard remaining > 0 else { checks["automatic\(probeShell)TracksSubsequentCommands"] = false; finish(); return }
+        DispatchQueue.main.asyncAfter(deadline:.now()+0.1) { self.waitForSecondCommand(pane,remaining:remaining-1) }
+    }
+    func startBashProbe() {
+        probeShell = "Bash"
+        try? "export MOTH_STARTUP_SENTINEL=loaded; export MOTH_ENV_SENTINEL=loaded; PS1='probe> '\n".write(to:directory.appendingPathComponent(".bash_profile"),atomically:true,encoding:.utf8)
+        var config = Configuration(); config.shell = "/bin/bash"; config.advanced.environment = ["HOME":directory.path]
+        config.advanced.workingDirectory = directory.path
+        let pane = Pane(config:config,start:true); panes.append(pane)
+        waitForPrompt(pane,remaining:100)
+    }
+    func gpuMatchesReference(_ terminal: ShellView,label: String,offscreen: Bool = false) -> Bool {
+        guard let image = terminal.gpuFrameImage(offscreen:offscreen) else { return false }
+        let bitmap = NSBitmapImageRep(cgImage:image)
+        guard let context = CGContext(data:nil,width:image.width,height:image.height,bitsPerComponent:8,bytesPerRow:image.width*4,space:CGColorSpace(name:CGColorSpace.sRGB)!,bitmapInfo:CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue) else { return false }
+        NSGraphicsContext.saveGraphicsState(); NSGraphicsContext.current = NSGraphicsContext(cgContext:context,flipped:false)
+        context.scaleBy(x:CGFloat(image.width)/terminal.bounds.width,y:CGFloat(image.height)/terminal.bounds.height)
+        terminal.draw(terminal.bounds); NSGraphicsContext.restoreGraphicsState()
+        guard let referenceImage = context.makeImage() else { return false }
+        let reference = NSBitmapImageRep(cgImage:referenceImage)
+        var difference: Double = 0,samples = 0,mismatched = 0,pixels = 0
+        for y in stride(from:0,to:image.height,by:3) { for x in stride(from:0,to:image.width,by:3) {
+            if let a = bitmap.colorAt(x:x,y:y)?.usingColorSpace(.deviceRGB),let b = reference.colorAt(x:x,y:y)?.usingColorSpace(.deviceRGB) {
+                if max(a.alphaComponent,b.alphaComponent) < 0.01 { continue }
+                let errors = [abs(a.redComponent*a.alphaComponent-b.redComponent*b.alphaComponent),abs(a.greenComponent*a.alphaComponent-b.greenComponent*b.alphaComponent),abs(a.blueComponent*a.alphaComponent-b.blueComponent*b.alphaComponent),abs(a.alphaComponent-b.alphaComponent)]
+                difference += Double(errors.reduce(0,+)); samples += 4; pixels += 1
+                if errors.max()! > 0.04 { mismatched += 1 }
+            }
+        } }
+        print("GPU reference",label,"error",difference/Double(max(samples,1)),"samples",samples,"mismatchFraction",Double(mismatched)/Double(max(pixels,1)))
+        let result = URL(fileURLWithPath:ProcessInfo.processInfo.environment["MOTH_TEST_RESULT"]!).deletingLastPathComponent()
+        try? bitmap.representation(using:.png,properties:[:])?.write(to:result.appendingPathComponent("TerminalMetal-"+label+".png"))
+        try? reference.representation(using:.png,properties:[:])?.write(to:result.appendingPathComponent("TerminalReference-"+label+".png"))
+        return samples > 300 && difference/Double(samples) < 0.003 && Double(mismatched)/Double(max(pixels,1)) < 0.005
+    }
+    func gpuShapeCacheChecks(_ terminal: ShellView,configuration: Configuration) {
+        let originalFont = terminal.font
+        defer {
+            terminal.font = originalFont
+            terminal.configureTypography(lineHeight:configuration.typography.lineHeight,characterSpacing:configuration.typography.characterSpacing,
+                                         ligatures:configuration.typography.ligatures,useBold:configuration.typography.useBold,
+                                         useItalic:configuration.typography.useItalic,antialias:configuration.typography.antialias)
+        }
+        let repeated = "Repeated λ界 café → 🦋 text"
+        func checkRepeated(_ label: String) -> Bool {
+            terminal.getTerminal().resetFromHost()
+            let hits = terminal.gpuShapeCacheHits,shaped = terminal.gpuShapedSegments
+            terminal.feed(text:repeated+"\r\n"+repeated)
+            return gpuMatchesReference(terminal,label:label) && terminal.gpuShapeCacheHits > hits && terminal.gpuShapedSegments > shaped
+        }
+        checks["terminalMetalShapeTemplatesReuseDefaultFont"] = checkRepeated("shape-default")
+        var menlo = configuration; menlo.fontName = "Menlo-Regular"; menlo.fontSize = 14
+        terminal.font = FontTypography.font(menlo)
+        checks["terminalMetalShapeTemplatesReuseMenlo"] = checkRepeated("shape-menlo")
+
+        terminal.getTerminal().resetFromHost()
+        let recolored = String(String(repeating:"Recolor 0123456789 -> != ",count:terminal.getTerminal().cols).prefix(terminal.getTerminal().cols))
+        terminal.feed(text:"\u{1b}[31m"+recolored)
+        _ = terminal.gpuFrameImage()
+        let colorHits = terminal.gpuShapeCacheHits
+        terminal.feed(text:"\r\u{1b}[32m"+recolored)
+        checks["terminalMetalShapeTemplatesRepaintUniformColors"] = gpuMatchesReference(terminal,label:"shape-recolor") && terminal.gpuShapeCacheHits > colorHits
+
+        terminal.getTerminal().resetFromHost()
+        terminal.feed(text:"Arabic: العربية لا لأ نَمُوذَج\r\nHebrew: שלום עולם abc\r\nIndic: नमस्ते कक्षा क्षि\r\nPairs: AV To fi ffi -> != ===\r\nEmoji: 🦋 👩‍💻 🧑🏽‍🚀 ❤️ ☀︎ e\u{301}")
+        checks["terminalMetalExactShapeTemplatesPreserveComplexContexts"] = gpuMatchesReference(terminal,label:"shape-contexts")
+        terminal.selectAll(nil)
+        checks["terminalMetalShapeTemplatesPreserveContextSelection"] = gpuMatchesReference(terminal,label:"shape-context-selection")
+        terminal.selectNone()
+
+        let tallEmoji = "🦋 👩‍💻 🧑🏽‍🚀 ❤️"
+        terminal.getTerminal().resetFromHost()
+        terminal.feed(text:"Above tall emoji\r\n"+tallEmoji+"\r\nBelow tall emoji")
+        checks["terminalMetalSmallFontEmojiOverhangMatchesPixels"] = gpuMatchesReference(terminal,label:"emoji-overhang")
+        terminal.feed(text:"\u{1b}[1;12Hchanged")
+        let adjacentEdit = gpuMatchesReference(terminal,label:"emoji-overhang-adjacent-edit")
+        terminal.feed(text:"\u{1b}[2;1Hreplaced\u{1b}[K")
+        checks["terminalMetalEmojiOverhangClearsOnSparseOverwrite"] = adjacentEdit && gpuMatchesReference(terminal,label:"emoji-overhang-overwrite")
+
+        terminal.getTerminal().resetFromHost()
+        terminal.feed(text:"\u{1b}[1;1H"+tallEmoji+"\u{1b}[\(terminal.getTerminal().rows);1H"+tallEmoji)
+        checks["terminalMetalViewportEdgeEmojiOverhangMatchesPixels"] = gpuMatchesReference(terminal,label:"emoji-overhang-viewport-edges")
+        terminal.selectAll(nil)
+        checks["terminalMetalEmojiOverhangSelectionMatchesPixels"] = gpuMatchesReference(terminal,label:"emoji-overhang-selection")
+        terminal.selectNone()
+
+        terminal.getTerminal().resetFromHost()
+        terminal.feed(text:(0..<(terminal.getTerminal().rows+6)).map { "row \($0): "+tallEmoji+"\r\n" }.joined())
+        _ = terminal.gpuFrameImage()
+        terminal.scrollUp(lines:2)
+        let scrolledUp = gpuMatchesReference(terminal,label:"emoji-overhang-scroll-up")
+        terminal.scrollDown(lines:1)
+        checks["terminalMetalCachedEmojiOverhangSurvivesScrolling"] = scrolledUp && gpuMatchesReference(terminal,label:"emoji-overhang-scroll-down")
+
+        let originalViewportSize = terminal.frame.size
+        terminal.resize(cols:terminal.getTerminal().cols,rows:8)
+        terminal.setFrameSize(NSSize(width:originalViewportSize.width,height:terminal.getOptimalFrameSize().height))
+        terminal.getTerminal().resetFromHost()
+        let exactRows = terminal.getTerminal().rows
+        terminal.feed(text:(0..<(exactRows+3)).map { index in
+            (index == 2 ? "Exact-height viewport" : index == exactRows+2 ? tallEmoji : "")+"\r\n"
+        }.joined())
+        terminal.scrollDown(lines:exactRows+3)
+        terminal.scrollUp(lines:2)
+        checks["terminalMetalOffscreenRowOverhangReachesExactViewport"] = exactRows == 8 && terminal.getTerminal().getTopVisibleRow() == 2 && abs(terminal.bounds.height-terminal.getOptimalFrameSize().height) < 0.001 && gpuMatchesReference(terminal,label:"emoji-overhang-offscreen-row")
+        terminal.setFrameSize(originalViewportSize)
+
+        var featured = configuration
+        featured.fontName = "JetBrainsMonoNFM-Regular"; featured.typography.ligatures = true; featured.typography.features["zero"] = 1
+        terminal.font = FontTypography.font(featured)
+        terminal.configureTypography(lineHeight:1,characterSpacing:0,ligatures:true,useBold:true,useItalic:true,antialias:true)
+        terminal.getTerminal().resetFromHost()
+        terminal.feed(text:"Features: 0O 1lI -> != === ffi\r\n\u{1b}[1;3mBold italic: 0O -> !=\u{1b}[0m\r\nFeatures: 0O 1lI -> != === ffi")
+        checks["terminalMetalExactShapeTemplatesPreserveFontFeatures"] = gpuMatchesReference(terminal,label:"shape-font-features")
+    }
+    func gpuFrozenPaintChecks(_ terminal: ShellView,configuration: Configuration) {
+        let originalFont = terminal.font,originalForeground = terminal.nativeForegroundColor
+        let originalSize = terminal.frame.size
+        defer {
+            terminal.setFrameSize(originalSize); terminal.nativeForegroundColor = originalForeground
+            terminal.font = originalFont
+            terminal.configureTypography(lineHeight:configuration.typography.lineHeight,characterSpacing:configuration.typography.characterSpacing,
+                                         ligatures:configuration.typography.ligatures,useBold:configuration.typography.useBold,
+                                         useItalic:configuration.typography.useItalic,antialias:configuration.typography.antialias)
+        }
+        var config = configuration
+        config.fontName = "Menlo-Regular"; config.fontSize = 14; config.typography.ligatures = true
+        terminal.font = FontTypography.font(config)
+        terminal.configureTypography(lineHeight:1,characterSpacing:0,ligatures:true,useBold:true,useItalic:true,antialias:true)
+        let fixed = NSColor(srgbRed:CGFloat(51)/255,green:CGFloat(102)/255,blue:CGFloat(179)/255,alpha:1)
+        let dynamic = NSColor(name:NSColor.Name("MothFrozenPaintCheck"),dynamicProvider:{ _ in fixed })
+        let sameColor = "\u{1b}[38;2;51;102;179m"
+        let tall = "🦋 👩‍💻 🧑🏽‍🚀 ❤️"
+        let pair = "\u{1b}[0mf"+sameColor+"i fi ffi العربية "+tall+"\u{1b}[0m"
+        terminal.getTerminal().resetFromHost(); terminal.nativeForegroundColor = dynamic
+        terminal.feed(text:"Above original paint contexts\r\n"+pair+"\r\n\u{1b}[4m🦋\u{1b}[0m "+String(repeating:"plain suffix ",count:12))
+        checks["terminalMetalFrozenPaintKeepsOriginalGlyphContexts"] = gpuMatchesReference(terminal,label:"frozen-paint-contexts")
+        terminal.selectAll(nil)
+        checks["terminalMetalFrozenPaintSelectionMatchesPixels"] = gpuMatchesReference(terminal,label:"frozen-paint-selection")
+        terminal.selectNone()
+        terminal.resize(cols:terminal.getTerminal().cols,rows:8)
+        terminal.setFrameSize(NSSize(width:originalSize.width,height:terminal.getOptimalFrameSize().height))
+        terminal.getTerminal().resetFromHost(); terminal.nativeForegroundColor = dynamic
+        let rows = terminal.getTerminal().rows
+        terminal.feed(text:(0..<(rows+3)).map { index in
+            (index == 2 ? "Original paint edge" : index == rows+2 ? pair : "")+"\r\n"
+        }.joined())
+        terminal.scrollDown(lines:rows+3); terminal.scrollUp(lines:2)
+        checks["terminalMetalFrozenPaintKeepsOffscreenOverhang"] = rows == 8 && terminal.getTerminal().getTopVisibleRow() == 2 && gpuMatchesReference(terminal,label:"frozen-paint-offscreen-row")
+    }
+    func gpuChecks() {
+        var config = Configuration(); config.background.animated = false
+        let pane = Pane(config:config,start:false); panes.append(pane)
+        let window = NSWindow(contentRect:NSRect(x:120,y:120,width:640,height:320),styleMask:[.titled],backing:.buffered,defer:false)
+        window.contentView = pane; window.makeKeyAndOrderFront(nil); windows.append(window)
+        pane.terminal.feed(text:"\u{1b}[38;2;255;80;20mMetal output -> != ===\u{1b}[0m\r\nUnicode: 日本語 👩‍💻\r\n\u{1b}[4:3;58:2::255:0:0mCurly underline\u{1b}[0m")
+        DispatchQueue.main.asyncAfter(deadline:.now()+0.3) {
+            let terminal = pane.terminal
+            checksGPU: do {
+                self.checks["terminalUsesMetalDuringNormalDisplay"] = terminal.gpuPresentedFrames > 0
+                guard let image = terminal.gpuFrameImage() else { self.checks["terminalMetalFrameRendered"] = false; break checksGPU }
+                self.checks["terminalMetalFrameRendered"] = terminal.gpuPresentedFrames > 0
+                let count = terminal.gpuRasterizedRows
+                _ = terminal.gpuFrameImage()
+                self.checks["terminalMetalReusesUnchangedRows"] = terminal.gpuRasterizedRows == count
+                _ = image
+                self.checks["terminalMetalMatchesReferencePixels"] = self.gpuMatchesReference(terminal,label:"text")
+                terminal.selectAll(nil)
+                self.checks["terminalMetalSelectionInvalidatesCachedRows"] = self.gpuMatchesReference(terminal,label:"selection")
+                terminal.selectNone()
+                terminal.feed(text:"\u{1b}[H\u{1b}[32mCHANGED\u{1b}[K\u{1b}[0m")
+                self.checks["terminalMetalEditsInvalidateCachedRows"] = self.gpuMatchesReference(terminal,label:"edit")
+                terminal.getTerminal().resetFromHost()
+                terminal.feed(text:(1...5).map { "\u{1b}[4:\($0);58:2::10:180:240;38;2;220;80;40mStyle \($0) -> != 界 e\u{301}\u{1b}[0m\r\n" }.joined())
+                self.checks["terminalMetalAllUnderlineStylesMatchPixels"] = self.gpuMatchesReference(terminal,label:"styles")
+                terminal.getTerminal().resetFromHost()
+                terminal.feed(text:"\u{1b}[31mReused -> != 界 e\u{301}")
+                _ = terminal.gpuFrameImage()
+                let masks = terminal.gpuRasterizedMasks
+                terminal.feed(text:"\r\u{1b}[32mReused -> != 界 e\u{301}")
+                self.checks["terminalMetalRecolorsCachedGlyphMasks"] = self.gpuMatchesReference(terminal,label:"recolor") && terminal.gpuRasterizedMasks == masks
+                terminal.getTerminal().resetFromHost()
+                terminal.feed(text:(0..<50).map { "row \($0) 日本語 -> != e\u{301}\r\n" }.joined())
+                terminal.scrollUp(lines:7)
+                self.checks["terminalMetalScrolledGlyphCommandsMatchPixels"] = self.gpuMatchesReference(terminal,label:"scroll")
+                terminal.getTerminal().resetFromHost()
+                terminal.feed(text:"Emoji: 👩‍💻 🧑🏽‍🚀 ❤️ 🦋\r\nMore: 界👩‍👩‍👧‍👦 e\u{301}🏳️‍🌈")
+                self.checks["terminalMetalColorEmojiMatchPixels"] = self.gpuMatchesReference(terminal,label:"emoji")
+                let presented = terminal.gpuPresentedFrames
+                self.checks["terminalMetalOffscreenCompletesWithoutPresenting"] = self.gpuMatchesReference(terminal,label:"offscreen",offscreen:true) && terminal.gpuPresentedFrames == presented
+                self.gpuShapeCacheChecks(terminal,configuration:config)
+                self.gpuFrozenPaintChecks(terminal,configuration:config)
+                let originalFont = terminal.font
+                terminal.font = .monospacedSystemFont(ofSize:19,weight:.regular)
+                self.checks["terminalMetalFontChangesInvalidateMasks"] = self.gpuMatchesReference(terminal,label:"font")
+                terminal.font = .monospacedSystemFont(ofSize:36,weight:.regular)
+                let growths = terminal.gpuAtlasGrowths
+                let rows = max(1,terminal.getTerminal().rows-1),columns = max(1,terminal.getTerminal().cols/2-1)
+                var firstStress = ""
+                for pass in 0..<6 {
+                    var text = ""
+                    for row in 0..<rows {
+                        for column in 0..<columns { text.unicodeScalars.append(UnicodeScalar(0x4E00+pass*256+row*columns+column)!) }
+                        text += "\r\n"
+                    }
+                    if pass == 0 { firstStress = text }
+                    terminal.feed(text:"\u{1b}[H\u{1b}[2J"+text)
+                    _ = terminal.gpuFrameImage(offscreen:true)
+                }
+                terminal.feed(text:"\u{1b}[H\u{1b}[2J"+firstStress)
+                self.checks["terminalMetalAtlasGrowthPreservesCachedGlyphs"] = terminal.gpuAtlasGrowths > growths && self.gpuMatchesReference(terminal,label:"atlas-growth",offscreen:true)
+                terminal.font = originalFont
+                window.setContentSize(NSSize(width:2600,height:320)); pane.layoutSubtreeIfNeeded()
+                terminal.getTerminal().resetFromHost()
+                terminal.feed(text:String(repeating:"WideText",count:30))
+                self.checks["terminalMetalWideRunsMatchPixels"] = self.gpuMatchesReference(terminal,label:"wide")
+                let rasterized = terminal.gpuRasterizedRows
+                terminal.feed(text:"\r\u{1b}[4:3m"+String(repeating:"WideText",count:30))
+                self.checks["terminalMetalOversizedUnderlineFallsBackCompletely"] = self.gpuMatchesReference(terminal,label:"wide-underline") && terminal.gpuRasterizedRows > rasterized
+                window.setContentSize(NSSize(width:640,height:320)); pane.layoutSubtreeIfNeeded()
+                window.setContentSize(NSSize(width:640,height:333)); pane.layoutSubtreeIfNeeded()
+                let originalBackground = terminal.nativeBackgroundColor
+                terminal.nativeBackgroundColor = NSColor(srgbRed:0.12,green:0.15,blue:0.2,alpha:1)
+                terminal.getTerminal().resetFromHost(); terminal.feed(text:"Bottom gap: 界 e\u{301}")
+                self.checks["terminalMetalFillsPartialBottomRow"] = self.gpuMatchesReference(terminal,label:"bottom-gap")
+                terminal.nativeBackgroundColor = originalBackground
+                window.setContentSize(NSSize(width:640,height:320)); pane.layoutSubtreeIfNeeded()
+                terminal.configureTypography(lineHeight:1,characterSpacing:0,ligatures:true,useBold:true,useItalic:true,antialias:false)
+                terminal.getTerminal().resetFromHost(); terminal.feed(text:"\u{1b}[4:3mAntialias off: 界 e\u{301} != 👩‍💻")
+                self.checks["terminalMetalAntialiasToggleMatchesPixels"] = self.gpuMatchesReference(terminal,label:"antialias-off")
+                terminal.configureTypography(lineHeight:1,characterSpacing:0,ligatures:config.typography.ligatures,useBold:true,useItalic:true,antialias:true)
+                terminal.getTerminal().resetFromHost()
+                terminal.feed(text:"\u{1b}Pq\"1;1;240;60#0;2;100;50;10"+String(repeating:"#0!240~-",count:10)+"\u{1b}\\\r\nimage complete")
+                self.checks["terminalMetalImagesMatchReferencePixels"] = self.gpuMatchesReference(terminal,label:"sixel")
+                terminal.usesGPU = false
+                self.checks["terminalMetalCanBeDisabled"] = !terminal.renderGPUFrame()
+                terminal.usesGPU = true
+                self.checks["terminalMetalCanBeReenabled"] = self.gpuMatchesReference(terminal,label:"reenabled")
+            }
+            self.dropDownChecks()
+        }
+    }
+    func dropDownChecks() {
+        var config = Configuration(); config.shell = "/bin/sh"; config.advanced.loginShell = false
+        config.advanced.environment = ["HOME":directory.path,"PS1":"probe> "]
+        config.advanced.workingDirectory = directory.path
+        config.dropDown.shortcut = "cmd+ctrl+alt+shift+`"; config.dropDown.enabled = true
+        app.config = config
+        app.dropDownController.configure(config.dropDown)
+        checks["dropDownRegistersGlobalHotkey"] = app.dropDownController.hotkeyRegistered
+        app.dropDownController.toggle()
+        DispatchQueue.main.asyncAfter(deadline:.now()+0.3) {
+            guard let controller = self.app.dropDownController.controller,let window = controller.window else { self.checks["dropDownCreatesWindow"] = false; self.finish(); return }
+            let pid = controller.workspace.active.terminal.process.shellPid
+            self.checks["dropDownShowsOverlay"] = window.isVisible && window.level == .floating && window.collectionBehavior.contains(.canJoinAllSpaces)
+            self.app.dropDownController.toggle()
+            DispatchQueue.main.asyncAfter(deadline:.now()+0.3) {
+                self.checks["dropDownHidesWithoutEndingShell"] = !window.isVisible && controller.workspace.active.terminal.process.running
+                self.app.dropDownController.toggle()
+                DispatchQueue.main.asyncAfter(deadline:.now()+0.3) {
+                    self.checks["dropDownReusesShell"] = window.isVisible && controller.workspace.active.terminal.process.shellPid == pid
+                    self.app.dropDownController.configure(Configuration.DropDown())
+                    self.checks["dropDownUnregistersGlobalHotkey"] = !self.app.dropDownController.hotkeyRegistered
+                    self.finish()
+                }
+            }
+        }
+    }
+    func finish() {
+        if let inputMonitor { NSEvent.removeMonitor(inputMonitor) }
+        panes.forEach { $0.stop() }; windows.forEach { $0.orderOut(nil) }; try? FileManager.default.removeItem(at:directory)
+        let output = ProcessInfo.processInfo.environment["MOTH_TEST_RESULT"]!
+        try? JSONSerialization.data(withJSONObject:checks,options:[.prettyPrinted,.sortedKeys]).write(to:URL(fileURLWithPath:output))
+        print(checks); app.windows.forEach { $0.stop() }; exit(checks.values.allSatisfy{$0} ? 0:1)
     }
 }

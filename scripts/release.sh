@@ -23,20 +23,22 @@ build)
   echo 'Release signing requires the exact merged origin/main commit. Fast-forward main first.' >&2; exit 1
  fi
  mkdir -p "$RELEASE"
+ python3 "$ROOT/scripts/prepare-updates.py" validate
  "$DEVELOPER_DIR/usr/bin/xcodebuild" -project "$ROOT/Moth.xcodeproj" -scheme Moth -configuration Release \
-  -destination 'platform=macOS,arch=arm64' -derivedDataPath "$ROOT/Build/SignedDerivedData" build \
+  -destination 'platform=macOS,arch=arm64' -derivedDataPath "$ROOT/Build/SignedDerivedData" -clonedSourcePackagesDirPath "$ROOT/Build/SourcePackages" build \
   ARCHS=arm64 CODE_SIGNING_ALLOWED=YES CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM=2DGZBJB93C \
   "CODE_SIGN_IDENTITY=$IDENTITY" ENABLE_HARDENED_RUNTIME=YES CODE_SIGN_INJECT_BASE_ENTITLEMENTS=NO \
   OTHER_CODE_SIGN_FLAGS=--timestamp
  ditto "$ROOT/Build/SignedDerivedData/Build/Products/Release/Moth.app" "$APP"
+ "$ROOT/scripts/sign-app.sh" "$APP" "$IDENTITY"
  codesign --verify --deep --strict --verbose=2 "$APP"
  codesign -d --verbose=4 "$APP" 2> "$RELEASE/signature.txt"
  /usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$APP/Contents/Info.plist"
+ python3 "$ROOT/scripts/prepare-updates.py" validate --app "$APP"
  echo "Signed app: $APP"
  ;;
 notarize|package)
- : "${2:?Supply a notarisation Keychain profile name}"
- PROFILE="$2"
+ PROFILE="${2:-${MOTH_NOTARY_PROFILE:-chipset-notary}}"
  VERSION=$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$APP/Contents/Info.plist")
  BUILD=$(python3 - "$APP/Contents/Resources/BuildIdentity.json" <<'PYBUILD'
 import json,sys
@@ -70,7 +72,8 @@ PYBUILD
  spctl --assess --type execute --verbose=2 "$APP"
  spctl --assess --type open --context context:primary-signature --verbose=2 "$DMG"
  shasum -a 256 "$DMG" > "$DMG.sha256"
- echo "Notarised disk image: $DMG"
+ python3 "$ROOT/scripts/prepare-updates.py" appcast --app "$APP" --archive "$DMG" --output "$RELEASE/updates"
+ echo "Notarised disk image and signed update feed: $DMG"
  ;;
 *) echo 'Usage: release.sh build | release.sh notarize KEYCHAIN_PROFILE | release.sh package KEYCHAIN_PROFILE' >&2;exit 2;;
 esac
