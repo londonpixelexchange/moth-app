@@ -740,7 +740,7 @@ extension TerminalView {
     //
     // Helper used by buildAttributedString to construct segments.
     //
-    fileprivate struct CellRunKey: Equatable {
+    struct CellRunKey: Hashable {
         let attribute: Attribute
         let url: Bool
         let selected: Bool
@@ -795,7 +795,8 @@ extension TerminalView {
     /// Main captures primitive cells and one concrete dictionary per style
     /// transition. Complete text, UTF16 maps and Foundation attributed storage
     /// are constructed later by the renderer, never by this ordinary path.
-    func captureMetalTextRow(row: Int,line: BufferLine,cols: Int,maximumBytes: Int) -> MetalTextSnapshotResult {
+    func captureMetalTextRow(row: Int,line: BufferLine,cols: Int,maximumBytes: Int,
+                             captureStyles: MetalTextCaptureStyles<CellRunKey>? = nil) -> MetalTextSnapshotResult {
         precondition(Thread.isMainThread)
         guard line.renderMode == .single,line.images == nil else { return .fallback }
         guard let dimension = cellDimension,cols >= 0,cols <= line.count,
@@ -807,7 +808,8 @@ extension TerminalView {
         var backgrounds: [MetalRenderBackground] = []
         var estimated = 512,unitCount = 0,col = 0
         var lastKey: CellRunKey?,lastBlankKey: CellRunKey?,blankColor: SIMD4<Float>?
-        var previousOriginal: [NSAttributedString.Key:Any]?,previousFrozen: [NSAttributedString.Key:Any]?
+        var previousOriginal: [NSAttributedString.Key:Any]?
+        var previousOriginalComparison: NSDictionary?,previousFrozenComparison: NSDictionary?
         var styleIndex = -1,effectiveStart = 0,effectiveLast = 0
         let limit = min(maximumBytes,MetalRenderFrame.maximumTextBytes)
         func reserve(_ amount: Int) -> Bool {
@@ -829,8 +831,9 @@ extension TerminalView {
             let width = CGFloat(last-first)*dimension.width*scale+ceil(dimension.width)*scale+2
             return width > 2048 || max(4,dimension.height*scale)*2 > 2048
         }
+        let reader = line.cellReader()
         while col < cols {
-            let cell = line[col],width = max(1,Int(cell.width)),attribute = cell.attribute,url = cell.hasPayload
+            let cell = reader[col],width = max(1,Int(cell.width)),attribute = cell.attribute,url = cell.hasPayload
             let hidden = attribute.style.contains(.blink) && !blink
             let selected = isColumnSelected(selection,column:col,width:width)
             let key = CellRunKey(attribute:attribute,url:url,selected:selected,hidden:hidden)
@@ -858,23 +861,53 @@ extension TerminalView {
                 col += width;continue
             }
             if lastKey != key {
-                guard let source = getAttributes(attribute,withUrl:url) else { return .fallback }
-                let original = MetalTextSnapshot.attributes(source,selected:selected,selectionColor:selectedTextBackgroundColor,hidden:hidden)
-                let sameOriginal = previousOriginal.map { NSDictionary(dictionary:$0).isEqual(NSDictionary(dictionary:original)) } ?? false
+                let cached = captureStyles?.entries[key]
+                let original: [NSAttributedString.Key:Any]
+                let originalComparison: NSDictionary
+                if let cached {
+                    original = cached.original;originalComparison = cached.originalComparison
+                } else {
+                    guard let source = getAttributes(attribute,withUrl:url) else { return .fallback }
+                    original = MetalTextSnapshot.attributes(source,selected:selected,selectionColor:selectedTextBackgroundColor,hidden:hidden)
+                    originalComparison = NSDictionary(dictionary:original)
+                }
+                let sameOriginal = previousOriginalComparison?.isEqual(originalComparison) ?? false
                 guard unchanged() else { return .rejected }
                 if !sameOriginal {
                     guard reserve(3072) else { return .rejected }
-                    let frozen = MetalRenderFrameCapture.frozenAttributes(original)
+                    let frozen = cached?.frozen ?? MetalRenderFrameCapture.frozenAttributes(original)
+                    let frozenComparison = cached?.frozenComparison ?? NSDictionary(dictionary:frozen)
                     guard unchanged() else { return .rejected }
                     // Native append coalesces equal original dictionaries even
                     // across cell keys. Freeze exactly those effective spans.
-                    if let fixed = previousFrozen,NSDictionary(dictionary:fixed).isEqual(NSDictionary(dictionary:frozen)) { return .fallback }
+                    if let fixed = previousFrozenComparison,fixed.isEqual(frozenComparison) { return .fallback }
                     if oversized(previousOriginal,first:effectiveStart,last:effectiveLast) { return .fallback }
                     effectiveStart = col
                     styles.append(MetalTextSnapshot.Style(attributes:frozen));styleIndex = styles.count-1
-                    previousOriginal = original;previousFrozen = frozen
+                    previousOriginal = original
+                    previousOriginalComparison = originalComparison;previousFrozenComparison = frozenComparison
+                    if cached == nil,let captureStyles,captureStyles.entries.count < captureStyles.maximumEntries {
+                        captureStyles.entries[key] = .init(original:original,frozen:frozen,originalComparison:originalComparison,frozenComparison:frozenComparison)
+                    }
                 }
                 lastKey = key
+            }
+            if var end = reader.byteSpanEnd(from:col,limit:cols) {
+                if let selection {
+                    if col < selection.lowerBound { end = min(end,selection.lowerBound) }
+                    else if col < selection.upperBound { end = min(end,selection.upperBound) }
+                }
+                let count = end-col
+                let (bytes,overflow) = count.multipliedReportingOverflow(by:2+2*MemoryLayout<Int>.stride+128)
+                guard count > 0,!overflow,reserve(bytes),count <= Int.max-unitCount else { return .rejected }
+                unitCount += count;cells.reserveCapacity(cells.count+count)
+                for column in col..<end {
+                    let byte = reader.byte(at:column)
+                    cells.append(MetalTextSnapshot.Cell(scalar:hidden || byte == 0 ? 32:UInt32(byte),
+                                                       column:column,width:1,style:styleIndex,compound:-1))
+                }
+                effectiveLast = end-1;col = end
+                continue
             }
             let scalar: UInt32,compound: Int,units: Int
             if hidden || cell.code == 0 {
@@ -1751,6 +1784,9 @@ extension TerminalView {
     /// Update visible area
     func updateDisplay (notifyAccessibility: Bool)
     {
+        #if os(macOS)
+        lastDisplayUpdateNanoseconds = DispatchTime.now().uptimeNanoseconds
+        #endif
         updateCursorPosition()
         guard let (rowStart, rowEnd) = terminal.getUpdateRange () else {
             if notifyUpdateChanges {
@@ -1837,23 +1873,32 @@ extension TerminalView {
     }
     
     //
-    // The code below is intended to not repaint too often, which can produce flicker, for example
-    // when the user refreshes the display, and this repains the screen, as dispatch delivers data
-    // in blocks of 1024 bytes, which is not enough to cover the whole screen, so this delays
-    // the update for a 1/600th of a second.
+    // Coalesce burst output at the screen's refresh rate. On macOS, output after an idle
+    // interval is ready on the next main-queue turn without an extra frame's
+    // delay; subsequent chunks still share one pending update.
     //
     // It is also cheap, so should be called when new data has been posted or received.
     func queuePendingDisplay ()
     {
         // throttle
         if !pendingDisplay {
-            let fps60 = 16670000
-            // let fps30 = 16670000*2
-            let fpsDelay = fps60
+            #if os(macOS)
+            let interval = outputDisplayIntervalNanoseconds
+            #else
+            let interval: UInt64 = 16_670_000
+            #endif
+            let now = DispatchTime.now().uptimeNanoseconds
+            #if os(macOS)
+            let elapsed = now >= lastDisplayUpdateNanoseconds ? now-lastDisplayUpdateNanoseconds : interval
+            let delay = elapsed < interval ? interval-elapsed : 0
+            #else
+            let delay = interval
+            #endif
             pendingDisplay = true
-            DispatchQueue.main.asyncAfter(
-                deadline: DispatchTime (uptimeNanoseconds: DispatchTime.now().uptimeNanoseconds + UInt64 (fpsDelay)),
-                execute: updateDisplay)
+            if delay == 0 { DispatchQueue.main.async(execute:updateDisplay) }
+            else {
+                DispatchQueue.main.asyncAfter(deadline:DispatchTime(uptimeNanoseconds:now+delay),execute:updateDisplay)
+            }
         }
     }
     

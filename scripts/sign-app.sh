@@ -24,6 +24,7 @@ for COMPONENT in \
  "$VERSION/Autoupdate" \
  "$VERSION/Updater.app" \
  "$SPARKLE" \
+ "$APP/Contents/MacOS/MothSessionBroker" \
  "$APP"; do
  [[ -e "$COMPONENT" ]] || { echo "Missing signing component: $COMPONENT" >&2; exit 1; }
  codesign --force --sign "$IDENTITY" --timestamp --options runtime \

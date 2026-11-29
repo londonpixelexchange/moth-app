@@ -57,6 +57,29 @@ struct MetalTextSnapshotTests {
         }
     }
 
+    @Test(arguments:[false,true]) func byteSpansPreserveSelectionsAcrossPrefixAndBlankTail(decorated: Bool) throws {
+        let terminal = view(""),model = terminal.getTerminal()
+        model.resize(cols:96,rows:4)
+        model.buffer.lines[0].clear(with:CharData.defaultAttr)
+        terminal.feed(text:(decorated ? "\u{1b}[4;9m":"")+"\u{1b}[38;2;11;99;201m   ASCII fi ffi selected prefix\u{1b}[0m")
+        terminal.selection.setSoftStart(bufferPosition:Position(col:1,row:0))
+        terminal.selection.dragExtend(bufferPosition:Position(col:60,row:0))
+        let packet = try snapshot(terminal)
+        compare(try #require(packet.makeInputs()),terminal.buildAttributedString(row:0,line:model.buffer.lines[0],cols:model.cols))
+    }
+
+    @Test(arguments:[0,2,3,4,8,12]) func compactUnicodeSpansPreserveWideSelectionsAndCompounds(start: Int) throws {
+        let terminal = view(""),model = terminal.getTerminal()
+        model.resize(cols:96,rows:4)
+        model.buffer.lines[0].clear(with:CharData.defaultAttr)
+        terminal.feed(text:"\u{1b}[4;38;2;11;99;201m  界 café 🦋 fi e\u{301} → suffix\u{1b}[0m")
+        terminal.selection.setSoftStart(bufferPosition:Position(col:start,row:0))
+        terminal.selection.dragExtend(bufferPosition:Position(col:start+5,row:0))
+        let packet = try snapshot(terminal)
+        compare(try #require(packet.makeInputs()),terminal.buildAttributedString(row:0,line:model.buffer.lines[0],cols:model.cols))
+        #expect(!packet.compounds.isEmpty)
+    }
+
     @Test func rawScalarsDoNotCreateCompoundStringsAndStyleSlotsFollowRuns() throws {
         let terminal = view("0123456789 λ界 café → 🦋"),packet = try snapshot(terminal)
         #expect(packet.compounds.isEmpty)
@@ -70,6 +93,24 @@ struct MetalTextSnapshotTests {
         let same = try snapshot(coalesced)
         #expect(same.styles.count == 1)
         compare(try #require(same.makeInputs()),coalesced.buildAttributedString(row:0,line:coalesced.getTerminal().buffer.lines[0],cols:coalesced.getTerminal().cols))
+    }
+
+    @Test func sharedFrameStylesPreserveNativeRunsAcrossRowsAndSelection() throws {
+        let terminal = view(""),model = terminal.getTerminal()
+        model.resize(cols:48,rows:4)
+        terminal.configureTypography(lineHeight:1,characterSpacing:0,ligatures:true,useBold:false,useItalic:false)
+        terminal.feed(text:"\u{1b}[31mred\u{1b}[0m plain 界\r\n" +
+            "fi\u{1b}[1mfi\u{1b}[0m \u{1b}[31mred\u{1b}[0m\r\n" +
+            "\u{1b}]8;;https://example.test\u{1b}\\link\u{1b}]8;;\u{1b}\\ \u{1b}[31mred\u{1b}[0m")
+        terminal.selection.setSoftStart(bufferPosition:Position(col:2,row:1))
+        terminal.selection.dragExtend(bufferPosition:Position(col:7,row:1))
+        let styles = MetalTextCaptureStyles<TerminalView.CellRunKey>()
+        for row in 0..<3 {
+            guard case .text(let packet) = terminal.captureMetalTextRow(row:row,line:model.buffer.lines[row],cols:model.cols,maximumBytes:16*1024*1024,captureStyles:styles) else {
+                Issue.record("Shared styles must preserve the ordinary text path");return
+            }
+            compare(try #require(packet.makeInputs()),terminal.buildAttributedString(row:row,line:model.buffer.lines[row],cols:model.cols))
+        }
     }
 
     @Test func ownedCompoundTextAndMapsOutliveSourceMutation() throws {

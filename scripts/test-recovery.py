@@ -7,6 +7,7 @@
 
 Uses an isolated temporary folder and /bin/sh; never touches Moth preferences.
 """
+import array
 import json
 import os
 from pathlib import Path
@@ -19,7 +20,7 @@ import sys
 import tempfile
 import time
 
-APP = Path(sys.argv[1] if len(sys.argv) > 1 else Path(__file__).resolve().parents[1] / 'Build/Moth.app/Contents/MacOS/Moth').resolve()
+APP = Path(sys.argv[1] if len(sys.argv) > 1 else Path(__file__).resolve().parents[1] / 'Build/Moth.app/Contents/MacOS/MothSessionBroker').resolve()
 
 def send(sock, kind, body=b''):
     sock.sendall(kind.encode() + struct.pack('!I', len(body)) + body)
@@ -116,7 +117,7 @@ with tempfile.TemporaryDirectory(prefix='moth-recovery-', dir='/tmp') as directo
         # ACKs must reach the helper before simulating another disconnect.
         time.sleep(.1); sock.close(); sock = None; time.sleep(.15)
         sock, hello = connect(root/'pty'); output, kinds = collect(sock, replay=True)
-        checks['replaysAlternateScreenAndANSISequences'] = b'\x1b[?1049h' in output and b'\x1b[31mALT_RECOVERY' in output
+        checks['replaysAlternateScreenAndANSISequences'] = b'\x1b[?1049h' in output and b'\x1b[31mALT_RECOVERY' in output and b'\x1b[6n' in output
         # An unrelated second GUI must not steal an already attached session.
         rejected = socket.socket(socket.AF_UNIX); rejected.settimeout(2); rejected.connect(str(root/'pty')); send(rejected,'B')
         checks['rejectsConcurrentSecondClient'] = rejected.recv(1) == b''; rejected.close()
@@ -172,6 +173,117 @@ with tempfile.TemporaryDirectory(prefix='moth-recovery-bound-',dir='/tmp') as di
         send(sock,'T'); sock.close(); helper.wait(timeout=3)
     finally:
         if helper.poll() is None: helper.kill(); helper.wait()
+with tempfile.TemporaryDirectory(prefix='moth-recovery-bulk-input-',dir='/tmp') as directory:
+    path=Path(directory)/'pty'
+    script="""import os,threading,tty
+
+tty.setraw(0)
+os.write(1,b'READY')
+os.read(0,1)
+def output():
+    while True: os.write(1,b'A'*65536)
+threading.Thread(target=output,daemon=True).start()
+os.read(0,1)
+os.write(1,b'\x01')
+os.read(0,1)
+"""
+    helper=subprocess.Popen([str(APP),'--session-broker',str(path),'24','80',sys.executable,'-c',script],stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+    sock=None;child=None
+    try:
+        wait_path(path);sock,hello=connect(path);child=hello[0]
+        output,_=collect(sock,replay=True)
+        if b'READY' not in output: collect(sock,b'READY')
+        send(sock,'I',b'g');received=0
+        while received<65536:
+            kind,body=receive(sock)
+            if kind=='O': received+=len(body)-8;send(sock,'A',body[:8])
+        send(sock,'I',b'x');deadline=time.monotonic()+2;responsive=False
+        while time.monotonic()<deadline:
+            kind,body=receive(sock)
+            if kind=='O':
+                send(sock,'A',body[:8])
+                if b'\x01' in body[8:]: responsive=True;break
+        checks['inputRemainsResponsiveDuringContinuousOutput']=responsive
+    finally:
+        if sock:
+            try: send(sock,'T')
+            except OSError: pass
+            sock.close()
+        try: helper.wait(timeout=3)
+        except subprocess.TimeoutExpired:
+            # Only a stalled helper needs emergency fixture cleanup. A helper
+            # which exits normally has already reaped its PTY child.
+            if child:
+                try: os.killpg(child,signal.SIGKILL)
+                except ProcessLookupError: pass
+            helper.kill();helper.wait()
+def receive_input_descriptor(sock, nonce):
+    header, ancillary, flags, _ = sock.recvmsg(5, socket.CMSG_SPACE(4))
+    received = []
+    try:
+        for level, kind, data in ancillary:
+            if level == socket.SOL_SOCKET and kind == socket.SCM_RIGHTS:
+                values = array.array('i'); values.frombytes(data[:len(data)//values.itemsize*values.itemsize])
+                received.extend(values)
+        assert not flags and len(received) == 1
+        header += exact(sock, 5-len(header))
+        assert header == b'F\0\0\0\10' and exact(sock, 8) == nonce
+        os.set_inheritable(received[0], False)
+        return received.pop()
+    finally:
+        for fd in received: os.close(fd)
+
+with tempfile.TemporaryDirectory(prefix='moth-direct-input-') as folder:
+    root = Path(folder); sock = None; descriptors = []
+    command = """import os,tty,fcntl,termios,struct
+tty.setraw(0)
+def read(n):
+    result=b''
+    while len(result)<n:
+        more=os.read(0,n-len(result))
+        if not more: raise EOFError()
+        result+=more
+    return result
+os.write(1,b'READY')
+os.write(1,b'ORDER:'+read(6))
+assert read(1)==b's'
+rows,cols,_,_=struct.unpack('HHHH',fcntl.ioctl(0,termios.TIOCGWINSZ,b'\\0'*8))
+os.write(1,('SIZE:%d:%d'%(rows,cols)).encode())
+assert read(1)==b'q'
+os._exit(7)
+"""
+    helper = subprocess.Popen([str(APP),'--session-broker',str(root/'pty'),'24','80',sys.executable,'-c',command],stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+    try:
+        wait_path(root/'pty'); sock, _ = connect(root/'pty')
+        initial, _ = collect(sock,replay=True)
+        if b'READY' not in initial: collect(sock,b'READY')
+        send(sock,'I',b'abc'); nonce=struct.pack('!Q',1); send(sock,'F',nonce)
+        direct=receive_input_descriptor(sock,nonce); descriptors.append(direct)
+        assert os.write(direct,b'def')==3
+        output,_=collect(sock,b'ORDER:abcdef')
+        checks['directInputFollowsPreviouslyQueuedBytes']=b'ORDER:abcdef' in output
+        send(sock,'R',struct.pack('!II',31,93)); nonce=struct.pack('!Q',2);send(sock,'F',nonce)
+        direct=receive_input_descriptor(sock,nonce);descriptors.append(direct)
+        assert os.write(direct,b's')==1
+        output,_=collect(sock,b'SIZE:31:93')
+        checks['directInputGrantPreservesResizeOrder']=b'SIZE:31:93' in output
+        for fd in descriptors: os.close(fd)
+        descriptors=[];sock.close();sock,_=connect(root/'pty')
+        replay,kinds=collect(sock,replay=True)
+        checks['directInputOutputRemainsInRecoveryJournal']=b'ORDER:abcdef' in replay and b'SIZE:31:93' in replay and 'F' not in kinds
+        nonce=struct.pack('!Q',3);send(sock,'F',nonce)
+        direct=receive_input_descriptor(sock,nonce);descriptors.append(direct);assert os.write(direct,b'q')==1
+        kind,body=receive(sock)
+        checks['directInputRetainsRealExitStatus']=kind=='X' and struct.unpack('!I',body)[0]==7
+    finally:
+        for fd in descriptors: os.close(fd)
+        if sock:
+            try: send(sock,'T')
+            except OSError: pass
+            sock.close()
+        try: helper.wait(timeout=3)
+        except subprocess.TimeoutExpired: helper.kill();helper.wait()
+
 print(json.dumps(checks,indent=2))
 failed = [name for name, passed in checks.items() if not passed]
 print(f'{len(checks)-len(failed)}/{len(checks)} process recovery checks passed')

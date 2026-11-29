@@ -6,6 +6,46 @@ import Testing
 @Suite(.serialized)
 @MainActor
 struct ScrollbarOutputTests {
+    @Test func optInOutputCallbacksCoalesceWithoutChangingRepliesOrUserScrolling() throws {
+        let view = CoalescingObserverView(frame:CGRect(x:0,y:0,width:600,height:200))
+        let delegate = ScrollbarDelegate()
+        view.terminalDelegate = delegate;view.coalesceOutputCallbacks = true
+        let bytes = (0..<200).map { "row \($0)\r\n" }.joined()+"\u{1b}[3;7H\u{1b}[6n"
+        view.feed(text:bytes)
+        #expect(delegate.scrollEvents == 1 && view.lineFeeds == 1)
+        #expect(delegate.replies == Array("\u{1b}[3;7R".utf8))
+        let scrollbar = try scroller(view)
+        #expect(scrollbar.doubleValue == view.scrollPosition)
+        #expect(scrollbar.knobProportion == view.scrollThumbsize)
+        let model = view.getTerminal()
+        let (reference,sink) = TerminalTestHarness.makeTerminal(cols:model.cols,rows:model.rows,scrollback:model.buffer.scrollback ?? 0)
+        withExtendedLifetime(sink) {
+            reference.feed(text:bytes)
+            #expect(model.exportPlainText() == reference.exportPlainText())
+            #expect(model.buffer.x == reference.buffer.x && model.buffer.y == reference.buffer.y)
+        }
+        view.scroll(toPosition:0.5)
+        #expect(delegate.scrollEvents == 2)
+        #expect(scrollbar.doubleValue == view.scrollPosition)
+    }
+
+    @Test func optInCallbacksWaitForOutermostChunkAndKeepFrozenSyncGeometry() throws {
+        let view = CoalescingObserverView(frame:CGRect(x:0,y:0,width:600,height:200))
+        let delegate = ScrollbarDelegate(),scrollbar = try scroller(view)
+        view.terminalDelegate = delegate;view.coalesceOutputCallbacks = true
+        view.startDisplayUpdates()
+        view.feed(text:String(repeating:"row\r\n",count:100))
+        #expect(delegate.scrollEvents == 0 && view.lineFeeds == 0)
+        view.suspendDisplayUpdates()
+        #expect(delegate.scrollEvents == 1 && view.lineFeeds == 1)
+        let proportion = scrollbar.knobProportion
+        view.feed(text:"\u{1b}[?2026h"+String(repeating:"new\r\n",count:150))
+        #expect(scrollbar.knobProportion == proportion)
+        view.feed(text:"\u{1b}[?2026l")
+        #expect(scrollbar.knobProportion < proportion)
+        #expect(scrollbar.knobProportion == view.scrollThumbsize)
+    }
+
     func scroller(_ view: TerminalView) throws -> NSScroller {
         try #require(view.subviews.compactMap { $0 as? NSScroller }.first)
     }
@@ -94,6 +134,11 @@ struct ScrollbarOutputTests {
         #expect(scrollbar.knobProportion == view.scrollThumbsize)
         #expect(scrollbar.knobProportion != initialProportion)
     }
+}
+
+private final class CoalescingObserverView: TerminalView {
+    var lineFeeds = 0
+    override func linefeed(source: Terminal) { lineFeeds += 1;super.linefeed(source:source) }
 }
 
 private final class ScrollbarDelegate: TerminalViewDelegate {

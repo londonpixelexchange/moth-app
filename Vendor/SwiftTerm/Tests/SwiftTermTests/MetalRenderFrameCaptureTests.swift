@@ -258,6 +258,40 @@ struct MetalRenderFrameCaptureTests {
         #expect(texts(complete).first?.hasPrefix("reentered") == true)
     }
 
+    @Test func cachedStylesFollowResolvedDynamicPaintAcrossFrames() throws {
+        let terminal = view("original")
+        var paint = NSColor(srgbRed:1,green:0,blue:0,alpha:1)
+        terminal.nativeForegroundColor = NSColor(name:nil) { _ in paint }
+        let capture = MetalRenderFrameCapture()
+        func foreground(_ frame: MetalRenderFrame) throws -> NSColor {
+            let input = try #require(inputs(frame).first)
+            return try #require(input.attributedString.attribute(.foregroundColor,at:0,effectiveRange:nil) as? NSColor)
+        }
+        let first = try #require(capture.capture(terminal)),epoch = capture.cacheEpoch
+        #expect(try foreground(first) == NSColor(srgbRed:1,green:0,blue:0,alpha:1))
+        paint = NSColor(srgbRed:0,green:1,blue:0,alpha:1)
+        terminal.feed(text:"\rchanged")
+        let second = try #require(capture.capture(terminal))
+        #expect(capture.cacheEpoch > epoch)
+        #expect(try foreground(second) == paint)
+        #expect(try foreground(first) == NSColor(srgbRed:1,green:0,blue:0,alpha:1))
+    }
+
+    @Test func retainedStylesAreBoundedByCacheBudgetAndExplicitlyInvalidated() throws {
+        let terminal = view("initial"),capture = MetalRenderFrameCapture(maximumDraftBytes:4*4096)
+        for value in 0..<30 {
+            terminal.feed(text:"\r\u{1b}[38;2;\(value);91;163mchanged-\(value)\u{1b}[0m")
+            #expect(capture.capture(terminal) != nil)
+            #expect(capture.retainedStyleCount <= 4)
+        }
+        #expect(capture.retainedStyleCount > 0)
+        capture.invalidate()
+        #expect(capture.retainedStyleCount == 0)
+        let uncached = MetalRenderFrameCapture(maximumDraftBytes:0)
+        #expect(uncached.capture(terminal) != nil)
+        #expect(uncached.retainedStyleCount == 0)
+    }
+
     @Test func shortUnderlineInWideTextDoesNotForceClippedRasterFallback() throws {
         let terminal = TerminalView(frame:CGRect(x:0,y:0,width:3200,height:120),font:NSFont(name:"Menlo",size:14))
         terminal.feed(text:"\u{1b}[4m🦋\u{1b}[0m"+String(repeating:"x",count:300))

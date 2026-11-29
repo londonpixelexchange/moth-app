@@ -102,6 +102,12 @@ open class TerminalView: NSView, NSTextInputClient, NSUserInterfaceValidations, 
     var search: SearchService!
     var debug: TerminalDebugView?
     var pendingDisplay: Bool = false
+    var lastDisplayUpdateNanoseconds: UInt64 = 0
+    var outputDisplayIntervalNanoseconds: UInt64 = 16_666_666
+    static func outputDisplayInterval(maximumFramesPerSecond: Int) -> UInt64 {
+        let rate = maximumFramesPerSecond > 0 ? maximumFramesPerSecond : 60
+        return max(1,1_000_000_000/UInt64(rate))
+    }
     
     var cellDimension: CellDimension!
     var caretView: CaretView!
@@ -137,6 +143,10 @@ open class TerminalView: NSView, NSTextInputClient, NSUserInterfaceValidations, 
     var selection: SelectionService!
     private var scroller: NSScroller!
     private var outputUpdateDepth = 0
+    private var ownsOutputCallbackBatch = false
+    /// Hosts which only consume final output state can coalesce line-feed
+    /// and output-scroll callbacks. User scrolling remains immediate.
+    public var coalesceOutputCallbacks = false
     private var pendingScrollerUpdate = false
     
     // Attribute dictionary, maps a console attribute (color, flags) to the corresponding dictionary
@@ -358,12 +368,19 @@ open class TerminalView: NSView, NSTextInputClient, NSUserInterfaceValidations, 
         // A PTY chunk may scroll thousands of lines. Preserve the model and
         // delegate events while applying AppKit scrollbar geometry only once,
         // after selection restoration and the complete chunk have settled.
+        if outputUpdateDepth == 0,coalesceOutputCallbacks {
+            ownsOutputCallbackBatch = terminal.beginCoalescingOutputCallbacks()
+        }
         outputUpdateDepth += 1
     }
     
     func suspendDisplayUpdates()
     {
         precondition(outputUpdateDepth > 0)
+        if outputUpdateDepth == 1,ownsOutputCallbackBatch {
+            ownsOutputCallbackBatch = false
+            terminal.endCoalescingOutputCallbacks()
+        }
         outputUpdateDepth -= 1
         if outputUpdateDepth == 0 && pendingScrollerUpdate {
             pendingScrollerUpdate = false
@@ -771,11 +788,14 @@ open class TerminalView: NSView, NSTextInputClient, NSUserInterfaceValidations, 
                 })
             }
         }
-        for name in [NSApplication.didHideNotification,NSApplication.didUnhideNotification] {
+        for name in [NSApplication.didHideNotification,NSApplication.didUnhideNotification,NSApplication.didChangeScreenParametersNotification] {
             metalLifecycleObservers.append(center.addObserver(forName:name,object:NSApp,queue:.main) { [weak self] _ in self?.refreshMetalVisibility() })
         }
     }
     private func refreshMetalVisibility() {
+        if #available(macOS 12.0, *) {
+            outputDisplayIntervalNanoseconds = Self.outputDisplayInterval(maximumFramesPerSecond:window?.screen?.maximumFramesPerSecond ?? 60)
+        }
         let state = MetalVisibilityState(attached:window != nil,visible:window?.isVisible ?? false,
             occluded:!(window?.occlusionState.contains(.visible) ?? false),miniaturized:window?.isMiniaturized ?? false,
             hidden:isHiddenOrHasHiddenAncestor,applicationHidden:NSApp?.isHidden ?? false,scale:backingScaleFactor(),

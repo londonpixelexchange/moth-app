@@ -348,6 +348,38 @@ open class Terminal {
      * Returns the active buffer (either the normal buffer or the alternative buffer)
      */
     public private(set) var buffer: Buffer
+    private var coalescingOutputCallbacks = false
+    private var deferredScrollCallback = false
+    private var deferredLineFeedCallback = false
+    var allowsBatchedCSI: Bool { coalescingOutputCallbacks }
+
+    func applyBatchedCSI(kind: Int,first: Int,second: Int,third: Int) -> Bool {
+        guard coalescingOutputCallbacks else { return false }
+        if kind == 72 {
+            setCursor(col:max(1,second)-1,row:max(1,first)-1)
+            return true
+        }
+        guard let attribute = FastCSI(end:0,kind:kind,first:first,second:second,third:third).applyingColor(to:curAttr) else { return false }
+        curAttr = attribute
+        return true
+    }
+
+    /// Opt-in frontends can observe the completed chunk instead of every
+    /// intermediate line. Ordinary model delegates retain exact callbacks.
+    func beginCoalescingOutputCallbacks() -> Bool {
+        guard !coalescingOutputCallbacks else { return false }
+        coalescingOutputCallbacks = true
+        deferredScrollCallback = false;deferredLineFeedCallback = false
+        return true
+    }
+
+    func endCoalescingOutputCallbacks() {
+        let scrolled = deferredScrollCallback,lineFeed = deferredLineFeedCallback
+        coalescingOutputCallbacks = false
+        deferredScrollCallback = false;deferredLineFeedCallback = false
+        if scrolled { tdel?.scrolled(source:self,yDisp:buffer.yDisp) }
+        if lineFeed { tdel?.linefeed(source:self) }
+    }
 
     private let synchronizedOutputTimeoutSeconds: TimeInterval = 1.0
     private var synchronizedOutputActive: Bool = false
@@ -442,10 +474,29 @@ open class Terminal {
     var kittyGraphicsState = KittyGraphicsState()
     var kittyPlacementContext: KittyPlacementContext?
     
-    var refreshStart = Int.max
-    var refreshEnd = -1
-    var scrollInvariantRefreshStart = Int.max
-    var scrollInvariantRefreshEnd = -1
+    private struct RefreshDamage {
+        var first = Int.max,last = -1,absoluteFirst = Int.max,absoluteLast = -1
+        // One scoped mutable borrow covers these related bounds. No callback
+        // or model mutation occurs while that borrow is held.
+        mutating func includeRows(_ first: Int,_ second: Int,base: Int) {
+            include(first,effectiveY:base+first);include(second,effectiveY:base+second)
+        }
+        @inline(__always) mutating func include(_ y: Int,effectiveY: Int) {
+            if effectiveY >= 0 {
+                if effectiveY < absoluteFirst { absoluteFirst = effectiveY }
+                if effectiveY > absoluteLast { absoluteLast = effectiveY }
+            }
+            if y >= 0 {
+                if y < first { first = y }
+                if y > last { last = y }
+            }
+        }
+    }
+    private var refreshDamage = RefreshDamage()
+    var refreshStart: Int { get { refreshDamage.first } set { refreshDamage.first = newValue } }
+    var refreshEnd: Int { get { refreshDamage.last } set { refreshDamage.last = newValue } }
+    var scrollInvariantRefreshStart: Int { get { refreshDamage.absoluteFirst } set { refreshDamage.absoluteFirst = newValue } }
+    var scrollInvariantRefreshEnd: Int { get { refreshDamage.absoluteLast } set { refreshDamage.absoluteLast = newValue } }
     var userScrolling = false
     var lineFeedMode = false
     
@@ -958,9 +1009,7 @@ open class Terminal {
                 self.log ("SwiftTerm: Unknown APC code: \(code)")
             }
         }
-        parser.printHandler = { [unowned self] slice in handlePrint (slice) }
-        parser.asciiPrintHandler = { [unowned self] slice in handleASCII(slice) }
-        parser.printStateReset = { [unowned self] in printStateReset() }
+        parser.setTerminalPrintHandlers(self)
 
         parser.errorHandler = { [unowned self] state in
             self.log ("SwiftTerm: Parsing error, state: \(state)")
@@ -1195,14 +1244,181 @@ open class Terminal {
     // TODO: was this unused
     var lastBufferCol: Int = 0
     
+    /// Consume complete, fitting CRLF rows once history has reached its steady
+    /// state. No delegate can observe intermediate rows in an output batch.
+    /// Other modes and incomplete input stay on the ordinary parser path.
+    struct ASCIIRowContext {
+        let buffer: Buffer
+        let cols: Int,rows: Int,base: Int
+    }
+
+    func asciiRowContext() -> ASCIIRowContext? {
+        let buffer = self.buffer
+        guard coalescingOutputCallbacks,charset == nil,readingBuffer.putbackBuffer.isEmpty,
+              !marginMode,!insertMode,!userScrolling,!buffer.hasAnyImages,
+              buffer.marginLeft <= 0,buffer.marginRight >= 0,
+              buffer.x == 0,buffer.y == rows-1,buffer.scrollTop == 0,
+              buffer.scrollBottom == rows-1,buffer.hasScrollback,buffer.lines.isFull,
+              buffer.yBase+rows == buffer.lines.count else { return nil }
+        return ASCIIRowContext(buffer:buffer,cols:cols,rows:rows,base:buffer.yBase)
+    }
+
+    func consumeASCIIRows(_ data: ArraySlice<UInt8>,from start: Int,firstEnd: Int? = nil) -> Int {
+        guard let context = asciiRowContext() else { return start }
+        return consumeASCIIRows(data,from:start,firstEnd:firstEnd,context:context)
+    }
+
+    func consumeASCIIRows(_ data: ArraySlice<UInt8>,from start: Int,firstEnd: Int?,context: borrowing ASCIIRowContext) -> Int {
+        let buffer = context.buffer,cols = context.cols,rows = context.rows,base = context.base
+        let attribute = curAttr,blank = eraseAttr()
+        let result = buffer.lines.consumeASCIIRows(data,from:start,firstEnd:firstEnd,cols:cols,attribute:attribute,blank:blank)
+        let consumed = result.rows
+        if consumed > 0 {
+            buffer.lastBufferStorage = (base+rows-1,result.lastColumn,cols,rows)
+            buffer.linesTop += consumed
+            buffer.yDisp = base
+            updateScrollRange(borrowing:buffer)
+            // Printing dirties the bottom row in scroll-invariant coordinates.
+            updateRange(borrowing:buffer,rows-1)
+            deferredScrollCallback = true;deferredLineFeedCallback = true
+        }
+        return result.end
+    }
+
+    func consumeColoredASCIIRows(_ data: ArraySlice<UInt8>,from start: Int,firstCSI: FastCSI) -> Int {
+        guard data.endIndex-start >= 512,let context = asciiRowContext() else { return start }
+        let buffer = context.buffer,base = context.base,rows = context.rows,cols = context.cols
+        let result = buffer.lines.consumeColoredASCIIRows(data,from:start,firstCSI:firstCSI,cols:cols,
+                                                        attribute:curAttr,blank:CharData.defaultAttr)
+        guard result.rows > 0 else { return start }
+        curAttr = CharData.defaultAttr
+        buffer.lastBufferStorage = (base+rows-1,result.lastColumn,cols,rows)
+        buffer.linesTop += result.rows;buffer.yDisp = base
+        updateScrollRange(borrowing:buffer);updateRange(borrowing:buffer,rows-1)
+        deferredScrollCallback = true;deferredLineFeedCallback = true
+        return result.end
+    }
+
+    /// Complete ordinary UTF-8 rows share the same bounded decoder and cell
+    /// writer as the scalar reader. Only their row/scroll bookkeeping batches.
+    /// A mixed-script row need not first allocate separate ASCII storage for
+    /// its leading text. The established row writer owns decoding and all
+    /// fallback boundaries; this transaction never wraps or calls a delegate.
+    func consumeOrdinaryPrefix(_ data: ArraySlice<UInt8>,from start: Int,asciiEnd: Int) -> Int {
+        guard coalescingOutputCallbacks,ordinaryUnicodeRunsEnabled,charset == nil,readingBuffer.putbackBuffer.isEmpty else { return start }
+        let buffer = self.buffer
+        guard let context = buffer.ordinaryRunContext() else { return start }
+        let result = data.withUnsafeBufferPointer {
+            buffer.insertOrdinaryUTF8(UnsafeBufferPointer(rebasing:$0[(start-data.startIndex)...]),
+                                      attribute:curAttr,cache:&scalarPrintCache,context:context)
+        }
+        guard case .written(let written) = result else { return start }
+        let end = start+written.bytes
+        // The ordinary path writes the ASCII prefix and following Unicode in
+        // two row mutations. Preserve its revision count for frozen captures.
+        if end > asciiEnd { context.line.recordSkippedASCIIWrites(1) }
+        updateRange(borrowing:buffer,buffer.y)
+        return end
+    }
+
+    func consumeOrdinaryRows(_ data: ArraySlice<UInt8>,from start: Int) -> Int {
+        guard coalescingOutputCallbacks,ordinaryUnicodeRunsEnabled else { return start }
+        let buffer = self.buffer,cols = self.cols,rows = self.rows
+        guard charset == nil,readingBuffer.putbackBuffer.isEmpty,!marginMode,!insertMode,
+              !userScrolling,!buffer.hasAnyImages,buffer.x == 0,buffer.y == rows-1,
+              buffer.scrollTop == 0,buffer.scrollBottom == rows-1,buffer.marginLeft <= 0,buffer.marginRight >= 0,buffer.hasScrollback,
+              buffer.lines.isFull,buffer.yBase+rows == buffer.lines.count,buffer.yDisp == buffer.yBase else { return start }
+        let base = buffer.yBase,last = buffer.lastBufferStorage
+        if last.cols == cols && last.rows == rows {
+            guard last.y >= 0,last.y < buffer.lines.count else { return start }
+            let previous = buffer.lines[last.y][max(0,min(last.x,cols-1))]
+            if previous.code == 0x200d || (previous.code > Int32(CharData.maxRune) && getCharacter(for:previous).unicodeScalars.last?.value == 0x200d) { return start }
+        }
+        guard let continuation = buffer.ordinaryRunContext()?.continuation else { return start }
+        let attribute = curAttr,blank = eraseAttr()
+        let result = data.withUnsafeBufferPointer {
+            buffer.lines.consumeOrdinaryRows(UnsafeBufferPointer(rebasing:$0[(start-data.startIndex)...]),
+                                             cols:cols,attribute:attribute,continuation:continuation,blank:blank,cache:&scalarPrintCache)
+        }
+        guard result.bytes > 0 else { return start }
+        buffer.x = result.columns
+        buffer.lastBufferStorage = (base+rows-1,result.lastColumn,cols,rows)
+        if result.rows > 0 {
+            buffer.linesTop += result.rows;buffer.yDisp = base
+            updateScrollRange(borrowing:buffer)
+            deferredScrollCallback = true;deferredLineFeedCallback = true
+        }
+        updateRange(borrowing:buffer,rows-1)
+        return start+result.bytes
+    }
+
+    @inline(never)
+    func consumeColoredPositionedPrefixes(_ data: ArraySlice<UInt8>,from start: Int,row: Int,column: Int,lastCSI: FastCSI) -> (end: Int,lastCSI: FastCSI)? {
+        guard coalescingOutputCallbacks,charset == nil,readingBuffer.putbackBuffer.isEmpty,
+              !originMode,!marginMode,!insertMode,max(1,column) == 1 else { return nil }
+        let buffer = self.buffer,oldRow = buffer.y
+        guard let batch = buffer.coalesceColoredPositionedPrefixes(data,from:start,firstRow:max(1,row)-1,
+                                  attribute:curAttr,lastCSI:lastCSI,columns:cols) else { return nil }
+        curAttr = batch.attribute
+        refreshDamage.includeRows(oldRow,batch.first,base:buffer._yDisp)
+        updateRange(borrowing:buffer,batch.last)
+        return (batch.end,batch.lastCSI)
+    }
+
+    func consumePositionedASCIIAndErase(_ data: ArraySlice<UInt8>,from start: Int,row: Int,column: Int) -> Int {
+        guard coalescingOutputCallbacks,charset == nil,readingBuffer.putbackBuffer.isEmpty,
+              !originMode,!marginMode,!insertMode else { return start }
+        let buffer = self.buffer
+        guard !buffer.hasAnyImages else { return start }
+        let row = max(1,row)-1,column = max(1,column)-1
+        guard row < rows,column < cols else { return start }
+        let textEnd = data.withUnsafeBufferPointer {
+            data.startIndex+EscapeSequenceParser.printableASCIIEnd($0,from:start-data.startIndex)
+        }
+        guard textEnd > start,textEnd+2 < data.endIndex,data[textEnd] == 0x1b,data[textEnd+1] == 0x5b else { return start }
+        let end: Int
+        if data[textEnd+2] == 0x4b { end = textEnd+3 }
+        else if data[textEnd+2] == 0x30,textEnd+3 < data.endIndex,data[textEnd+3] == 0x4b { end = textEnd+4 }
+        else { return start }
+        let oldRow = buffer.y
+        if column == 0,let batch = buffer.coalescePositionedASCIIRows(data,firstStart:start,firstTextEnd:textEnd,firstEnd:end,
+                                    firstRow:row,attribute:curAttr,eraseAttribute:eraseAttr(),columns:cols) {
+            refreshDamage.includeRows(oldRow,batch.first,base:buffer._yDisp)
+            updateRange(borrowing:buffer,batch.last)
+            return batch.end
+        }
+        guard buffer.positionWriteASCIIAndEraseTail(data[start..<textEnd],column:column,row:row,
+                    attribute:curAttr,eraseAttribute:eraseAttr(),columns:cols) else { return start }
+        refreshDamage.includeRows(oldRow,row,base:buffer._yDisp)
+        return end
+    }
+
+    /// A fitting TUI write followed by ordinary EL0 shares the same row and
+    /// damage mark. Complex modes keep their established command paths.
+    func handleASCIIAndEraseTail(_ data: ArraySlice<UInt8>) -> Bool {
+        guard coalescingOutputCallbacks,charset == nil,readingBuffer.putbackBuffer.isEmpty,
+              !marginMode,!insertMode else { return false }
+        let buffer = self.buffer
+        guard !buffer.hasAnyImages,
+              buffer.insertFittingASCIIAndEraseTail(data,attribute:curAttr,eraseAttribute:eraseAttr(),columns:cols) else { return false }
+        updateRange(borrowing:buffer,buffer.y)
+        return true
+    }
+
     /// The parser has checked the entire span already. Keep the ordinary path
     /// whenever it must finish UTF-8 bytes or apply a designated character set.
-    private func handleASCII(_ data: ArraySlice<UInt8>) {
+    func handleASCII(_ data: ArraySlice<UInt8>) {
         guard charset == nil,readingBuffer.putbackBuffer.isEmpty else {
             handlePrint(data)
             return
         }
         let buffer = self.buffer
+        // Fitting text cannot scroll or change rows. Its final row damage is
+        // identical to marking the same row both before and after the write.
+        if buffer.insertFittingASCII(data,attribute:curAttr) {
+            updateRange(borrowing:buffer,buffer.y)
+            return
+        }
         updateRange(borrowing:buffer,buffer.y)
         buffer.insertASCII(data,attribute:curAttr)
         updateRange(borrowing:buffer,buffer.y)
@@ -1617,7 +1833,7 @@ open class Terminal {
             buffer.x = 0
         }
     }
-    
+
     //
     // Horizontal tab (control-i)
     //
@@ -2189,14 +2405,22 @@ open class Terminal {
      * Restrict cursor to viewport size / scroll margin (origin mode)
      * - Parameter limitCols: by default it is true, but the reverseWraparound mechanism in Backspace needs `x` to go beyond.
      */
-    func restrictCursor(_ limitCols: Bool = true)
-    {
+    func restrictCursor(_ limitCols: Bool = true) {
+        let buffer = self.buffer
+        restrictCursor(borrowing:buffer,limitCols:limitCols)
+    }
+
+    private func restrictCursor(borrowing buffer: borrowing Buffer,limitCols: Bool = true) {
         buffer.y = originMode
-            ? min (buffer.scrollBottom, max (buffer.scrollTop, buffer.y))
-            : min (rows - 1, max (0, buffer.y))
-        
-        buffer.x = min(buffer.currentLineColumns - (limitCols ? 1 : 0), max(0, buffer.x))
-        updateRange(buffer.y)
+            ? min(buffer.scrollBottom,max(buffer.scrollTop,buffer.y))
+            : min(rows-1,max(0,buffer.y))
+        // Column zero fits every positive-width row, including double-width
+        // rows. Other columns still use the destination row's actual width.
+        let x = buffer.x
+        if x != 0 || buffer.cols <= 0 {
+            buffer.x = min(buffer.currentLineColumns-(limitCols ? 1:0),max(0,x))
+        }
+        updateRange(borrowing:buffer,buffer.y)
     }
 
     //
@@ -2210,7 +2434,22 @@ open class Terminal {
     
     func setCursor (col: Int, row: Int)
     {
-        updateRange(buffer.y)
+        let buffer = self.buffer
+        updateRange(borrowing:buffer,buffer.y)
+        if col >= 0,row >= 0 {
+            let column = col + (originMode && usingMargins() ? buffer.marginLeft : 0)
+            let destination = row + (originMode ? buffer.scrollTop : 0)
+            if column >= 0,destination >= 0 {
+                let boundedRow = originMode
+                    ? min(buffer.scrollBottom,max(buffer.scrollTop,destination))
+                    : min(rows-1,destination)
+                if destination == boundedRow {
+                    buffer.positionCursor(column:column,row:boundedRow)
+                    updateRange(borrowing:buffer,boundedRow)
+                    return
+                }
+            }
+        }
         if originMode {
             buffer.x = col + (usingMargins () ? buffer.marginLeft : 0)
             buffer.y = buffer.scrollTop + row
@@ -2218,7 +2457,7 @@ open class Terminal {
             buffer.x = col
             buffer.y = row
         }
-        restrictCursor ()
+        restrictCursor(borrowing:buffer)
     }
 
     //
@@ -4873,52 +5112,14 @@ open class Terminal {
      * Scrolling tells if this was just issued as part of scrolling which we don't register for the
      * scroll-invariant update ranges.
      */
-    func updateRange (_ y: Int, scrolling: Bool = false)
-    {        
-        if !scrolling {
-            let effectiveY = buffer._yDisp + y
-            if effectiveY >= 0 {
-                if effectiveY < scrollInvariantRefreshStart {
-                    scrollInvariantRefreshStart = effectiveY
-                }
-                if effectiveY > scrollInvariantRefreshEnd {
-                    scrollInvariantRefreshEnd = effectiveY
-                }
-            }
-        }
-        
-        if y >= 0 {
-            if y < refreshStart {
-                refreshStart = y
-            }
-            if y > refreshEnd {
-                refreshEnd = y
-            }
-        }
+    func updateRange (_ y: Int, scrolling: Bool = false) {
+        let effectiveY = scrolling ? -1 : buffer._yDisp+y
+        refreshDamage.include(y,effectiveY:effectiveY)
     }
 
-    func updateRange (borrowing buffer: borrowing Buffer, _ y: Int, scrolling: Bool = false)
-    {
-        if !scrolling {
-            let effectiveY = buffer._yDisp + y
-            if effectiveY >= 0 {
-                if effectiveY < scrollInvariantRefreshStart {
-                    scrollInvariantRefreshStart = effectiveY
-                }
-                if effectiveY > scrollInvariantRefreshEnd {
-                    scrollInvariantRefreshEnd = effectiveY
-                }
-            }
-        }
-
-        if y >= 0 {
-            if y < refreshStart {
-                refreshStart = y
-            }
-            if y > refreshEnd {
-                refreshEnd = y
-            }
-        }
+    func updateRange (borrowing buffer: borrowing Buffer, _ y: Int, scrolling: Bool = false) {
+        let effectiveY = scrolling ? -1 : buffer._yDisp+y
+        refreshDamage.include(y,effectiveY:effectiveY)
     }
 
     func updateRange (startLine: Int, endLine: Int, scrolling: Bool = false)
@@ -4962,7 +5163,7 @@ open class Terminal {
      */
     public func garbageCollectPayload() {
         // stop right away if there is nothing to collect
-        if TinyAtom.lastCollected == TinyAtom.lastUsed {
+        if !TinyAtom.hasUncollectedAtoms {
             return
         }
         
@@ -4977,15 +5178,7 @@ open class Terminal {
         
         // since we create atoms in order we expect them to run out of use
         // in order as well and stop with first atom that is still in use
-        for code in UInt16(TinyAtom.lastCollected + 1)...UInt16(TinyAtom.lastUsed) {
-            if used.contains(code) {
-                // code still in use
-                break
-            }
-            
-            TinyAtom.lastCollected = Int(code)
-            TinyAtom.release(code: code)
-        }
+        TinyAtom.collectUnusedPrefix(retaining:used)
     }
     
     /**
@@ -5275,12 +5468,14 @@ open class Terminal {
          *
          * @event scroll
          */
-        tdel?.scrolled(source: self, yDisp: buffer.yDisp)
+        if coalescingOutputCallbacks { deferredScrollCallback = true }
+        else { tdel?.scrolled(source: self, yDisp: buffer.yDisp) }
     }
         
     public func emitLineFeed ()
     {
-        tdel?.linefeed(source: self)
+        if coalescingOutputCallbacks { deferredLineFeedCallback = true }
+        else { tdel?.linefeed(source: self) }
     }
     
     //

@@ -6,7 +6,8 @@ import AppKit
 import SwiftTerm
 import Darwin
 
-/// Owns only the local connection. The independent helper owns the shell and PTY.
+/// Owns the connection and an optional input lease. The independent helper
+/// owns the shell, PTY output reader and recovery journal.
 final class SessionConnection {
     /// Every operation pins this immutable owner before dropping the state
     /// lock. Retiring a connection cannot close/reuse an in-flight descriptor.
@@ -14,8 +15,10 @@ final class SessionConnection {
         let fd: Int32
         init?(adopting fd: Int32) {
             let flags = fcntl(fd,F_GETFD)
+            let ioFlags = fcntl(fd,F_GETFL)
             var one: Int32 = 1
-            guard flags >= 0,fcntl(fd,F_SETFD,flags | FD_CLOEXEC) == 0,
+            guard flags >= 0,ioFlags >= 0,fcntl(fd,F_SETFD,flags | FD_CLOEXEC) == 0,
+                  fcntl(fd,F_SETFL,ioFlags | O_NONBLOCK) == 0,
                   setsockopt(fd,SOL_SOCKET,SO_NOSIGPIPE,&one,socklen_t(MemoryLayout<Int32>.size)) == 0 else {
                 Darwin.close(fd);return nil
             }
@@ -23,9 +26,20 @@ final class SessionConnection {
         }
         deinit { Darwin.close(fd) }
     }
+    private final class InputHandle {
+        let fd: Int32
+        init?(adopting fd: Int32) {
+            let flags = fcntl(fd,F_GETFL)
+            guard isatty(fd) == 1,flags >= 0,flags & O_NONBLOCK != 0,
+                  fcntl(fd,F_SETFD,FD_CLOEXEC) == 0 else { Darwin.close(fd);return nil }
+            self.fd = fd
+        }
+        deinit { Darwin.close(fd) }
+    }
     private struct WriteFrame {
         let type: UInt8
         let data: Data
+        var wireOffset: UInt32 = 0
         var acknowledgement: UInt64? {
             guard type == UInt8(ascii:"A"),data.count == 8 else { return nil }
             return data.reduce(UInt64(0)) { ($0 << 8) | UInt64($1) }
@@ -37,6 +51,11 @@ final class SessionConnection {
     private let writeGroup = DispatchGroup()
     private let lock = NSLock()
     private var descriptor: SocketHandle?
+    private var inputDescriptor: InputHandle?
+    private let directInputEnabled: Bool
+    private var inputOrderVersion: UInt64 = 0
+    private var inputHandoffPending = false
+    private var directInputWrites: UInt64 = 0
     private var connected = true
     private var acceptingWrites = true
     private var readerStarted = false
@@ -49,8 +68,10 @@ final class SessionConnection {
     private var scheduledWriteDrains: UInt64 = 0
     private var mergedAcknowledgements: UInt64 = 0
     var received: ((UInt8,Data) -> Void)?
+    var receivedOutput: ((UInt8,ArraySlice<UInt8>) -> Void)?
     init(id: String, socket: String) throws {
         self.id = id; self.socket = socket
+        directInputEnabled = true
         writes = DispatchQueue(label:"dev.getmoth.session.input")
         let fd = moth_session_connect(socket)
         guard fd >= 0 else { throw Configuration.invalid("This session is no longer available. Its helper may have ended, or the Mac may have restarted.") }
@@ -58,8 +79,9 @@ final class SessionConnection {
         descriptor = handle
     }
     /// The recovery probe supplies a socketpair instead of starting a helper.
-    fileprivate init(probeDescriptor: Int32,writeQueue: DispatchQueue = DispatchQueue(label:"dev.getmoth.session.input")) {
+    fileprivate init(probeDescriptor: Int32,writeQueue: DispatchQueue = DispatchQueue(label:"dev.getmoth.session.input"),directInputEnabled: Bool = false) {
         id = UUID().uuidString; socket = ""; writes = writeQueue
+        self.directInputEnabled = directInputEnabled
         descriptor = SocketHandle(adopting:probeDescriptor)
         precondition(descriptor != nil)
     }
@@ -70,19 +92,26 @@ final class SessionConnection {
         let generation = deliveryGeneration, handle = descriptor, canRead = connected
         lock.unlock()
         DispatchQueue.global(qos:.userInitiated).async { [self] in
-            // Two deliveries let socket reads overlap main-thread parsing while
-            // retaining backpressure: normally128KiB of output plus sequence
-            // prefixes, or two protocol-large bodies (at most1MiB each).
+            // Two deliveries overlap socket reads and parsing while bounding
+            // normal queued output to 512 KiB, or two legal 1 MiB frames.
             let slots = DispatchSemaphore(value:2)
             if canRead,let handle {
                 while true {
                     slots.wait()
-                    guard self.deliveryIsCurrent(generation),let (type,body) = Self.readDelivery(from:handle.fd) else { slots.signal(); break }
+                    guard self.deliveryIsCurrent(generation),let (type,body,input) = Self.readArrayDelivery(from:handle.fd,waitForBytes:true) else { slots.signal(); break }
                     DispatchQueue.main.async { [self] in
                         defer { slots.signal() }
                         // Never hold the lock through a callback: it can send,
                         // stop the helper, or detach this very connection.
-                        if self.deliveryIsCurrent(generation) { self.received?(type,body) }
+                        if self.deliveryIsCurrent(generation) {
+                            if type == UInt8(ascii:"F"),body.count == 8,let input {
+                                self.acceptInput(input,nonce:body.reduce(UInt64(0)) { ($0 << 8) | UInt64($1) })
+                                return
+                            }
+                            if (type == UInt8(ascii:"O") || type == UInt8(ascii:"P")),let output = self.receivedOutput {
+                                output(type,body[...])
+                            } else { self.received?(type,Data(body)) }
+                        }
                     }
                 }
             }
@@ -104,23 +133,41 @@ final class SessionConnection {
         lock.lock(); defer { lock.unlock() }
         return generation == deliveryGeneration
     }
-    fileprivate static func readDelivery(from fd: Int32) -> (UInt8,Data)? {
-        func readExactly(_ count: Int) -> Data? {
-            var data = Data(count:count), offset = 0
-            while offset < count {
-                let n = data.withUnsafeMutableBytes { Darwin.read(fd,$0.baseAddress!.advanced(by:offset),count-offset) }
-                if n < 0 && errno == EINTR { continue }
-                guard n > 0 else { return nil }; offset += n
+    fileprivate static func readDelivery(from fd: Int32,waitForBytes: Bool = false) -> (UInt8,Data)? {
+        guard let (type,bytes,_) = readArrayDelivery(from:fd,waitForBytes:waitForBytes) else { return nil }
+        return (type,Data(bytes))
+    }
+    private static func readArrayDelivery(from fd: Int32,waitForBytes: Bool) -> (UInt8,[UInt8],InputHandle?)? {
+        func readExactly(_ count: Int) -> [UInt8]? {
+            var complete = false
+            let data = [UInt8](unsafeUninitializedCapacity:count) { buffer,initialized in
+                initialized = 0
+                var offset = 0
+                while offset < count {
+                    let n = Darwin.read(fd,buffer.baseAddress!.advanced(by:offset),count-offset)
+                    if n < 0 && errno == EINTR { continue }
+                    if n < 0,(errno == EAGAIN || errno == EWOULDBLOCK),waitForBytes {
+                        var event = pollfd(fd:fd,events:Int16(POLLIN),revents:0)
+                        var ready: Int32
+                        repeat { ready = poll(&event,1,-1) } while ready < 0 && errno == EINTR
+                        if ready > 0 { continue }
+                    }
+                    guard n > 0 else { return };offset += n
+                }
+                initialized = count;complete = true
             }
-            return data
+            return complete ? data:nil
         }
-        guard var header = readExactly(5) else { return nil }
+        var header = [UInt8](repeating:0,count:5),passed: Int32 = -1
+        guard header.withUnsafeMutableBufferPointer({ moth_session_receive_header(fd,$0.baseAddress,&passed,waitForBytes ? 1:0) }) == 0 else { return nil }
+        let input = passed >= 0 ? InputHandle(adopting:passed):nil
+        guard passed < 0 || input != nil else { return nil }
         let type = header[0], count = header.dropFirst().reduce(0) { ($0 << 8) | Int($1) }
-        guard count <= 1024*1024,var body = count == 0 ? Data() : readExactly(count) else { return nil }
+        guard count <= 1024*1024,var body = count == 0 ? [] : readExactly(count) else { return nil }
         // Acknowledgements are cumulative. Consecutive output frames can share
         // one delivery using the last sequence, without changing the journal.
         // A larger first frame remains valid under the existing protocol limit.
-        let batchLimit = 64*1024
+        let batchLimit = 256*1024
         if type == UInt8(ascii:"O"),body.count >= 8,body.count < batchLimit {
             for _ in 1..<64 {
                 // Never wait for another frame: peek without consuming, then
@@ -139,17 +186,35 @@ final class SessionConnection {
                 body.append(contentsOf:frame.dropFirst(13))
             }
         }
-        return (type,body)
+        return (type,body,type == UInt8(ascii:"F") ? input:nil)
     }
     func send(_ type: UInt8, _ data: Data = Data()) {
         if type == UInt8(ascii:"I"),data.count > 65536 {
             for offset in stride(from:0,to:data.count,by:65536) { send(type,Data(data[offset..<min(offset+65536,data.count)])) }; return
         }
-        let frame = WriteFrame(type:type,data:data)
+        var frame = WriteFrame(type:type,data:data)
         var activation: (SocketHandle,UInt64)?
         var deferred: UInt64?
         lock.lock()
         guard connected,acceptingWrites,descriptor != nil else { lock.unlock();return }
+        let ordered = type == UInt8(ascii:"I") || type == UInt8(ascii:"R")
+        if ordered { inputOrderVersion &+= 1 }
+        var attemptedDirect = false
+        if type == UInt8(ascii:"I"),data.count <= 4096,let inputDescriptor {
+            // A live grant proves no earlier input/resize is queued. ACKs
+            // only advance the output replay frontier, so need not delay input.
+            attemptedDirect = true
+            let sent = data.withUnsafeBytes { Darwin.write(inputDescriptor.fd,$0.baseAddress,$0.count) }
+            if sent == data.count { directInputWrites &+= 1;lock.unlock();return }
+            if sent > 0 { frame = WriteFrame(type:type,data:Data(data.dropFirst(sent))) }
+        }
+        if type == UInt8(ascii:"I"),data.count <= 4096,!writerRunning,
+           !attemptedDirect,pendingWriteHead == pendingWrites.count,let descriptor {
+            let sent = data.withUnsafeBytes { moth_session_try_send(descriptor.fd,type,$0.baseAddress,UInt32(data.count)) }
+            if sent == data.count+5 { lock.unlock();return }
+            frame.wireOffset = UInt32(max(0,sent))
+        }
+        if type != UInt8(ascii:"A") { inputDescriptor = nil }
         if let sequence = frame.acknowledgement,pendingWriteHead < pendingWrites.count,
            let last = pendingWrites.last!,let previous = last.acknowledgement {
             // ACKs are cumulative. Never modify the active frame or cross an
@@ -157,6 +222,7 @@ final class SessionConnection {
             if sequence > previous { pendingWrites[pendingWrites.count-1] = frame }
             mergedAcknowledgements &+= 1
         } else { pendingWrites.append(frame) }
+        if ordered,directInputEnabled,!inputHandoffPending { requestInputLocked() }
         if !writerRunning {
             if frame.acknowledgement != nil {
                 if !writerKickPending {
@@ -172,6 +238,26 @@ final class SessionConnection {
             // Trickle ACKs wait one main turn, never a timer or polling gap.
             DispatchQueue.main.async { [self] in activateDeferredWriter(deferred) }
         }
+    }
+    /// Queue the barrier behind every preceding input/resize frame. Older
+    /// helpers ignore this optional request and retain the ordinary path.
+    private func requestInputLocked() {
+        var nonce = inputOrderVersion.bigEndian
+        pendingWrites.append(WriteFrame(type:UInt8(ascii:"F"),data:withUnsafeBytes(of:&nonce) { Data($0) }))
+        inputHandoffPending = true
+    }
+    private func acceptInput(_ input: InputHandle,nonce: UInt64) {
+        lock.lock()
+        guard connected,acceptingWrites,inputHandoffPending else { lock.unlock();return }
+        inputHandoffPending = false
+        var activation: (SocketHandle,UInt64)?
+        if nonce == inputOrderVersion { inputDescriptor = input }
+        else {
+            requestInputLocked()
+            if !writerRunning { activation = activateWriterLocked() }
+        }
+        lock.unlock()
+        if let activation { launchWriter(activation.0,generation:activation.1) }
     }
     /// Called with lock held; dispatch and socket I/O happen after unlocking.
     private func activateWriterLocked() -> (SocketHandle,UInt64)? {
@@ -206,7 +292,7 @@ final class SessionConnection {
                 pendingWrites.removeFirst(pendingWriteHead);pendingWriteHead = 0
             }
             lock.unlock()
-            let result = frame.data.withUnsafeBytes { moth_session_send(handle.fd,frame.type,$0.baseAddress,UInt32(frame.data.count)) }
+            let result = frame.data.withUnsafeBytes { moth_session_send_from(handle.fd,frame.type,$0.baseAddress,UInt32(frame.data.count),frame.wireOffset) }
             if result != 0 {
                 lock.lock()
                 acceptingWrites = false;writerRunning = false
@@ -229,16 +315,21 @@ final class SessionConnection {
     private func retire(invalidateDeliveries: Bool) -> (SocketHandle?,Bool) {
         lock.lock()
         if invalidateDeliveries { deliveryGeneration &+= 1 }
-        let wasConnected = connected,retired = descriptor
+        let wasConnected = connected,retired = descriptor,retiredInput = inputDescriptor
         connected = false;acceptingWrites = false;descriptor = nil
+        inputDescriptor = nil;inputHandoffPending = false
         let discarded = discardPendingWritesLocked()
         lock.unlock()
-        withExtendedLifetime(discarded) {}
+        withExtendedLifetime((discarded,retiredInput)) {}
         return (retired,wasConnected)
     }
     fileprivate var writeProbeState: (pending: Int,active: Bool,drains: UInt64,merged: UInt64) {
         lock.lock();defer { lock.unlock() }
         return (pendingWrites.count-pendingWriteHead,writerRunning,scheduledWriteDrains,mergedAcknowledgements)
+    }
+    fileprivate var inputProbeState: (direct: Bool,writes: UInt64,pending: Bool) {
+        lock.lock();defer { lock.unlock() }
+        return (inputDescriptor != nil,directInputWrites,inputHandoffPending)
     }
     fileprivate func waitForWriteDrain(timeout: DispatchTime) -> Bool {
         writeGroup.wait(timeout:timeout) == .success
@@ -266,7 +357,6 @@ enum SessionRecovery {
     static var externalBenchmarkRecovery: Bool {
         CommandLine.arguments.contains("--external-benchmark") &&
         CommandLine.arguments.contains("--benchmark-session-recovery") &&
-        !CommandLine.arguments.contains("--self-test") &&
         ProcessInfo.processInfo.environment["MOTH_CONFIG_PATH"] != nil
     }
     static var enabled: Bool {
@@ -314,7 +404,7 @@ enum SessionRecovery {
         let url = try recordURL(id)
         try JSONEncoder().encode(record).write(to:url,options:.atomic)
         try FileManager.default.setAttributes([.posixPermissions:0o600],ofItemAtPath:url.path)
-        let helper = Process(); helper.executableURL = Bundle.main.executableURL
+        let helper = Process(); helper.executableURL = Bundle.main.url(forAuxiliaryExecutable:"MothSessionBroker") ?? Bundle.main.executableURL
         helper.arguments = ["--session-broker",socket,String(rows),String(cols),shell]+args
         helper.environment = environment; helper.currentDirectoryURL = URL(fileURLWithPath:cwd)
         helper.standardInput = FileHandle.nullDevice; helper.standardOutput = FileHandle.nullDevice; helper.standardError = FileHandle.nullDevice
@@ -404,6 +494,17 @@ extension ShellView {
             var values = [UInt32(rows).bigEndian,UInt32(cols).bigEndian,UInt32(size.ws_xpixel).bigEndian,UInt32(size.ws_ypixel).bigEndian]
             let data = values.withUnsafeMutableBytes { Data($0) }; connection?.send(UInt8(ascii:"R"),data)
         },terminate:{ [weak connection] in connection?.end() })
+        // The socket reader owns these bytes through the main-thread callback.
+        // Feed a slice directly instead of copying a Data payload into an array.
+        let output: (UInt8,ArraySlice<UInt8>) -> Void = { [weak self,weak connection] type,bytes in
+            guard let self,let connection,bytes.count >= 8 else { return }
+            self.suppressSessionReplies = type == UInt8(ascii:"P")
+            self.process.receiveExternal(data:bytes.dropFirst(8))
+            self.suppressSessionReplies = false
+            if self.replayingSession { self.replayAcknowledgement = Data(bytes.prefix(8)) }
+            else if type == UInt8(ascii:"O") { connection.send(UInt8(ascii:"A"),Data(bytes.prefix(8))) }
+        }
+        connection.receivedOutput = output
         connection.received = { [weak self,weak connection] type,data in
             guard let self,let connection else { return }
             func value(_ offset: Int) -> Int { data.dropFirst(offset).prefix(4).reduce(0) { ($0 << 8) | Int($1) } }
@@ -414,12 +515,7 @@ extension ShellView {
                 self.getTerminal().resize(cols:value(12),rows:value(8))
                 self.recoveryHistoryTruncated = value(16) != 0
             case UInt8(ascii:"O"),UInt8(ascii:"P"):
-                guard data.count >= 8 else { return }
-                self.suppressSessionReplies = type == UInt8(ascii:"P")
-                self.process.receiveExternal(data:Array(data.dropFirst(8))[...])
-                self.suppressSessionReplies = false
-                if self.replayingSession { self.replayAcknowledgement = Data(data.prefix(8)) }
-                else if type == UInt8(ascii:"O") { connection.send(UInt8(ascii:"A"),Data(data.prefix(8))) }
+                output(type,Array(data)[...])
             case UInt8(ascii:"R"):
                 if data.count == 8 || data.count == 16 { self.getTerminal().resize(cols:value(4),rows:value(0)) }
             case UInt8(ascii:"E"):
@@ -488,7 +584,7 @@ fileprivate enum SessionWritePumpProbe {
         let connection: SessionConnection
         let client: Int32
         let peer: Int32
-        init?(queue: DispatchQueue? = nil,smallBuffer: Bool = false) {
+        init?(queue: DispatchQueue? = nil,smallBuffer: Bool = false,directInput: Bool = false) {
             var sockets: [Int32] = [-1,-1]
             guard socketpair(AF_UNIX,SOCK_STREAM,0,&sockets) == 0 else { return nil }
             var one: Int32 = 1,timeout = timeval(tv_sec:1,tv_usec:0)
@@ -507,11 +603,11 @@ fileprivate enum SessionWritePumpProbe {
                 }
             }
             client = sockets[0];peer = sockets[1]
-            connection = SessionConnection(probeDescriptor:client,writeQueue:queue ?? DispatchQueue(label:"dev.getmoth.session.probe-write"))
+            connection = SessionConnection(probeDescriptor:client,writeQueue:queue ?? DispatchQueue(label:"dev.getmoth.session.probe-write"),directInputEnabled:directInput)
         }
         func close() {
             connection.detach()
-            DispatchQueue.main.sync { connection.received = nil }
+            DispatchQueue.main.sync { connection.received = nil;connection.receivedOutput = nil }
             Darwin.close(peer)
         }
     }
@@ -552,10 +648,11 @@ fileprivate enum SessionWritePumpProbe {
     private static func observe(_ fixture: Fixture) -> Trace {
         let trace = Trace(),connection = fixture.connection
         DispatchQueue.main.sync {
+            connection.receivedOutput = { type,bytes in trace.append(type,Data(bytes)) }
             connection.received = { type,body in
                 trace.append(type,body)
                 if type == UInt8(ascii:"D") {
-                    connection.received = nil;trace.disconnected.signal()
+                    connection.received = nil;connection.receivedOutput = nil;trace.disconnected.signal()
                 }
             }
         }
@@ -564,12 +661,88 @@ fileprivate enum SessionWritePumpProbe {
     static func run(completion: @escaping ([String:Bool]) -> Void) {
         DispatchQueue.global(qos:.userInitiated).async {
             var checks: [String:Bool] = [:]
+            directInputChecks(&checks)
+            inlineInputChecks(&checks)
             ackAndOrderChecks(&checks)
             blockedWriteChecks(&checks)
             leaseAndReuseChecks(&checks)
             eofAndFailureChecks(&checks)
             let result = checks
             DispatchQueue.main.async { completion(result) }
+        }
+    }
+    private static func directInputChecks(_ checks: inout [String:Bool]) {
+        checks["sessionDirectInputBypassesBlockedACK"] = false
+        checks["sessionDirectInputRejectsStaleGrant"] = false
+        checks["sessionDirectInputResumesAfterOrderedBarrier"] = false
+        var master: Int32 = -1,slave: Int32 = -1
+        guard openpty(&master,&slave,nil,nil,nil) == 0 else { return }
+        defer { Darwin.close(master);Darwin.close(slave) }
+        var attributes = termios()
+        guard tcgetattr(slave,&attributes) == 0 else { return }
+        cfmakeraw(&attributes)
+        guard tcsetattr(slave,TCSANOW,&attributes) == 0,
+              fcntl(master,F_SETFL,O_NONBLOCK) == 0,fcntl(slave,F_SETFL,O_NONBLOCK) == 0 else { return }
+        let queue = DispatchQueue(label:"dev.getmoth.session.probe-direct"),gate = DispatchSemaphore(value:0),entered = DispatchSemaphore(value:0)
+        guard let fixture = Fixture(queue:queue,directInput:true) else { return }
+        defer { gate.signal();fixture.close();queue.sync {} }
+        let connection = fixture.connection,r = UInt8(ascii:"R"),f = UInt8(ascii:"F"),i = UInt8(ascii:"I"),a = UInt8(ascii:"A")
+        let size = Data([0,0,0,31,0,0,0,93])
+        connection.send(r,size)
+        guard matches(fixture.peer,r,size),matches(fixture.peer,f,ack(1)),connection.waitForWriteDrain(timeout:.now()+1) else { return }
+        connection.start()
+        guard moth_session_send_input_handoff(fixture.peer,master,UInt64(1).bigEndian) == 0,
+              waitUntil(timeout:1,{ connection.inputProbeState.direct }) else { return }
+        queue.async { entered.signal();gate.wait() }
+        guard entered.wait(timeout:.now()+1) == .success else { return }
+        connection.send(a,ack(7))
+        guard waitUntil(timeout:1,{ connection.writeProbeState.active }) else { return }
+        connection.send(i,Data([120]))
+        var byte: UInt8 = 0
+        checks["sessionDirectInputBypassesBlockedACK"] = Darwin.read(slave,&byte,1) == 1 && byte == 120 && connection.inputProbeState.direct && connection.inputProbeState.writes == 1
+        connection.send(r,size);connection.send(i,Data([121]))
+        gate.signal()
+        guard matches(fixture.peer,a,ack(7)),matches(fixture.peer,r,size),matches(fixture.peer,f,ack(3)),matches(fixture.peer,i,Data([121])),
+              moth_session_send_input_handoff(fixture.peer,master,UInt64(3).bigEndian) == 0,
+              matches(fixture.peer,f,ack(4)) else { return }
+        checks["sessionDirectInputRejectsStaleGrant"] = !connection.inputProbeState.direct
+        byte = 121
+        guard Darwin.write(master,&byte,1) == 1,moth_session_send_input_handoff(fixture.peer,master,UInt64(4).bigEndian) == 0,
+              waitUntil(timeout:1,{ connection.inputProbeState.direct }) else { return }
+        connection.send(i,Data([122]))
+        var bytes = [UInt8](repeating:0,count:2)
+        let read = bytes.withUnsafeMutableBytes { Darwin.read(slave,$0.baseAddress,2) }
+        checks["sessionDirectInputResumesAfterOrderedBarrier"] = read == 2 && bytes == [121,122] && connection.inputProbeState.writes == 2
+    }
+    private static func inlineInputChecks(_ checks: inout [String:Bool]) {
+        let input = UInt8(ascii:"I")
+        checks["sessionSmallInputAvoidsWriterHop"] = false
+        checks["sessionPartialInlineInputPreservesFramingAndFIFO"] = false
+        do {
+            let queue = DispatchQueue(label:"dev.getmoth.session.probe-inline"),gate = DispatchSemaphore(value:0)
+            queue.async { gate.wait() }
+            defer { gate.signal();queue.sync {} }
+            if let fixture = Fixture(queue:queue) {
+                defer { fixture.close() }
+                let body = Data("immediate-input".utf8)
+                fixture.connection.send(input,body)
+                checks["sessionSmallInputAvoidsWriterHop"] = matches(fixture.peer,input,body) && fixture.connection.writeProbeState.drains == 0
+            }
+        }
+        do {
+            let queue = DispatchQueue(label:"dev.getmoth.session.probe-inline-partial"),gate = DispatchSemaphore(value:0)
+            queue.async { gate.wait() }
+            guard let fixture = Fixture(queue:queue,smallBuffer:true) else { gate.signal();return }
+            defer { fixture.close() }
+            let body = Data(repeating:65,count:4096),tail = Data("ordered-tail".utf8)
+            fixture.connection.send(input,body)
+            let available = PseudoTerminalHelpers.availableBytes(fd:fixture.peer).size
+            fixture.connection.send(input,tail)
+            gate.signal()
+            let exact = matches(fixture.peer,input,body) && matches(fixture.peer,input,tail)
+            checks["sessionPartialInlineInputPreservesFramingAndFIFO"] = available > 0 && available < body.count+5 && exact &&
+                fixture.connection.waitForWriteDrain(timeout:.now()+1)
+            queue.sync {}
         }
     }
     private static func ackAndOrderChecks(_ checks: inout [String:Bool]) {
@@ -650,7 +823,8 @@ fileprivate enum SessionWritePumpProbe {
         let queue = DispatchQueue(label:"dev.getmoth.session.probe-lease"),gate = DispatchSemaphore(value:0)
         queue.async { gate.wait() }
         if let fixture = Fixture(queue:queue) {
-            fixture.connection.send(UInt8(ascii:"I"),Data("held".utf8))
+            // Exceed the inline-send limit to exercise an outstanding drain.
+            fixture.connection.send(UInt8(ascii:"I"),Data(repeating:65,count:8192))
             fixture.connection.detach()
             let pinned = fcntl(fixture.client,F_GETFD) >= 0
             gate.signal()
@@ -832,11 +1006,11 @@ final class SessionRecoveryProbe {
                 matches(fd,o,first) && matches(fd,type,body) && matches(fd,o,second)
             }
         }
-        let thirty = Data(repeating:65,count:30000), ten = Data(repeating:66,count:10000)
-        results["sessionCombinedDeliveryStaysWithin64KiB"] = withFrames(wire(o,output(1,thirty))+wire(o,output(2,thirty))+wire(o,output(3,ten))) { fd,_ in
-            matches(fd,o,output(2,thirty+thirty)) && matches(fd,o,output(3,ten))
+        let hundred = Data(repeating:65,count:100*1024), eighty = Data(repeating:66,count:80*1024)
+        results["sessionCombinedDeliveryStaysWithin256KiB"] = withFrames(wire(o,output(1,hundred))+wire(o,output(2,hundred))+wire(o,output(3,eighty))) { fd,_ in
+            matches(fd,o,output(2,hundred+hundred)) && matches(fd,o,output(3,eighty))
         }
-        let large = output(4,Data(repeating:67,count:100000))
+        let large = output(4,Data(repeating:67,count:300*1024))
         results["sessionFirstLargeLegalFrameRemainsWhole"] = withFrames(wire(o,large)+wire(o,second)) { fd,_ in matches(fd,o,large) && matches(fd,o,second) }
         var many = Data()
         for sequence in 1...100 { many.append(wire(o,output(UInt64(sequence),Data([65])))) }
@@ -854,7 +1028,7 @@ final class SessionRecoveryProbe {
         results["sessionOversizedFrameStillRejected"] = withFrames(Data([o,0,16,0,1])) { fd,_ in SessionConnection.readDelivery(from:fd) == nil }
     }
     private func deliveryLifecycleChecks(completion: @escaping () -> Void) {
-        let names = ["sessionReadAheadStopsAtTwoOutstandingDeliveries","sessionQueuedTailSurvivesNaturalEOF","sessionReadAheadPreservesControlThenDisconnectOrder","sessionDetachSuppressesQueuedDeliveries","sessionCallbackCanSendAndDetachWithoutDeadlock"]
+        let names = ["sessionReadAheadStopsAtByteBudget","sessionQueuedTailSurvivesNaturalEOF","sessionReadAheadPreservesControlThenDisconnectOrder","sessionDetachSuppressesQueuedDeliveries","sessionCallbackCanSendAndDetachWithoutDeadlock"]
         names.forEach { results[$0] = false }
         func wire(_ type: UInt8,_ body: Data) -> Data {
             var data = Data([type]), count = UInt32(body.count).bigEndian
@@ -881,7 +1055,7 @@ final class SessionRecoveryProbe {
         }
         func readerConsumed(_ fd: Int32,leaving count: Int) -> Bool {
             // Deliberately hold the main queue until the reader has filled its
-            // two slots; a third frame must stay in the socket. This wait exists
+            // byte budget; later controls must stay in the socket. This wait exists
             // only in the probe, never in production gathering or scheduling.
             let deadline = ProcessInfo.processInfo.systemUptime+1
             repeat {
@@ -892,8 +1066,15 @@ final class SessionRecoveryProbe {
             return false
         }
         let o = UInt8(ascii:"O"), r = UInt8(ascii:"R"), x = UInt8(ascii:"X"), d = UInt8(ascii:"D")
-        let payload = Data(repeating:65,count:60000)
-        let first = wire(o,output(1,payload)), second = wire(o,output(2,payload)), third = wire(o,output(3,payload))
+        let payload = Data(repeating:65,count:50000)
+        var outputFrames = Data(),expectedOutput = Data(),expectedFirstOutput = Data()
+        for sequence in 1...9 {
+            let bytes = Data(repeating:UInt8(64+sequence),count:payload.count)
+            outputFrames.append(wire(o,output(UInt64(sequence),bytes)));expectedOutput.append(bytes)
+            if sequence <= 5 { expectedFirstOutput.append(bytes) }
+        }
+        // Five frames (250 KiB) and then four (200 KiB) fill the two
+        // outstanding deliveries. The resize and exit must remain unread.
         let resize = wire(r,Data(repeating:0,count:8)), exit = wire(x,Data([0,0,0,7]))
         func callbackDetachCheck() {
             guard let (connection,_,writer) = fixture(wire(o,output(1,Data("prompt".utf8)))) else { completion(); return }
@@ -910,31 +1091,37 @@ final class SessionRecoveryProbe {
             connection.start()
         }
         func explicitDetachCheck() {
-            guard let (connection,reader,writer) = fixture(first+second+third) else { callbackDetachCheck(); return }
+            guard let (connection,reader,writer) = fixture(outputFrames) else { callbackDetachCheck(); return }
             var callbacks = 0
             connection.received = { _,_ in callbacks += 1 }
             connection.start()
-            let queued = readerConsumed(reader,leaving:third.count)
+            let queued = readerConsumed(reader,leaving:0)
             connection.detach()
             DispatchQueue.main.async {
                 self.results["sessionDetachSuppressesQueuedDeliveries"] = queued && callbacks == 0
                 connection.received = nil; Darwin.close(writer); callbackDetachCheck()
             }
         }
-        guard let (connection,reader,writer) = fixture(first+second+third+resize+exit) else { explicitDetachCheck(); return }
-        var types: [UInt8] = [], captured = Data()
-        connection.received = { type,body in
+        guard let (connection,reader,writer) = fixture(outputFrames+resize+exit) else { explicitDetachCheck(); return }
+        var types: [UInt8] = [], captured = Data(),retainedOutput: ArraySlice<UInt8>?
+        let receive: (UInt8,Data) -> Void = { type,body in
             types.append(type)
             if type == o { captured.append(contentsOf:body.dropFirst(8)) }
             if type == d {
-                self.results["sessionQueuedTailSurvivesNaturalEOF"] = captured == payload+payload+payload
-                self.results["sessionReadAheadPreservesControlThenDisconnectOrder"] = types == [o,o,o,r,x,d]
-                connection.received = nil; Darwin.close(writer); explicitDetachCheck()
+                self.results["sessionQueuedTailSurvivesNaturalEOF"] = captured == expectedOutput
+                self.results["sessionReadAheadPreservesControlThenDisconnectOrder"] = types == [o,o,r,x,d]
+                self.results["sessionOutputSliceOwnsBytesAcrossLaterReads"] = retainedOutput.map { Data($0.dropFirst(8)) == expectedFirstOutput } ?? false
+                connection.received = nil;connection.receivedOutput = nil; Darwin.close(writer); explicitDetachCheck()
             }
+        }
+        connection.received = receive
+        connection.receivedOutput = { type,body in
+            if retainedOutput == nil { retainedOutput = body }
+            receive(type,Data(body))
         }
         shutdown(writer,SHUT_WR)
         connection.start()
-        results["sessionReadAheadStopsAtTwoOutstandingDeliveries"] = readerConsumed(reader,leaving:third.count+resize.count+exit.count)
+        results["sessionReadAheadStopsAtByteBudget"] = readerConsumed(reader,leaving:resize.count+exit.count)
     }
     private func reattach() {
         guard let id else { return }
@@ -959,6 +1146,15 @@ final class SessionRecoveryProbe {
                     var lastSequence: UInt64?, increasingSequences = true
                     let connection = pane.terminal.session
                     let receive = connection?.received
+                    let receiveOutput = connection?.receivedOutput
+                    connection?.receivedOutput = { type,bytes in
+                        if type == UInt8(ascii:"O"),bytes.count >= 8 {
+                            let sequence = bytes.prefix(8).reduce(UInt64(0)) { ($0 << 8) | UInt64($1) }
+                            if let lastSequence,sequence <= lastSequence { increasingSequences = false }
+                            lastSequence = sequence;captured.append(contentsOf:bytes.dropFirst(8))
+                        }
+                        receiveOutput?(type,bytes)
+                    }
                     connection?.received = { type,data in
                         if type == UInt8(ascii:"O"),data.count >= 8 {
                             let sequence = data.prefix(8).reduce(UInt64(0)) { ($0 << 8) | UInt64($1) }

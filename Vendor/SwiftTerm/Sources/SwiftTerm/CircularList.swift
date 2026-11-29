@@ -348,7 +348,125 @@ internal class CircularBufferLineList {
         onLineRecycled?(hadImages)
         //array [index] = makeEmpty! (-1)
     }
+
+    /// Steady-state full-width output with no image-bearing rows. Borrow the
+    /// ring storage once rather than resolving and rotating it for each row.
+    func consumeASCIIRows(_ data: ArraySlice<UInt8>,from start: Int,firstEnd: Int?,cols: Int,attribute: Attribute,blank: Attribute) -> (end: Int,rows: Int,lastColumn: Int) {
+        precondition(count == maxLength)
+        var position = start,consumed = 0,lastColumn = 0,head = startIndex
+        let capacity = array.count
+        var current = (head+capacity-1)%capacity
+        var pendingClear: BufferLine?
+        data.withUnsafeBufferPointer { bytes in
+            array.withUnsafeBufferPointer { cells in
+                while position < data.endIndex {
+                    let begin = position
+                    if begin == start,let firstEnd { position = firstEnd }
+                    else { position = data.startIndex + EscapeSequenceParser.printableASCIIEnd(bytes,from:position-data.startIndex) }
+                    let length = position-begin
+                    guard length > 0,length <= cols,position+1 < data.endIndex,
+                          data[position] == 13,data[position+1] == 10,
+                          let line = cells[current],(consumed > 0 || line.renderMode == .single),line.count == cols,
+                          let recycled = cells[head] else { position = begin;break }
+                    if consumed > 0 { line.writeRecycledASCII(data[begin..<position],attribute:attribute,blank:blank) }
+                    else { line.writeASCII(data[begin..<position],at:0,attribute:attribute) }
+                    pendingClear = recycled
+                    current = head;head += 1
+                    if head == capacity { head = 0 }
+                    position += 2;consumed += 1;lastColumn = length-1
+                }
+                // A stopped or completed stream must still expose a blank
+                // new bottom row before any fallback command or callback.
+                pendingClear?.clear(with:blank)
+            }
+        }
+        startIndex = head
+        for _ in 0..<consumed { onLineRecycled?(false) }
+        return (position,consumed,lastColumn)
+    }
     
+    /// Complete color-prefixed rows share the ordinary full-history rotation.
+    /// Look ahead through each complete reset/CRLF before mutating that row.
+    func consumeColoredASCIIRows(_ data: ArraySlice<UInt8>,from start: Int,firstCSI: FastCSI,
+                                cols: Int,attribute: Attribute,blank: Attribute) -> (end: Int,rows: Int,lastColumn: Int) {
+        precondition(count == maxLength)
+        var position = start,consumed = 0,lastColumn = 0,head = startIndex
+        let capacity = array.count
+        var current = (head+capacity-1)%capacity,pendingClear: BufferLine?
+        var pendingBlank = blank
+        data.withUnsafeBufferPointer { bytes in
+            array.withUnsafeBufferPointer { cells in
+                while position < data.endIndex {
+                    var next = position,paint = consumed == 0 ? attribute:CharData.defaultAttr,commands = 0
+                    while next < data.endIndex,data[next] == 0x1b {
+                        let decoded = next == start ? firstCSI:EscapeSequenceParser.decodeFastCSI(data,from:next)
+                        guard commands < 8,let command = decoded,let nextPaint = command.applyingColor(to:paint) else { break }
+                        paint = nextPaint
+                        next = command.end;commands += 1
+                    }
+                    guard commands > 0,next < data.endIndex else { break }
+                    let textStart = next
+                    let offset = textStart-data.startIndex
+                    let bounded = UnsafeBufferPointer(start:bytes.baseAddress,count:offset+min(cols,bytes.count-offset))
+                    let textEnd = data.startIndex+EscapeSequenceParser.printableASCIIEnd(bounded,from:offset)
+                    let length = textEnd-textStart
+                    guard length > 0,length <= cols else { break }
+                    let rowEnd: Int,nextBlank: Attribute
+                    if textEnd+2 < data.endIndex,data[textEnd] == 0x1b,
+                       let reset = EscapeSequenceParser.decodeFastCSI(data,from:textEnd),reset.kind == 0,
+                       reset.end+1 < data.endIndex,data[reset.end] == 13,data[reset.end+1] == 10 {
+                        rowEnd = reset.end+2;nextBlank = CharData.defaultAttr
+                    } else if textEnd+3 < data.endIndex,data[textEnd] == 13,data[textEnd+1] == 10,data[textEnd+2] == 0x1b,
+                              let reset = EscapeSequenceParser.decodeFastCSI(data,from:textEnd+2),reset.kind == 0 {
+                        rowEnd = reset.end
+                        nextBlank = Attribute(fg:CharData.defaultAttr.fg,bg:paint.bg,style:CharData.defaultAttr.style)
+                    } else { break }
+                    guard
+                          let line = cells[current],(consumed > 0 || line.renderMode == .single),line.count == cols,
+                          let recycled = cells[head] else { break }
+                    if consumed == 0 { line.writeASCII(data[textStart..<textEnd],at:0,attribute:paint) }
+                    else { line.writeRecycledASCII(data[textStart..<textEnd],attribute:paint,blank:pendingBlank) }
+                    pendingClear = recycled;pendingBlank = nextBlank
+                    current = head;head += 1
+                    if head == capacity { head = 0 }
+                    position = rowEnd;consumed += 1;lastColumn = length-1
+                }
+                pendingClear?.clear(with:pendingBlank)
+            }
+        }
+        startIndex = head
+        for _ in 0..<consumed { onLineRecycled?(false) }
+        return (position,consumed,lastColumn)
+    }
+
+    /// Decode fitting ordinary rows directly into the ring. Stop before any
+    /// grapheme mutation, malformed byte, control, wrap or complex row which
+    /// needs the established parser/scalar path.
+    func consumeOrdinaryRows(_ bytes: UnsafeBufferPointer<UInt8>,cols: Int,attribute: Attribute,continuation: Attribute,blank: Attribute,cache: inout UnicodeScalarPrintCache) -> (bytes: Int,rows: Int,columns: Int,lastColumn: Int) {
+        precondition(count == maxLength)
+        var position = 0,consumed = 0,columns = 0,lastColumn = 0,head = startIndex
+        let capacity = array.count
+        var current = (head+capacity-1)%capacity
+        array.withUnsafeBufferPointer { cells in
+            while position < bytes.count {
+                guard let line = cells[current],line.renderMode == .single,line.count == cols,
+                      let recycled = cells[head] else { break }
+                let remaining = UnsafeBufferPointer(rebasing:bytes[position...])
+                guard case .written(let written) = line.writeOrdinaryUTF8(remaining,at:0,maximumColumns:cols,
+                                      attribute:attribute,continuation:continuation,cache:&cache) else { break }
+                position += written.bytes;columns = written.columns;lastColumn = written.lastLeadOffset
+                guard position+1 < bytes.count,bytes[position] == 13,bytes[position+1] == 10 else { break }
+                recycled.clear(with:blank)
+                current = head;head += 1
+                if head == capacity { head = 0 }
+                position += 2;consumed += 1;columns = 0
+            }
+        }
+        startIndex = head
+        for _ in 0..<consumed { onLineRecycled?(false) }
+        return (position,consumed,columns,lastColumn)
+    }
+
     @discardableResult
     func pop () -> BufferLine {
         let v = array [getCyclicIndex(count-1)]!

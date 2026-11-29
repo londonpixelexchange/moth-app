@@ -241,6 +241,7 @@ class ShellView: LocalProcessTerminalView {
         super.init(frame: frame)
         // The inherited output scroll callback is empty in Moth.
         notifyScrollChanges = false
+        coalesceOutputCallbacks = true
         pressAndHoldShowsAccentMenu = true
         getTerminal().allowsApplicationColumnModeChanges = false
         fontVariantResolver = FontTypography.styledFont
@@ -250,6 +251,7 @@ class ShellView: LocalProcessTerminalView {
     required init?(coder: NSCoder) {
         super.init(coder: coder)
         notifyScrollChanges = false
+        coalesceOutputCallbacks = true
         pressAndHoldShowsAccentMenu = true
         getTerminal().allowsApplicationColumnModeChanges = false
         fontVariantResolver = FontTypography.styledFont

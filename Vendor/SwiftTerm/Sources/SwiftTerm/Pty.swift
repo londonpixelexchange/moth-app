@@ -67,26 +67,36 @@ public class PseudoTerminalHelpers {
      */
     public static func fork (andExec: String, args: [String], env: [String], currentDirectory: String? = nil, desiredWindowSize: inout winsize) -> (pid: pid_t, masterFd: Int32)?
     {
-        var master: Int32 = 0
-        
-        let pid = forkpty(&master, nil, nil, &desiredWindowSize)
-        if pid < 0 {
-            return nil
-        }
-        if pid == 0 {
-            if let currentDirectory {
-                _ = currentDirectory.withCString { p in
-                    chdir(p)
+        // Prepare all Swift-owned storage before fork. The child must not
+        // allocate or unwind Swift closures while other runtime locks may
+        // have been held by threads which do not exist in its address space.
+        return andExec.withCString { executable in
+            withArrayOfCStrings(args) { argumentStrings in
+                argumentStrings.withUnsafeBufferPointer { arguments in
+                    withArrayOfCStrings(env) { environmentStrings in
+                        environmentStrings.withUnsafeBufferPointer { environment in
+                            withOptionalCString(currentDirectory) { directory in
+                                let argv = arguments.baseAddress!,envp = environment.baseAddress!
+                                var master: Int32 = 0
+                                let pid = forkpty(&master,nil,nil,&desiredWindowSize)
+                                if pid < 0 { return nil }
+                                if pid == 0 {
+                                    if let directory { _ = chdir(directory) }
+                                    _ = execve(executable,argv,envp)
+                                    _exit(127)
+                                }
+                                return (pid,master)
+                            }
+                        }
+                    }
                 }
             }
-            
-            withArrayOfCStrings(args, { pargs in
-                withArrayOfCStrings(env, { penv in
-                    let _ = execve(andExec, pargs, penv)
-                })
-            })
         }
-        return (pid, master)
+    }
+
+    private static func withOptionalCString<R>(_ string: String?,_ body: (UnsafePointer<CChar>?) -> R) -> R {
+        if let string { return string.withCString { body($0) } }
+        return body(nil)
     }
     
     /**

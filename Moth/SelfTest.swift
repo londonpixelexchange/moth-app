@@ -15,6 +15,9 @@ import Metal
 enum SelfTest {
     static func run(app: App) {
         setbuf(stdout,nil)
+        // Benchmark controllers supply their own workloads and completion
+        // checks; allow them to reuse the isolated self-test launch mode.
+        if MothBenchmark.enabled || CommandLine.arguments.contains("--external-benchmark") { return }
         if CommandLine.arguments.contains("--macro-persistence-only") {
             var checks: [String:Bool] = [:]; macroDeletionChecks(into:&checks)
             let output = ProcessInfo.processInfo.environment["MOTH_TEST_RESULT"]!

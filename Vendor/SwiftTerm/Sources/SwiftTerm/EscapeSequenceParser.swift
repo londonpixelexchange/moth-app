@@ -81,7 +81,35 @@ enum ParserAction : UInt8 {
     case dcsUnhook
 }
 
-class TransitionTable {
+struct FastCSI {
+    let end: Int,kind: Int,first: Int,second: Int,third: Int
+    // Indexed foreground/background use private kinds 138/148; wire
+    // parameters remain the ordinary 38/48;5;index sequence.
+    @inline(__always) func applyingColor(to previous: Attribute) -> Attribute? {
+        if kind == 0 { return CharData.defaultAttr }
+        if kind == 38 || kind == 48 {
+            let color = Attribute.Color.trueColor(red:UInt8(min(first,255)),green:UInt8(min(second,255)),blue:UInt8(min(third,255)))
+            return Attribute(fg:kind == 38 ? color:previous.fg,bg:kind == 48 ? color:previous.bg,style:previous.style,
+                             underlineStyle:previous.underlineStyle,underlineColor:previous.underlineColor)
+        }
+        var foreground = previous.fg,background = previous.bg
+        switch kind {
+        case 138: foreground = .ansi256(code:UInt8(min(first,255)))
+        case 148: background = .ansi256(code:UInt8(min(first,255)))
+        case 30...37: foreground = .ansi256(code:UInt8(kind-30))
+        case 40...47: background = .ansi256(code:UInt8(kind-40))
+        case 90...97: foreground = .ansi256(code:UInt8(kind-82))
+        case 100...107: background = .ansi256(code:UInt8(kind-92))
+        case 39: foreground = CharData.defaultAttr.fg
+        case 49: background = CharData.defaultAttr.bg
+        default: return nil
+        }
+        return Attribute(fg:foreground,bg:background,style:previous.style,
+                         underlineStyle:previous.underlineStyle,underlineColor:previous.underlineColor)
+    }
+}
+
+struct TransitionTable {
     // data is packed like this:
     // currentState << 8 | characterCode  -->  action << 4 | nextState
     var table: [UInt8]
@@ -91,13 +119,13 @@ class TransitionTable {
         table = Array.init (repeating: 0, count: len)
     }
     
-    func add (code: UInt8, state: ParserState, action: ParserAction, next: ParserState)
+    mutating func add (code: UInt8, state: ParserState, action: ParserAction, next: ParserState)
     {
         let v = (UInt8 (action.rawValue) << 4) | next.rawValue
         table [(Int (state.rawValue) << 8) | Int(code)] = v
     }
     
-    func add (codes: [UInt8], state: ParserState, action: ParserAction, next: ParserState)
+    mutating func add (codes: [UInt8], state: ParserState, action: ParserAction, next: ParserState)
     {
         for c in codes {
             add (code: c, state: state, action: action, next: next)
@@ -147,10 +175,12 @@ public class EscapeSequenceParser {
     }
     
     static let NonAsciiPrintable : UInt8 = 0xa0
+    private static let vt500Transitions = buildVt500TransitionTable()
+
     
     static func buildVt500TransitionTable () -> TransitionTable
     {
-        let table = TransitionTable(len: 4095)
+        var table = TransitionTable(len: 4095)
         let states = rinclusive(low: .ground, high: .dcsPassthrough)
         
         // table with default transition
@@ -342,18 +372,46 @@ public class EscapeSequenceParser {
     var _collect: cstring
     // An optional sink for spans already known to contain only printable ASCII.
     // Replacing the regular handler restores its ownership of every print span.
-    var asciiPrintHandler: PrintHandler?
-    var printHandler: PrintHandler = { (slice : ArraySlice<UInt8>) -> () in } {
-        didSet { asciiPrintHandler = nil }
+    private var printTerminalIdentity: ObjectIdentifier?
+    private var printHandlerVersion: UInt64 = 0
+    private func invalidateDirectPrint() {
+        printTerminalIdentity = nil
+        printHandlerVersion &+= 1
     }
-    var printStateReset: () -> () = {  }
+    var asciiPrintHandler: PrintHandler? {
+        didSet { invalidateDirectPrint() }
+    }
+    var printHandler: PrintHandler = { (slice : ArraySlice<UInt8>) -> () in } {
+        didSet { asciiPrintHandler = nil;invalidateDirectPrint() }
+    }
+    var printStateReset: () -> () = {  } {
+        didSet { invalidateDirectPrint() }
+    }
+
+    /// Standard sinks have a single immutable owner during a parse. Custom
+    /// callbacks invalidate this shortcut immediately, including mid-feed.
+    func setTerminalPrintHandlers(_ terminal: Terminal) {
+        printHandler = { [unowned terminal] in terminal.handlePrint($0) }
+        asciiPrintHandler = { [unowned terminal] in terminal.handleASCII($0) }
+        printStateReset = { [unowned terminal] in terminal.printStateReset() }
+        printTerminalIdentity = ObjectIdentifier(terminal)
+    }
+
+    @inline(__always)
+    private func resetPrintState(on target: Terminal?,version: UInt64) {
+        if let target,printHandlerVersion == version { target.printStateReset() }
+        else { printStateReset() }
+    }
     
-    var table: TransitionTable
+    // The transition map is built once and never changes during parsing.
+    // Value storage avoids a dynamically dispatched, retained object lookup
+    // for each control/escape byte.
+    let table: TransitionTable
     
     init (terminal: Terminal? = nil)
     {
         self.terminal = terminal
-        table = EscapeSequenceParser.buildVt500TransitionTable()
+        table = EscapeSequenceParser.vt500Transitions
         _osc = []
         _apc = []
         _pars = [0]
@@ -391,6 +449,10 @@ public class EscapeSequenceParser {
             csiHandlerFallback(pars, collect, code)
             return
         }
+        dispatchCsi(code:code,pars:pars,collect:collect,on:terminal)
+    }
+
+    private func dispatchCsi(code: UInt8,pars: [Int],collect: cstring,on terminal: borrowing Terminal) {
         switch code {
         case 0x40: terminal.cmdInsertChars(pars, collect)       // @
         case 0x41: terminal.cmdCursorUp(pars, collect)          // A
@@ -608,6 +670,59 @@ public class EscapeSequenceParser {
         else { separators = [] }
     }
 
+    @inline(__always)
+    private static func decimalComponent(_ data: ArraySlice<UInt8>,from start: Int) -> (value: Int,end: Int)? {
+        var index = start,value = 0,count = 0
+        while index < data.endIndex,data[index] >= 48,data[index] <= 57 {
+            guard count < 3 else { return nil }
+            value = value*10+Int(data[index])-48;index += 1;count += 1
+        }
+        return count == 0 ? nil : (value,index)
+    }
+
+    @inline(never)
+    static func decodeFastCSI(_ data: ArraySlice<UInt8>,from start: Int) -> FastCSI? {
+        let end = data.endIndex,p = start+2
+        guard p < end,data[start+1] == 0x5b else { return nil }
+        if data[p] == 0x6d { return FastCSI(end:p+1,kind:0,first:0,second:0,third:0) }
+        if data[p] == 0x30,p+1 < end,data[p+1] == 0x6d { return FastCSI(end:p+2,kind:0,first:0,second:0,third:0) }
+        let extended = p+4 < end && (data[p] == 0x33 || data[p] == 0x34) && data[p+1] == 0x38
+            && data[p+2] == 0x3b && data[p+4] == 0x3b
+        if !extended {
+            guard let head = decimalComponent(data,from:p),head.end < end else { return nil }
+            if data[head.end] == 0x3b {
+                guard let column = decimalComponent(data,from:head.end+1),column.end < end,data[column.end] == 0x48 else { return nil }
+                return FastCSI(end:column.end+1,kind:72,first:head.value,second:column.value,third:0)
+            }
+            guard data[head.end] == 0x6d else { return nil }
+            let code = head.value
+            guard (30...37).contains(code) || code == 39 || (40...47).contains(code) || code == 49 || (90...97).contains(code) || (100...107).contains(code) else { return nil }
+            return FastCSI(end:head.end+1,kind:code,first:0,second:0,third:0)
+        }
+        if data[p+3] == 0x35 {
+            guard let color = decimalComponent(data,from:p+5),color.end < end,data[color.end] == 0x6d else { return nil }
+            return FastCSI(end:color.end+1,kind:data[p] == 0x33 ? 138:148,first:color.value,second:0,third:0)
+        }
+        guard data[p+3] == 0x32 else { return nil }
+        guard let red = decimalComponent(data,from:p+5),red.end < end,data[red.end] == 0x3b,
+              let green = decimalComponent(data,from:red.end+1),green.end < end,data[green.end] == 0x3b,
+              let blue = decimalComponent(data,from:green.end+1),blue.end < end,data[blue.end] == 0x6d else { return nil }
+        return FastCSI(end:blue.end+1,kind:data[p] == 0x33 ? 38 : 48,first:red.value,second:green.value,third:blue.value)
+    }
+
+    private static func materializeFastCSI(_ value: FastCSI,parameters: inout [Int],separators: inout [UInt8]) {
+        clearParameters(&parameters,separators:&separators)
+        if value.kind == 72 {
+            parameters[0] = value.first;parameters.append(value.second)
+        } else if value.kind == 138 || value.kind == 148 {
+            parameters[0] = value.kind-100;parameters.append(5);parameters.append(value.first)
+        } else if value.kind == 38 || value.kind == 48 {
+            parameters[0] = value.kind
+            parameters.append(2);parameters.append(value.first);parameters.append(value.second);parameters.append(value.third)
+        } else { parameters[0] = value.kind
+        }
+    }
+
     func reset ()
     {
         currentState = initialState
@@ -634,6 +749,23 @@ public class EscapeSequenceParser {
         }
     }
     
+    @inline(__always)
+    static func printableASCIIEnd(_ bytes: UnsafeBufferPointer<UInt8>,from start: Int) -> Int {
+        var index = start
+        let high: UInt64 = 0x8080808080808080
+        while bytes.count-index >= 8 {
+            let word = UnsafeRawPointer(bytes.baseAddress!.advanced(by:index)).loadUnaligned(as:UInt64.self)
+            // No byte carries occur once every input byte is below 128.
+            // The additions then reject bytes below space and DEL exactly.
+            guard word & high == 0,
+                  (word &+ 0x6060606060606060) & high == high,
+                  (word &+ 0x0101010101010101) & high == 0 else { break }
+            index += 8
+        }
+        while index < bytes.count,bytes[index] >= 32,bytes[index] < 127 { index += 1 }
+        return index
+    }
+
     func parse (data: ArraySlice<UInt8>)
     {
         // The ordinary parser has one associated terminal throughout a feed.
@@ -642,6 +774,8 @@ public class EscapeSequenceParser {
         // This is an owned local, never a borrow of mutable parser storage.
         let executeTarget = type(of:self) == EscapeSequenceParser.self ? terminal : nil
         let executeVersion = terminalAssociationVersion
+        let printTarget = executeTarget.flatMap { printTerminalIdentity == ObjectIdentifier($0) ? $0 : nil }
+        let printVersion = printHandlerVersion
         var code : UInt8 = 0
         var transition : UInt8 = 0
         var error = false
@@ -654,6 +788,11 @@ public class EscapeSequenceParser {
         var pars = self._pars
         var separators = self._paramSeparators
         var dcsHandler = activeDcsHandler
+        // SGR changes attributes only. Reuse validated steady-state row
+        // geometry across those commands; every other dispatch discards it.
+        var asciiRowContext: Terminal.ASCIIRowContext?
+        let fastCSIAllowed = printTarget?.allowsBatchedCSI ?? false
+        var pendingCSI: FastCSI?
         
         //dump (data)
             
@@ -662,8 +801,7 @@ public class EscapeSequenceParser {
         // let len = data.count
         let end = data.endIndex
         while i < end {
-            code = data [i]
-            
+            code = data[i]
             // 1f..80 are printable ascii characters
             // c2..f3 are valid utf8 beginning of sequence elements, and most importantly,
             // does not cover 0x90 which is the DCS initiator in 8 bit mode.
@@ -671,38 +809,154 @@ public class EscapeSequenceParser {
             // The nice code is commented out, because this ends up consuming valid utf8 code when
             // we are in the middle of things (force a small reading buffer to see more easily)
             if currentState == .ground, print < 0, code >= 0x20, code < 0x7f,
-               let asciiPrintHandler {
+               asciiPrintHandler != nil {
                 let start = i
-                repeat { i += 1 } while i < end && data[i] >= 0x20 && data[i] < 0x7f
-                asciiPrintHandler(data[start..<i])
+                i = data.withUnsafeBufferPointer { bytes in
+                    data.startIndex + Self.printableASCIIEnd(bytes,from:i-data.startIndex)
+                }
+                if let printTarget,printHandlerVersion == printVersion {
+                    if terminalAssociationVersion == executeVersion,i < end {
+                        if data[i] == 13,i+1 < end,data[i+1] == 10 {
+                            if asciiRowContext == nil { asciiRowContext = printTarget.asciiRowContext() }
+                            if let context = asciiRowContext {
+                                let next = printTarget.consumeASCIIRows(data,from:start,firstEnd:i,context:context)
+                                if next > start { i = next;continue }
+                            }
+                        } else if data[i] >= 0x80 {
+                            asciiRowContext = nil
+                            let next = printTarget.consumeOrdinaryRows(data,from:start)
+                            if next > start { i = next;continue }
+                            let prefixEnd = printTarget.consumeOrdinaryPrefix(data,from:start,asciiEnd:i)
+                            if prefixEnd > start { i = prefixEnd;continue }
+                        } else if data[i] == 0x1b,i+2 < end,data[i+1] == 0x5b {
+                            let eraseEnd: Int
+                            if data[i+2] == 0x4b { eraseEnd = i+3 }
+                            else if data[i+2] == 0x30,i+3 < end,data[i+3] == 0x4b { eraseEnd = i+4 }
+                            else { eraseEnd = i }
+                            if eraseEnd > i,printTarget.handleASCIIAndEraseTail(data[start..<i]) {
+                                // The same two row operations share one lookup
+                                // and damage mark. Preserve the final CSI state.
+                                asciiRowContext = nil
+                                pendingCSI = nil
+                                Self.clearParameters(&pars,separators:&separators)
+                                _paramSeparators = separators;collect = [];osc = [];apc = [];dcs = -1
+                                resetPrintState(on:printTarget,version:printVersion)
+                                i = eraseEnd;continue
+                            }
+                        }
+                    }
+                    asciiRowContext = nil
+                    printTarget.handleASCII(data[start..<i])
+                } else { asciiPrintHandler!(data[start..<i]) }
                 continue
             }
-            if currentState == .ground && code > 0x1f  { // }(code > 0x1f && code < 0x80 || (code > 0xc2 && code < 0xf3)) {
+            if currentState == .ground && code > 0x1f  {
+                asciiRowContext = nil
+                if print < 0,code >= 0xc2,code <= 0xf4,let printTarget,
+                   printHandlerVersion == printVersion,terminalAssociationVersion == executeVersion {
+                    let next = printTarget.consumeOrdinaryRows(data,from:i)
+                    if next > i { i = next;continue }
+                }
                 print = (~print != 0) ? print : i
                 repeat {
                     i += 1
-                } while i < end && data [i] > 0x1f
+                } while i < end && data[i] > 0x1f
                 continue;
             }
             
             // shortcut for CSI params
             if currentState == .csiParam && (code >= 0x30 && code <= 0x39) {
-                let newV = pars [pars.count - 1] * 10 + Int(code) - 48
-                
-                // Prevent attempts at overflowing - crash 
-                let willOverflow =  newV > ((Int.max/10)-10)
-                pars [pars.count - 1] = willOverflow ? 0 : newV
-                i += 1
+                // Accumulate a decimal run in a register. Mutating Array for
+                // every digit repeats its copy-on-write uniqueness check.
+                let parameterIndex = pars.count-1
+                var value = pars[parameterIndex]
+                repeat {
+                    let next = value * 10 + Int(data[i]) - 48
+                    value = next > ((Int.max/10)-10) ? 0 : next
+                    i += 1
+                } while i < end && data[i] >= 0x30 && data[i] <= 0x39
+                pars[parameterIndex] = value
+                if i < end,data[i] == 0x3b,separators.isEmpty {
+                    // Copy a bounded group of semicolon parameters into Array
+                    // once. Colons and fragmented input retain the ordinary
+                    // separator/parameter path, including empty parameters.
+                    withUnsafeTemporaryAllocation(of:Int.self,capacity:32) { values in
+                        var count = 0
+                        while i < end,data[i] == 0x3b,count < values.count {
+                            i += 1
+                            var parameter = 0
+                            while i < end,data[i] >= 0x30,data[i] <= 0x39 {
+                                let next = parameter*10 + Int(data[i])-48
+                                parameter = next > ((Int.max/10)-10) ? 0 : next
+                                i += 1
+                            }
+                            values.initializeElement(at:count,to:parameter)
+                            count += 1
+                        }
+                        pars.append(contentsOf:UnsafeBufferPointer(start:values.baseAddress,count:count))
+                    }
+                }
                 continue
             }
             
+            if code == 0x1b,fastCSIAllowed,currentState == .ground,print < 0,i+2 < end,data[i+1] == 0x5b,
+               (data[i+2] == 0x6d || (data[i+2] >= 0x30 && data[i+2] <= 0x39)),
+               let target = printTarget,printHandlerVersion == printVersion,terminalAssociationVersion == executeVersion,
+               let sgr = Self.decodeFastCSI(data,from:i) {
+                if sgr.kind != 72,data.endIndex-i >= 512 {
+                    let next = target.consumeColoredASCIIRows(data,from:i,firstCSI:sgr)
+                    if next > i {
+                        asciiRowContext = nil;pendingCSI = FastCSI(end:next,kind:0,first:0,second:0,third:0)
+                        _paramSeparators = [];osc = [];apc = [];collect = [];dcs = -1
+                        resetPrintState(on:printTarget,version:printVersion)
+                        i = next;continue
+                    }
+                }
+                if sgr.kind == 72,sgr.end < end,data[sgr.end] == 0x1b,
+                   let batch = target.consumeColoredPositionedPrefixes(data,from:sgr.end,row:sgr.first,column:sgr.second,lastCSI:sgr) {
+                    asciiRowContext = nil;pendingCSI = batch.lastCSI
+                    _paramSeparators = [];osc = [];apc = [];collect = [];dcs = -1
+                    resetPrintState(on:printTarget,version:printVersion)
+                    i = batch.end;continue
+                }
+                if sgr.kind == 72,sgr.end < end,data[sgr.end] >= 32,data[sgr.end] < 127 {
+                    let next = target.consumePositionedASCIIAndErase(data,from:sgr.end,row:sgr.first,column:sgr.second)
+                    if next > sgr.end {
+                        asciiRowContext = nil
+                        // EL0 ends with parameter zero. As with complete SGR
+                        // and CUP, materialize it only before a generic action
+                        // or at feed completion, rather than mutating an array
+                        // for every ordinary positioned row update.
+                        pendingCSI = FastCSI(end:next,kind:0,first:0,second:0,third:0)
+                        _paramSeparators = [];osc = [];apc = [];collect = [];dcs = -1
+                        resetPrintState(on:printTarget,version:printVersion)
+                        i = next;continue
+                    }
+                }
+                if target.applyBatchedCSI(kind:sgr.kind,first:sgr.first,second:sgr.second,third:sgr.third) {
+                    // No callback observes intermediate parameter storage during
+                    // coalesced ordinary output. Materialize it before any other
+                    // parser action or at the end of this feed.
+                    pendingCSI = sgr;_paramSeparators = []
+                    if sgr.kind == 72 { asciiRowContext = nil }
+                    osc = [];apc = [];collect = [];dcs = -1
+                    resetPrintState(on:printTarget,version:printVersion)
+                    i = sgr.end;continue
+                }
+            }
+
             // Normal transition and action loop
+            if let sgr = pendingCSI {
+                Self.materializeFastCSI(sgr,parameters:&pars,separators:&separators);pendingCSI = nil
+            }
             transition = table [(Int(currentState.rawValue) << 8) | Int (UInt8 ((code < 0xa0 ? code : EscapeSequenceParser.NonAsciiPrintable)))]
             let action = ParserAction (rawValue: transition >> 4)!
             switch action {
             case .print:
+                asciiRowContext = nil
                 print = (~print != 0) ? print : i
             case .execute:
+                asciiRowContext = nil
                 if currentState == .dcsPassthrough && (code == 0x18 || code == 0x1a) {
                     // Cancellation discards the handler without completing it.
                     // A later DCS terminator must not finalize this old payload.
@@ -720,6 +974,7 @@ public class EscapeSequenceParser {
                     dispatchExecute(code:code)
                 }
             case .ignore:
+                asciiRowContext = nil
                 // handle leftover print or dcs chars
                 if ~print != 0 {
                     printHandler (data [print..<i])
@@ -729,6 +984,7 @@ public class EscapeSequenceParser {
                     dcs = -1
                 }
             case .error:
+                asciiRowContext = nil
                 // chars higher than 0x9f are handled by this action
                 // to keep the transition table small
                 if code > 0x9f {
@@ -768,8 +1024,14 @@ public class EscapeSequenceParser {
                     error = false;
                 }
             case .csiDispatch:
+                if code != UInt8(ascii:"m") { asciiRowContext = nil }
                 _paramSeparators = separators
-                dispatchCsi(code: code, pars: pars, collect: collect)
+                switch executeTarget {
+                case .some(let target) where terminalAssociationVersion == executeVersion:
+                    dispatchCsi(code:code,pars:pars,collect:collect,on:target)
+                default:
+                    dispatchCsi(code:code,pars:pars,collect:collect)
+                }
             case .param:
                 if code == 0x3b || code == 0x3a {
                     if code == 0x3a || !separators.isEmpty {
@@ -788,6 +1050,7 @@ public class EscapeSequenceParser {
                     pars [pars.count - 1] = willOverflow ? 0 : newV
                 }
             case .escDispatch:
+                asciiRowContext = nil
                 dispatchEsc(collect: collect, code: code)
             case .collect:
                 collect.append (code)
@@ -801,8 +1064,9 @@ public class EscapeSequenceParser {
                 Self.clearParameters(&pars,separators:&separators)
                 collect = []
                 dcs = -1
-                printStateReset()
+                resetPrintState(on:printTarget,version:printVersion)
             case .dcsHook:
+                asciiRowContext = nil
                 if let handler = dispatchDcs(collect: collect, code: code, pars: pars) {
                     dcsHandler = handler
                     handler.hook(collect: collect, parameters: pars, flag: code)
@@ -827,8 +1091,9 @@ public class EscapeSequenceParser {
                 Self.clearParameters(&pars,separators:&separators)
                 collect = []
                 dcs = -1
-                printStateReset()
+                resetPrintState(on:printTarget,version:printVersion)
             case .oscStart:
+                asciiRowContext = nil
                 if ~print != 0 {
                     printHandler (data[print..<i])
                     print = -1
@@ -842,7 +1107,7 @@ public class EscapeSequenceParser {
             case .oscPut:
                 var j = i
                 while j < end {
-                    let c = data [j]
+                    let c = data[j]
                     if c == ControlCodes.BEL || c == ControlCodes.CAN || c == ControlCodes.ESC {
                         break
                     } else if c >= 0x20 {
@@ -886,11 +1151,12 @@ public class EscapeSequenceParser {
                 Self.clearParameters(&pars,separators:&separators)
                 collect = []
                 dcs = -1
-                printStateReset()
+                resetPrintState(on:printTarget,version:printVersion)
             }
             currentState = ParserState (rawValue: transition & 15)!
             i += 1
         }
+        if let sgr = pendingCSI { Self.materializeFastCSI(sgr,parameters:&pars,separators:&separators) }
         // push leftover pushable buffers to terminal
         if currentState == .ground && (~print != 0) {
             printHandler (data [print..<end])

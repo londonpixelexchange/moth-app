@@ -32,6 +32,105 @@ struct FusedUTF8RowTests {
         }
     }
 
+    @Test func ordinaryUTF8ValidationSurvivesVariedScalarsAndTails() {
+        var cache = UnicodeScalarPrintCache()
+        let values = [UInt32(0x80),0x3bb,0x754c,0xe9,0x2192,0x1f98b,0x10ffff]
+            + Array(stride(from:UInt32(0x80),through:0x10ffff,by:997))
+        for value in values {
+            guard let scalar = UnicodeScalar(value) else { continue }
+            let encoded = Array(String(scalar).utf8)
+            let width = UnicodeUtil.columnWidth(rune:scalar),properties = scalar.properties
+            let accepted = (width == 1 || width == 2) && properties.canonicalCombiningClass == .notReordered
+                && !properties.isEmojiModifier && !properties.isVariationSelector && value != 0x200d
+            for tail: [UInt8] in [[],[65],[0xff,0,66,67]] {
+                for _ in 0..<2 {
+                    let result = (encoded+tail).withUnsafeBufferPointer { OrdinaryUTF8Decoder.scalar($0,at:0,cache:&cache) }
+                    #expect((result != nil) == accepted)
+                    if accepted { #expect(result?.code == Int32(value) && result?.width == Int8(width) && result?.bytes == encoded.count) }
+                }
+            }
+            for length in 0..<encoded.count {
+                let result = Array(encoded.prefix(length)).withUnsafeBufferPointer { OrdinaryUTF8Decoder.scalar($0,at:0,cache:&cache) }
+                #expect(result == nil)
+            }
+        }
+        for bytes: [UInt8] in [[0xc0,0x80],[0xe0,0x80,0x80],[0xed,0xa0,0x80],[0xf4,0x90,0x80,0x80],[0xe2,65,0x80],[0xf0,0x80,0x80,0x80]] {
+            #expect(bytes.withUnsafeBufferPointer { OrdinaryUTF8Decoder.scalar($0,at:0,cache:&cache) } == nil)
+        }
+    }
+
+    @Test func rowCopiesStayIndependentAcrossASCIIAndRichEdits() {
+        let attribute = Attribute(fg:.ansi256(code:3),bg:.ansi256(code:4),style:.bold)
+        let blank = Attribute(fg:.defaultColor,bg:.ansi256(code:6),style:.none)
+        let row = BufferLine(cols:64);row.clear(with:blank)
+        row.writeASCII(Array("abcdefghijklmnopqrstuvwxyz".utf8)[...],at:0,attribute:attribute)
+        let original = row.getData(),frozen = row.snapshot(),copy = BufferLine(from:row),assigned = BufferLine(cols:1)
+        assigned.copyFrom(line:row)
+        var expected = original
+        let wide = CharData(attribute:attribute,code:0x754c,size:2)
+        row.writeCharacter(wide,at:3,continuation:blank)
+        expected[3] = wide;expected[4] = CharData(attribute:blank,code:0,size:0)
+        var payload = CharData(attribute:attribute,code:88,size:-1)
+        payload.payload.code = 123;payload.unused = 91;row[8] = payload;expected[8] = payload
+        row.resize(cols:48,fillData:CharData(attribute:blank))
+        #expect(equal(row.getData(),Array(expected.prefix(48))))
+        copy.writeASCII(Array("EDIT".utf8)[...],at:10,attribute:attribute)
+        var edited = original
+        for (offset,byte) in "EDIT".utf8.enumerated() { edited[10+offset] = CharData(attribute:attribute,code:Int32(byte),size:1) }
+        #expect(equal(copy.getData(),edited) && copy.getTrimmedLength() == 26 && copy.getWidth(index:10) == 1)
+        assigned.clear(with:blank);var cache = UnicodeScalarPrintCache()
+        guard case .written(let result) = write(assigned,Array("λ界".utf8),attribute:attribute,continuation:blank,cache:&cache) else {
+            Issue.record("A cleared row must accept ordinary Unicode");return
+        }
+        #expect(result.bytes == 5 && result.columns == 3)
+        #expect(assigned[0].code == 0x3bb && assigned[1].code == 0x754c && assigned[2].width == 0)
+        #expect(assigned[3].code == 0 && assigned[3].attribute == blank)
+        #expect(equal(frozen.getData(),original))
+    }
+
+    @Test(arguments:[1,7,64,65536]) func mixedPrefixesBeforeFullHistoryMatchSeparateWrites(chunk: Int) {
+        let (fast,fd) = TerminalTestHarness.makeTerminal(cols:40,rows:4,scrollback:1000)
+        let (reference,sd) = TerminalTestHarness.makeTerminal(cols:40,rows:4,scrollback:1000)
+        withExtendedLifetime((fd,sd)) {
+            let text = String(repeating:"prefix λ界 café → 🦋 text\r\n",count:6)
+                + "leading e\u{301} 👩🏽‍💻 tail\r\n"+String(repeating:"long ASCII prefix ",count:4)+"界 end\r\n"
+            let bytes = Array(text.utf8)+Array("invalid ".utf8)+[0xe2,65,0x80]+Array(" tail\r\n".utf8)
+            for offset in stride(from:0,to:bytes.count,by:chunk) {
+                let part = bytes[offset..<min(offset+chunk,bytes.count)]
+                fast.clearUpdateRange();reference.clearUpdateRange()
+                #expect(fast.beginCoalescingOutputCallbacks())
+                fast.feed(buffer:part);fast.endCoalescingOutputCallbacks();reference.feed(buffer:part)
+                compare(fast,reference)
+                #expect(fast.getUpdateRange()?.startY == reference.getUpdateRange()?.startY)
+                #expect(fast.getUpdateRange()?.endY == reference.getUpdateRange()?.endY)
+                for row in 0..<fast.buffer.lines.count {
+                    #expect(fast.buffer.lines[row].renderRevision == reference.buffer.lines[row].renderRevision)
+                }
+                #expect(fast.parser.currentState == reference.parser.currentState && fast.parser._pars == reference.parser._pars)
+            }
+        }
+    }
+
+    @Test(arguments:[0,1,2,3]) func ownedCellReaderSurvivesSourceEditsAndResize(representation: Int) {
+        let attribute = Attribute(fg:.ansi256(code:3),bg:.ansi256(code:4),style:.bold)
+        let row = BufferLine(cols:64)
+        row.writeASCII(Array("abcdefghijklmnopqrstuvwxyz".utf8)[...],at:0,attribute:attribute)
+        if representation == 3 {
+            row.clear(with:CharData.defaultAttr);var cache = UnicodeScalarPrintCache()
+            guard case .written = write(row,Array("λ界 café ordinary text".utf8),attribute:attribute,continuation:CharData.defaultAttr,cache:&cache) else {
+                Issue.record("Ordinary Unicode must produce a readable row");return
+            }
+        } else if representation >= 1 { row.writeCharacter(CharData(attribute:attribute,code:0x754c,size:2),at:3,continuation:CharData.defaultAttr) }
+        if representation == 2 {
+            var value = CharData(attribute:attribute,code:88,size:-1)
+            value.payload.code = 123;value.unused = 91;row[8] = value
+        }
+        let expected = row.getData(),reader = row.cellReader()
+        row.clear(with:CharData.defaultAttr);row.resize(cols:4,fillData:CharData.Null)
+        row.writeASCII(Array("new".utf8)[...],at:0,attribute:CharData.defaultAttr)
+        #expect(equal(expected,expected.indices.map { reader[$0] }))
+    }
+
     @Test func fittingRowBeyondOldTemporaryCapacityCommitsOnceAndPreservesAnchor() {
         let (fast,fd) = TerminalTestHarness.makeTerminal(cols:180,rows:3,scrollback:4)
         let (scalar,sd) = TerminalTestHarness.makeTerminal(cols:180,rows:3,scrollback:4);_ = (fd,sd)
