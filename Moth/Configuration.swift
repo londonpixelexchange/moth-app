@@ -473,13 +473,22 @@ struct Configuration: Codable {
             if keybindings[action] == nil && !alreadyUsed { keybindings[action] = binding }
         }
     }
+    static func isLivePreferences(_ url: URL) -> Bool {
+        let live = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".config/moth",isDirectory:true).resolvingSymlinksInPath().standardizedFileURL.path
+        let target = url.resolvingSymlinksInPath().standardizedFileURL.path
+        return target == live || target.hasPrefix(live+"/")
+    }
     static var url: URL {
         #if MOTH_UPDATER_E2E
         return MothUpdaterE2E.root.appendingPathComponent("config.toml")
         #else
         if let root = RecoveryHostFixture.root { return root.appendingPathComponent("config.toml") }
         if CommandLine.arguments.contains("--self-test") || CommandLine.arguments.contains("--benchmark") || CommandLine.arguments.contains("--external-benchmark") || CommandLine.arguments.contains("--site-screenshots") {
-            if let path = ProcessInfo.processInfo.environment["MOTH_CONFIG_PATH"] { return URL(fileURLWithPath: path) }
+            if let path = ProcessInfo.processInfo.environment["MOTH_CONFIG_PATH"] {
+                let fixture = URL(fileURLWithPath:path)
+                guard !isLivePreferences(fixture) else { fputs("Moth validation cannot use live preferences. Supply a temporary MOTH_CONFIG_PATH.\n",stderr); exit(2) }
+                return fixture
+            }
             return FileManager.default.temporaryDirectory.appendingPathComponent("moth-selftest-\(getpid())/config.toml")
         }
         return FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".config/moth/config.toml")
@@ -573,6 +582,7 @@ struct Configuration: Codable {
     /// Create or migrate the config, then fill missing defaults without removing comments.
     @discardableResult
     static func expandFile(at url: URL = Configuration.url) throws -> Configuration {
+        try TOMLDocument.validateWriteDestination(url)
         if !FileManager.default.fileExists(atPath: url.path) {
             let legacy = url.deletingLastPathComponent().appendingPathComponent("config.json")
             if FileManager.default.fileExists(atPath: legacy.path) {
@@ -601,7 +611,10 @@ struct Configuration: Codable {
         return config
     }
     static func save(_ config: Configuration, to url: URL = Configuration.url) throws {
+        try TOMLDocument.validateWriteDestination(url)
         let desired: TOMLTable = try TOMLEncoder().encode(config)
+        // An empty dictionary is an explicit deletion of all saved macros.
+        if desired["macros"] == nil { desired["macros"] = TOMLTable() }
         if FileManager.default.fileExists(atPath: url.path) {
             let existing = try String(contentsOf: url, encoding: .utf8)
             let old = try TOMLDocument.parse(existing)
@@ -628,6 +641,7 @@ struct Configuration: Codable {
         }
     }
     static func resetPreferences(at url: URL = Configuration.url) throws -> (Configuration,URL?) {
+        try TOMLDocument.validateWriteDestination(url)
         let defaults = Configuration(); try defaults.validate()
         var backup: URL?
         if FileManager.default.fileExists(atPath:url.path) {

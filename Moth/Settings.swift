@@ -11,6 +11,26 @@ private final class SettingsAction: NSObject {
     @objc func invoke(_ sender: Any?) { run(sender) }
 }
 
+/// Capture shortcuts before menu equivalents consume the event.
+final class ShortcutCaptureField: NSTextField {
+    var onCapture: (() -> Void)?
+    func capture(_ event: NSEvent) -> Bool {
+        let flags = event.modifierFlags.intersection([.command,.control,.option,.shift])
+        let value: String
+        if flags.isEmpty && [51,117].contains(event.keyCode) { value = "" }
+        else {
+            guard flags.contains(.command) else { return false }
+            let key = [36,76].contains(event.keyCode) ? "return" : (event.characters(byApplyingModifiers:[]) ?? event.charactersIgnoringModifiers ?? "").lowercased()
+            guard Configuration.shortcut((["cmd"] + (flags.contains(.control) ? ["ctrl"] : []) + (flags.contains(.option) ? ["alt"] : []) + (flags.contains(.shift) ? ["shift"] : []) + [key]).joined(separator:"+")) != nil,
+                  key == "return" || key.unicodeScalars.allSatisfy({ $0.value >= 32 && $0.value < 0xF700 && $0.value != 127 }) else { NSSound.beep(); return true }
+            value = (["cmd"] + (flags.contains(.control) ? ["ctrl"] : []) + (flags.contains(.option) ? ["alt"] : []) + (flags.contains(.shift) ? ["shift"] : []) + [key]).joined(separator:"+")
+        }
+        stringValue = value
+        if let editor = currentEditor() as? NSTextView { editor.string = value; editor.setSelectedRange(NSRange(location:(value as NSString).length,length:0)) }
+        onCapture?(); return true
+    }
+}
+
 /// One native settings window, backed by the same validated, live-reloaded TOML document.
 final class AppearancePanel: NSWindowController, NSTextFieldDelegate, NSTableViewDataSource, NSTableViewDelegate, NSTabViewDelegate, NSWindowDelegate {
     unowned let application: App
@@ -92,7 +112,8 @@ final class AppearancePanel: NSWindowController, NSTextFieldDelegate, NSTableVie
     private var previewHeight: NSLayoutConstraint!
     private let macroSelector = NSPopUpButton()
     private let macroEditor = NSTextView()
-    private let macroShortcut = NSTextField()
+    private let macroShortcut = ShortcutCaptureField()
+    private var shortcutMonitor: Any?
     private let macroSubmit = NSButton(checkboxWithTitle:"Press Enter after inserting text",target:nil,action:nil)
     private let macroSummary = NSTextField(wrappingLabelWithString:"")
     private var selectedMacro = ""
@@ -106,6 +127,9 @@ final class AppearancePanel: NSWindowController, NSTextFieldDelegate, NSTableVie
         self.application = application
         let window = NSWindow(contentRect: NSRect(x: 0,y: 0,width: 980,height: 800), styleMask: [.titled,.closable,.miniaturizable,.resizable], backing: .buffered, defer: false)
         super.init(window: window)
+        shortcutMonitor = NSEvent.addLocalMonitorForEvents(matching:.keyDown) { [weak self] event in
+            return self?.captureShortcutEvent(event) == true ? nil : event
+        }
         window.delegate = self; window.title = "Settings"; window.isReleasedWhenClosed = false; window.minSize = NSSize(width: 940,height: 700); window.center()
         let root = SettingsRootView(); window.contentView = root
         let scopeRow = NSStackView(); scopeRow.alignment = .centerY; scopeRow.spacing = 10
@@ -193,6 +217,12 @@ final class AppearancePanel: NSWindowController, NSTextFieldDelegate, NSTableVie
     private func button(_ title: String, _ run: @escaping () -> Void) -> NSButton {
         let button = NSButton(title: title,target: nil,action: nil); action(button) { _ in run() }; return button
     }
+    func captureShortcutEvent(_ event: NSEvent) -> Bool {
+        guard let window,event.window === window,window.isKeyWindow,
+              let field = fields.values.compactMap({ $0 as? ShortcutCaptureField }).first(where: { $0.isEnabled && $0.currentEditor() != nil && $0.currentEditor() === window.firstResponder }) else { return false }
+        return field.capture(event)
+    }
+    deinit { if let shortcutMonitor { NSEvent.removeMonitor(shortcutMonitor) } }
     private func register(_ id: String, _ view: NSView) { fields[id] = view; view.identifier = NSUserInterfaceItemIdentifier(id) }
     private func page(_ name: String, grouped: Bool = true) -> NSStackView {
         let item = NSTabViewItem(identifier: name); item.label = name
@@ -295,8 +325,9 @@ final class AppearancePanel: NSWindowController, NSTextFieldDelegate, NSTableVie
         row(title,popup,in:page)
     }
     private func text(_ id: String, _ title: String, get: @escaping (Configuration)->String, set: @escaping (inout Configuration,String)->Void, in page: NSStackView) -> NSTextField {
-        let field = NSTextField(); field.delegate = self; register(id,field); field.setAccessibilityLabel(title)
+        let field: NSTextField = id == "dropDown.shortcut" ? ShortcutCaptureField() : NSTextField(); field.delegate = self; register(id,field); field.setAccessibilityLabel(title)
         let save: () -> Void = { [weak self,weak field] in guard let self,let field else { return }; self.commit { set(&$0,field.stringValue) } }
+        if let recorder = field as? ShortcutCaptureField { recorder.onCapture = save; recorder.toolTip = "Press a Command key combination. Delete clears the shortcut." }
         textActions[ObjectIdentifier(field)] = save; action(field) { _ in save() }
         refreshers.append { [weak self,weak field] in guard let self,let field,field.currentEditor() == nil else { return }; field.stringValue = get(self.settingsConfig) }
         row(title,field,in:page); return field
@@ -854,7 +885,9 @@ final class AppearancePanel: NSWindowController, NSTextFieldDelegate, NSTableVie
         let scroll = NSScrollView(); scroll.borderType = .bezelBorder; scroll.hasVerticalScroller = true
         macroEditor.isRichText = false; macroEditor.font = .monospacedSystemFont(ofSize:12,weight:.regular); macroEditor.isVerticallyResizable = true; macroEditor.autoresizingMask = [.width]; macroEditor.textContainer?.widthTracksTextView = true; scroll.documentView = macroEditor
         list.addArrangedSubview(scroll); scroll.heightAnchor.constraint(equalToConstant:100).isActive = true; scroll.widthAnchor.constraint(equalTo:list.widthAnchor).isActive = true
-        row("Shortcut",macroShortcut,in:list); macroShortcut.placeholderString = "Optional, e.g. cmd+alt+1"
+        register("macros.shortcut",macroShortcut)
+        row("Shortcut",macroShortcut,in:list); macroShortcut.placeholderString = "Press a shortcut"
+        macroShortcut.toolTip = "Press a Command key combination, then Apply Macro to save. Delete clears the shortcut."
         list.addArrangedSubview(macroSubmit)
         let apply = button("Apply Macro") { [weak self] in
             guard let self,var macro = self.settingsConfig.macros[self.selectedMacro] else { return }
@@ -952,7 +985,7 @@ final class AppearancePanel: NSWindowController, NSTextFieldDelegate, NSTableVie
         slider("dropDown.height","Screen height",\.dropDown.height,range:0.2...1,in:dropdown)
         let recovery = group("Session recovery",in:page)
         check("advanced.shellIntegration","Track shell commands and exit status in new sessions",\.advanced.shellIntegration,in:recovery)
-        check("advanced.sessionRecovery","Keep new sessions recoverable after an app crash",\.advanced.sessionRecovery,in:recovery)
+        check("advanced.sessionRecovery","Keep new sessions available for detaching and recovery",\.advanced.sessionRecovery,in:recovery)
         note("A local helper keeps shells and jobs running if Moth disconnects. Recovery keeps up to 64 MB of terminal output per pane in the helper’s memory. It cannot survive a Mac restart. Closing a pane or quitting normally ends its session. Use Moth → Quit and Keep Sessions to reconnect later. Changes apply to new sessions.",in:recovery)
         let launch = group("New sessions",in:page)
         _ = text("advanced.workingDirectory","Starting directory",get:{$0.advanced.workingDirectory},set:{$0.advanced.workingDirectory = $1},in:launch)
@@ -993,13 +1026,14 @@ final class AppearancePanel: NSWindowController, NSTextFieldDelegate, NSTableVie
     }
     private func buildShortcuts() {
         let page = page("Shortcuts")
-        note("Use cmd, shift, alt and ctrl, followed by a single key or return; for example cmd+shift+d or cmd+shift+return. Untick Enabled to disable a shortcut.",in:page)
+        note("Click a shortcut field and press a Command key combination to record it. Delete clears it. You can also type cmd+shift+d or cmd+shift+return. Untick Enabled to disable a shortcut.",in:page)
         let titles = ["openManualPage":"Open manual page","newWindow":"New window","newTab":"New tab","splitRight":"Split right","splitDown":"Split down","closePane":"Close pane","nextPane":"Next pane","toggleMaximizePane":"Maximise pane","nextTab":"Next tab","reloadConfig":"Reload configuration","resetTerminal":"Reset terminal","openLayouts":"Open window layouts","toggleKeyboardSounds":"Keyboard sounds"]
         for name in Configuration.actions {
             let title = titles[name] ?? "Select tab \(name.replacingOccurrences(of:"selectTab",with:""))"
-            let field = NSTextField(); field.delegate = self; field.font = .monospacedSystemFont(ofSize:12,weight:.regular); register("keybindings."+name,field)
+            let field = ShortcutCaptureField(); field.delegate = self; field.font = .monospacedSystemFont(ofSize:12,weight:.regular); register("keybindings."+name,field)
             let enabled = NSButton(checkboxWithTitle:"Enabled",target:nil,action:nil)
             let save: ()->Void = { [weak self,weak field] in guard let self,let field else { return }; self.commit { $0.keybindings[name] = field.stringValue.trimmingCharacters(in:.whitespaces) } }
+            field.onCapture = save
             textActions[ObjectIdentifier(field)] = save; action(field) { _ in save() }
             action(enabled) { [weak self,weak enabled,weak field] _ in guard let self,let enabled,let field else { return }; self.commit { $0.keybindings[name] = enabled.state == .on ? (field.stringValue.isEmpty ? Configuration.defaultKeybindings[name] ?? "" : field.stringValue) : "" } }
             refreshers.append { [weak self,weak field,weak enabled] in

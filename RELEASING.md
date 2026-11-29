@@ -16,3 +16,9 @@ exactly. Build after the release PR has merged: a squash merge creates a new
 commit, and that exact commit must be recorded in the signed app. The publisher
 only pushes the signed version tag for this repository, never app source commits.
 Version tags cannot be moved or deleted.
+
+## Release documentation
+
+Keep the [CLI and session guide](docs/command-line-and-sessions.md), bundled
+release notes, changelog, website documentation aligned
+with each release. Inspect the rendered public documentation before publishing.

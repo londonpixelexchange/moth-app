@@ -15,6 +15,40 @@ import Metal
 enum SelfTest {
     static func run(app: App) {
         setbuf(stdout,nil)
+        if CommandLine.arguments.contains("--macro-persistence-only") {
+            var checks: [String:Bool] = [:]; macroDeletionChecks(into:&checks)
+            let output = ProcessInfo.processInfo.environment["MOTH_TEST_RESULT"]!
+            try! JSONSerialization.data(withJSONObject:checks,options:[.prettyPrinted,.sortedKeys]).write(to:URL(fileURLWithPath:output))
+            print(checks); app.windows.forEach { $0.stop() }; exit(checks.values.allSatisfy { $0 } ? 0:1)
+        }
+        if CommandLine.arguments.contains("--pane-control-cold-host") || CommandLine.arguments.contains("--detached-session-host") {
+            guard let config = PaneControl.coldTestConfiguration else { exit(2) }
+            do {
+                app.paneControlServer = try PaneControlServer(path:PaneControl.socketPath) { [weak app] request in
+                    guard let app else { throw Configuration.invalid("Test host ended.") }
+                    if CommandLine.arguments.contains("--detached-session-host"),request.command == "test-quit" { DispatchQueue.main.asyncAfter(deadline:.now()+0.1) { NSApp.terminate(nil) }; return [:] }
+                    var response = try app.handlePaneControl(request)
+                    if CommandLine.arguments.contains("--detached-session-host"),request.command == "list-sessions" { response["testRecoveryIDs"] = try SessionRecovery.load()?.windows.flatMap { $0.layout.tabs.flatMap { $0.sessions ?? [] } } ?? [] }
+                    return response
+                }
+                try JSONSerialization.data(withJSONObject:["pid":getpid()]).write(to:URL(fileURLWithPath:config).deletingLastPathComponent().appendingPathComponent("host.json"))
+            } catch { print(error); exit(2) }
+            return
+        }
+        if CommandLine.arguments.contains("--pane-control-host") {
+            guard let path = ProcessInfo.processInfo.environment["MOTH_TEST_CONTROL_SOCKET"],Configuration.url.path.hasPrefix(URL(fileURLWithPath:path).deletingLastPathComponent().path+"/") else { exit(2) }
+            do {
+                guard let window = app.active else { exit(2) }
+                window.workspace.split(vertical:true,config:window.config)
+                window.workspace.split(vertical:false,config:window.config)
+                try WindowLayoutStore.save(SavedWindowLayout.capture(window,name:"Control Fixture"))
+                app.paneControlServer = try PaneControlServer(path:path) { [weak app] request in
+                    guard let app else { throw Configuration.invalid("Test host ended.") }; return try app.handlePaneControl(request)
+                }
+                try JSONSerialization.data(withJSONObject:["pid":getpid()]).write(to:URL(fileURLWithPath:path).deletingLastPathComponent().appendingPathComponent("host.json"))
+            } catch { print(error); exit(2) }
+            return
+        }
         if CommandLine.arguments.contains("--features-only") { FeatureIntegrationChecks(app).run(); return }
         if CommandLine.arguments.contains("--renderer-queue-only") { TerminalRendererQueueChecks(app).run(); return }
         if CommandLine.arguments.contains("--focus-only") {
@@ -850,7 +884,151 @@ enum SelfTest {
         } catch { print("Reset preferences checks:",error); checks["resetPreferencesRestoresFactoryDefaults"] = false }
     }
 
+    static func commandLineInstallerChecks(into checks: inout [String:Bool]) {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("moth-installer-"+UUID().uuidString)
+        let directory = root.appendingPathComponent("bin with 'quotes")
+        let executable = root.appendingPathComponent("Moth's App.app/Contents/MacOS/Moth")
+        defer { try? FileManager.default.removeItem(at:root) }
+        do {
+            try FileManager.default.createDirectory(at:executable.deletingLastPathComponent(),withIntermediateDirectories:true)
+            try Data("#!/bin/sh\nprintf 'moth-test\\n'\n".utf8).write(to:executable)
+            try FileManager.default.setAttributes([.posixPermissions:0o755],ofItemAtPath:executable.path)
+            let destination = directory.appendingPathComponent("moth")
+            var authorized = false
+            func install(_ source: URL) throws { try CommandLineToolInstaller.install(executable:source,directory:directory) { _ in authorized = true; throw Configuration.invalid("Test must not request administrator authorization.") } }
+            try install(executable)
+            checks["cliInstallerCreatesLinkWithQuotedPaths"] = try FileManager.default.destinationOfSymbolicLink(atPath:destination.path) == executable.path
+            try install(executable)
+            checks["cliInstallerIsIdempotentWithoutAuthorization"] = !authorized
+            let replacement = root.appendingPathComponent("New Moth.app/Contents/MacOS/Moth")
+            try FileManager.default.createDirectory(at:replacement.deletingLastPathComponent(),withIntermediateDirectories:true)
+            try FileManager.default.copyItem(at:executable,to:replacement)
+            try install(replacement)
+            checks["cliInstallerUpdatesExistingMothLink"] = try FileManager.default.destinationOfSymbolicLink(atPath:destination.path) == replacement.path
+            try FileManager.default.removeItem(at:destination)
+            try Data("keep this tool".utf8).write(to:destination)
+            checks["cliInstallerPreservesExistingFiles"] = (try? install(executable)) == nil && (try? String(contentsOf:destination,encoding:.utf8)) == "keep this tool"
+            try FileManager.default.removeItem(at:destination)
+            try FileManager.default.createSymbolicLink(atPath:destination.path,withDestinationPath:"/another/tool")
+            checks["cliInstallerPreservesForeignSymlinks"] = (try? install(executable)) == nil && (try? FileManager.default.destinationOfSymbolicLink(atPath:destination.path)) == "/another/tool"
+            checks["mothMenuOffersCLIInstaller"] = NSApp.mainMenu?.items.first(where: { $0.title == "Moth" })?.submenu?.items.contains(where: { $0.action == #selector(App.installCommandLineTool(_:)) }) == true
+        } catch { print("CLI installer check:",error); checks["cliInstallerSucceeds"] = false }
+    }
+    static func paneControlChecks(into checks: inout [String:Bool]) {
+        commandLineInstallerChecks(into:&checks)
+        let ids = (0..<3).map { _ in UUID().uuidString }
+        let sessionTab = SavedTab(root:.split(vertical:true,fraction:0.4,first:.pane,second:.split(vertical:false,fraction:0.5,first:.pane,second:.pane)),activePane:1,sessions:ids)
+        let pruned = sessionTab.removingSessions([ids[1]])
+        checks["detachedRecoveryPruningPreservesRemainingSessions"] = pruned?.sessions == [ids[0],ids[2]] && pruned?.activePane == 1 && pruned?.root.paneCount == 2
+        checks["detachedRecoveryPruningRemovesEmptyTabs"] = sessionTab.removingSessions(Set(ids)) == nil
+        do {
+            let (request,path) = try PaneControl.directoryRequest([".","--socket","/tmp/probe.sock"],environment:[:])
+            checks["mothDotResolvesCallersDirectory"] = request.command == "open-window" && request.directory == FileManager.default.currentDirectoryPath && path == "/tmp/probe.sock"
+            checks["mothDirectoryRejectsFiles"] = (try? PaneControl.validatedDirectory("/bin/sh")) == nil
+            checks["mothDirectoryRejectsMissingPaths"] = (try? PaneControl.validatedDirectory("/moth-no-such-directory-"+UUID().uuidString)) == nil
+            checks["mothDirectoryRejectsMultiplePaths"] = (try? PaneControl.directoryRequest([".","."],environment:[:])) == nil
+        } catch { checks["mothDirectoryArgumentsSucceed"] = false }
+        do {
+            let (request,path) = try PaneControl.parse(["send-text","--pane","abc","--submit","--","mosh rf -- htop"],environment:["MOTH_SOCKET":"/tmp/probe.sock"])
+            checks["paneCLIParsesLiteralTextAndSubmit"] = request.command == "send-text" && request.pane == "abc" && request.text == "mosh rf -- htop" && request.submit == true && path == "/tmp/probe.sock"
+            let (resize,_) = try PaneControl.parse(["resize-pane","--width-percent","60"],environment:["MOTH_PANE_ID":"own"])
+            checks["paneCLIParsesResizeAndOwnPane"] = resize.width == 0.6 && resize.pane == "own"
+            checks["paneCLIEncodesNamedControlKeys"] = try PaneControl.keyBytes(["Enter","C-c","Tab","Escape","Backspace"]) == [13,3,9,27,127]
+        } catch { checks["paneCLIParsesValidArguments"] = false }
+        for args in [["send-text","--submit","--submit","--","x"],["resize-pane","--width-percent","nan"],["resize-pane","--height-percent","101"],["broadcast","--on","--off"],["get-text","--submit"],["send-text","--","one","two"]] {
+            checks["paneCLIRejectsInvalidArguments_"+args.joined(separator:"_")] = (try? PaneControl.parse(args,environment:[:])) == nil
+        }
+        let saved = SavedTab(root:.split(vertical:true,fraction:0.25,first:.pane,second:.split(vertical:true,fraction:0.7,first:.pane,second:.pane)),activePane:0)
+        let workspace = Workspace(config:Configuration(),startProcesses:false,saved:saved)
+        let window = NSWindow(contentRect:NSRect(x:0,y:0,width:1400,height:800),styleMask:[.borderless],backing:.buffered,defer:false)
+        window.isReleasedWhenClosed = false; window.contentView = workspace.root; workspace.root.layoutSubtreeIfNeeded(); workspace.applyRestoredGeometry()
+        defer { workspace.stop(); window.close() }
+        let panes = workspace.orderedPanes
+        do {
+            try workspace.equalPanes(axis:"width")
+            let widths = panes.map { $0.frame.width }
+            checks["equalPaneWidthsAccountForNestedSplits"] = (widths.max()! - widths.min()!) < 2
+            try workspace.resizePane(panes[0],width:0.6,height:nil)
+            checks["resizePaneSetsRequestedSplitShare"] = abs(panes[0].frame.width/(workspace.root.bounds.width-1)-0.6) < 0.01
+            try workspace.resizePane(panes[0],width:0.05,height:nil)
+            checks["resizePaneRespectsMinimumSubtreeSize"] = panes.allSatisfy { $0.frame.width >= $0.minimumPaneSize.width-1 }
+            checks["resizeRejectsMissingAxis"] = (try? workspace.resizePane(panes[0],width:nil,height:0.5)) == nil
+            checks["equalPanesRejectsUnknownAxis"] = (try? workspace.equalPanes(axis:"diagonal")) == nil
+        } catch { print("Pane geometry check:",error); checks["paneGeometryCommandsSucceed"] = false }
+    }
+    static func paneInputChecks(into checks: inout [String:Bool]) {
+        let saved = SavedTab(root:.split(vertical:true,fraction:0.5,first:.pane,second:.split(vertical:false,fraction:0.5,first:.pane,second:.pane)),activePane:0)
+        let workspace = Workspace(config:Configuration(),startProcesses:false,saved:saved)
+        let other = Workspace(config:Configuration(),startProcesses:false)
+        let panes = workspace.orderedPanes + other.orderedPanes
+        var received = Array(repeating:[UInt8](),count:panes.count)
+        for (index,pane) in panes.enumerated() {
+            pane.terminal.process.attachExternal(shellPID:0,send:{ received[index].append(contentsOf:$0) },resize:{ _,_ in },terminate:{})
+        }
+        defer { workspace.stop(); other.stop() }
+        func clear() { received = Array(repeating:[],count:panes.count) }
+        func text(_ index: Int) -> String { String(decoding:received[index],as:UTF8.self) }
+        let source = panes[0].terminal
+        source.insertText("solo",replacementRange:NSRange(location:0,length:0))
+        checks["paneInputIsIsolatedByDefault"] = text(0) == "solo" && received.dropFirst().allSatisfy(\.isEmpty)
+        clear(); workspace.setBroadcastingInput(true)
+        source.insertText("shared",replacementRange:NSRange(location:0,length:0))
+        checks["broadcastInputReachesEachTabPaneOnce"] = (0..<3).allSatisfy { text($0) == "shared" } && received[3].isEmpty
+        clear()
+        let event = NSEvent.keyEvent(with:.keyDown,location:.zero,modifierFlags:.control,timestamp:0,windowNumber:0,context:nil,characters:"c",charactersIgnoringModifiers:"c",isARepeat:false,keyCode:8)!
+        source.keyDown(with:event)
+        checks["broadcastIncludesControlKeys"] = (0..<3).allSatisfy { received[$0] == [3] } && received[3].isEmpty
+        clear(); source.feed(text:"\u{1b}[5n")
+        checks["terminalRepliesStayInTheirOwnPane"] = !received[0].isEmpty && received.dropFirst().allSatisfy(\.isEmpty)
+        clear(); panes[1].terminal.feed(text:"\u{1b}[?2004h")
+        source.sendUserPaste("one\ntwo",submit:true)
+        checks["broadcastPasteHonoursEachPanesPasteMode"] = text(0) == "one\rtwo\r" && text(1) == "\u{1b}[200~one\rtwo\u{1b}[201~\r" && text(2) == "one\rtwo\r" && received[3].isEmpty
+        clear(); var macro = Configuration.Macro(); macro.text = "macro"; macro.submit = true
+        MacroPlayer().play(macro,in:source)
+        checks["textMacrosBroadcastOnceWithPerPanePasteMode"] = text(0) == "macro\r" && text(1) == "\u{1b}[200~macro\u{1b}[201~\r" && text(2) == "macro\r" && received[3].isEmpty
+        clear(); panes[1].terminal.sendPaneText("target",submit:false)
+        checks["targetedSendDoesNotBroadcastOrChangeFocus"] = text(1) == "\u{1b}[200~target\u{1b}[201~" && received[0].isEmpty && received[2].isEmpty && workspace.active === panes[0]
+        clear(); panes[2].terminal.readOnly = true; source.sendUserText("x")
+        checks["broadcastSkipsReadOnlyPanes"] = text(0) == "x" && text(1) == "x" && received[2].isEmpty
+        panes[2].terminal.readOnly = false
+        clear(); panes[1].terminal.replayingSession = true; source.sendUserText("y")
+        checks["broadcastSkipsRestoringPanes"] = text(0) == "y" && received[1].isEmpty && text(2) == "y"
+        panes[1].terminal.replayingSession = false
+        clear(); panes[1].terminal.configureTextEncoding("ISO-8859-1"); source.sendUserText("é")
+        checks["broadcastUsesDestinationTextEncoding"] = received[0] == Array("é".utf8) && received[1] == [0xe9] && received[2] == Array("é".utf8)
+        clear()
+        checks["targetedSendRejectsUnencodableTextWithoutReturn"] = !panes[1].terminal.sendPaneText("😀",submit:true) && received.allSatisfy(\.isEmpty)
+        clear(); workspace.active = panes[1]; panes[1].terminal.sendUserText("focus")
+        checks["broadcastFollowsActivePane"] = (0..<3).allSatisfy { text($0) == "focus" }
+        clear(); workspace.setBroadcastingInput(false); panes[1].terminal.sendUserText("off")
+        checks["broadcastStopsImmediately"] = received[0].isEmpty && text(1) == "off" && received[2].isEmpty
+        workspace.setBroadcastingInput(true); workspace.detach(panes[2]); clear()
+        panes[2].terminal.sendUserText("detached")
+        checks["detachedPaneCannotBroadcastToOldTab"] = received[0].isEmpty && received[1].isEmpty && text(2) == "detached"
+        workspace.detach(panes[0])
+        checks["broadcastTurnsOffWithOnePane"] = !workspace.broadcastingInput
+        panes[0].stop(); panes[2].stop()
+    }
     static func keyboardInputChecks(into checks: inout [String:Bool]) {
+        let shortcutField = ShortcutCaptureField()
+        var shortcutChanges = 0; shortcutField.onCapture = { shortcutChanges += 1 }
+        func captureShortcut(_ characters: String,_ code: UInt16,_ flags: NSEvent.ModifierFlags) -> Bool {
+            shortcutField.capture(NSEvent.keyEvent(with:.keyDown,location:.zero,modifierFlags:flags,timestamp:0,windowNumber:0,context:nil,characters:characters,charactersIgnoringModifiers:characters,isARepeat:false,keyCode:code)!)
+        }
+        checks["shortcutFieldCapturesCommandCombo"] = captureShortcut("k",40,[.command,.option]) && shortcutField.stringValue == "cmd+alt+k"
+        checks["shortcutFieldCapturesShiftReturn"] = captureShortcut("\r",36,[.command,.shift]) && shortcutField.stringValue == "cmd+shift+return"
+        checks["shortcutFieldLeavesNormalTypingAlone"] = !captureShortcut("a",0,[]) && shortcutField.stringValue == "cmd+shift+return"
+        checks["shortcutFieldDeleteClearsAndNotifies"] = captureShortcut("\u{7f}",51,[]) && shortcutField.stringValue.isEmpty && shortcutChanges == 3
+        let shortcutWindow = NSWindow(contentRect:NSRect(x:0,y:0,width:340,height:80),styleMask:[.titled],backing:.buffered,defer:false)
+        shortcutWindow.isReleasedWhenClosed = false; shortcutField.frame = NSRect(x:20,y:25,width:300,height:24)
+        shortcutWindow.contentView?.addSubview(shortcutField); shortcutWindow.makeKeyAndOrderFront(nil); shortcutField.selectText(nil)
+        _ = captureShortcut("n",45,[.command,.shift])
+        checks["shortcutCaptureUpdatesActiveFieldEditor"] = shortcutField.stringValue == "cmd+shift+n" && (shortcutField.currentEditor() as? NSTextView)?.string == "cmd+shift+n"
+        shortcutWindow.close()
+
+
+        paneInputChecks(into:&checks)
+        paneControlChecks(into:&checks)
         let defaults = Configuration(), pane = Pane(config:Configuration(),start:false)
         let terminal = pane.terminal, recorder = MacroRecorder.shared
         func input(_ characters:String, raw:String, meta:Bool, code:UInt16 = 20, flags:NSEvent.ModifierFlags = .option) -> String {
@@ -1083,7 +1261,47 @@ enum SelfTest {
         do { try invalid.validate(); checks["invalidMusicalModeRejected"] = false } catch { checks["invalidMusicalModeRejected"] = true }
     }
 
+    static func macroDeletionChecks(into checks: inout [String:Bool]) {
+        let root = Configuration.url.deletingLastPathComponent().appendingPathComponent("macro-deletion-"+UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at:root) }
+        do {
+            try FileManager.default.createDirectory(at:root,withIntermediateDirectories:true)
+            let variants: [(String,String)] = [
+                ("sections", "# preserved root note\nfontSize = 17\n[macros.\"Remove Me\"]\ntext = 'temporary'\n[macros.Keep]\ntext = 'keep this' # preserved macro note\n[custom]\nnote = 'untouched'\n"),
+                ("inlineChildren", "fontSize = 17\n[macros]\n\"Remove Me\" = { text = 'temporary' }\nKeep = { text = 'keep this' } # preserved macro note\n[custom]\nnote = 'untouched'\n"),
+                ("inlineDictionary", "fontSize = 17\nmacros = { \"Remove Me\" = { text = 'temporary' }, Keep = { text = 'keep this' } } # preserved macro note\n[custom]\nnote = 'untouched'\n"),
+                ("dotted", "fontSize = 17\nmacros.\"Remove Me\".text = 'temporary'\nmacros.Keep.text = 'keep this' # preserved macro note\n[custom]\nnote = 'untouched'\n")]
+            for (name,source) in variants {
+                let file = root.appendingPathComponent(name+".toml")
+                try Data(source.utf8).write(to:file)
+                var config = try Configuration.load(from:file)
+                config.macros.removeValue(forKey:"Remove Me"); try Configuration.save(config,to:file)
+                var loaded = try Configuration.load(from:file)
+                checks[name+"MacroDeletionPersists"] = loaded.macros["Remove Me"] == nil && loaded.macros["Keep"]?.text == "keep this"
+                var text = try String(contentsOf:file,encoding:.utf8)
+                let table = try TOMLDocument.parse(text)
+                checks[name+"MacroDeletionPreservesOtherSettings"] = loaded.fontSize == 17 && text.contains("# preserved macro note") && table["custom"]?["note"]?.string == "untouched"
+                loaded.macros["Renamed"] = loaded.macros.removeValue(forKey:"Keep"); try Configuration.save(loaded,to:file)
+                loaded = try Configuration.load(from:file)
+                checks[name+"MacroRenameDoesNotResurrectOldName"] = loaded.macros["Keep"] == nil && loaded.macros["Renamed"]?.text == "keep this"
+                loaded.macros.removeAll(); try Configuration.save(loaded,to:file)
+                loaded = try Configuration.load(from:file)
+                checks[name+"LastMacroDeletionPersists"] = loaded.macros.isEmpty
+                loaded.fontSize = 18; try Configuration.save(loaded,to:file)
+                text = try String(contentsOf:file,encoding:.utf8)
+                checks[name+"DeletedMacrosStayGoneAfterAnotherSave"] = try Configuration.load(from:file).macros.isEmpty && TOMLDocument.parse(text)["custom"]?["note"]?.string == "untouched"
+            }
+            let live = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".config/moth/config.toml")
+            checks["validationIdentifiesLivePreferences"] = Configuration.isLivePreferences(live)
+            checks["validationRejectsLivePreferencesWrites"] = (try? TOMLDocument.validateWriteDestination(live)) == nil
+            let link = root.appendingPathComponent("live-config-link")
+            try FileManager.default.createSymbolicLink(at:link,withDestinationURL:live)
+            checks["validationIdentifiesSymlinksToLivePreferences"] = Configuration.isLivePreferences(link)
+            checks["validationAllowsFixturePreferences"] = !Configuration.isLivePreferences(root.appendingPathComponent("config.toml"))
+        } catch { print("Macro deletion checks:",error); checks["macroDeletionChecksComplete"] = false }
+    }
     static func developmentChecks(app: App,into checks: inout [String:Bool]) {
+        macroDeletionChecks(into:&checks)
         checks["allThreeFontFamiliesBundledAndRegistered"] = Configuration.bundledFonts.allSatisfy { NSFont(name:$0.1,size:14) != nil } && Bundle.main.url(forResource:"WumpusMonoPro-Regular",withExtension:"ttf",subdirectory:"Fonts") != nil
         checks["wumpusIsDefaultFont"] = Configuration().fontName == "WumpusMonoPro-Regular"
         let notices = Bundle.main.url(forResource:"THIRD-PARTY-NOTICES",withExtension:nil).flatMap { try? String(contentsOf:$0) } ?? ""

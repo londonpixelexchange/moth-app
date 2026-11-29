@@ -287,3 +287,14 @@ build and saved competitors. Previous-build comparisons require the same Moth
 transport. CPU diagnostics are excluded because older reports used different
 time units. Run `python3 -B scripts/test-terminal-history-comparison.py` to check
 comparison validation and delta calculations.
+
+## Keep validation out of personal preferences
+
+Run GUI checks with `./test-app.sh`, which launches a copied app bundle using
+`--self-test` and a fresh temporary configuration. Manual UI automation for validation must use
+that same isolation pattern. Never test macro recording, editing or deletion in
+a normal app instance or personal `~/.config/moth` settings.
+
+Validation rejects live preferences, including temporary symlinks that resolve
+to them. Keep test macros and recordings in disposable fixtures; do not seed or
+restore them into personal configuration during cleanup.

@@ -35,11 +35,7 @@ final class MacroPlayer {
         guard !terminal.readOnly else { return }
         stop(); let token = generation
         if macro.keys.isEmpty {
-            let bracket = terminal.getTerminal().bracketedPasteMode
-            if bracket { terminal.sendUserText("\u{1b}[200~") }
-            terminal.sendUserText(macro.text)
-            if bracket { terminal.sendUserText("\u{1b}[201~") }
-            if macro.submit { terminal.sendUserText("\r") }; return
+            terminal.sendUserPaste(macro.text,submit:macro.submit); return
         }
         isPlaying = true; var elapsed = 0.0
         for (index,key) in macro.keys.enumerated() {

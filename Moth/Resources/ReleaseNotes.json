@@ -1,5 +1,31 @@
 [
   {
+    "version": "0.30.0",
+    "build": 76,
+    "status": "released",
+    "sections": [
+      {
+        "title": "Added",
+        "items": [
+          "Install the moth command from Moth → Install Command Line Tool…. The link follows app updates in the same location.",
+          "Open a new window in a directory with moth . or moth /path/to/project, launching Moth if necessary.",
+          "Send text and supported control keys to a specific pane, or broadcast typing, paste and macros to live panes in a tab with an orange broadcast indicator.",
+          "Control pane splits, focus and sizing from scripts. Use equal-panes to balance widths, heights or both.",
+          "Detach shells and jobs explicitly from the Shell menu or CLI, keep them running across ordinary app quits, and reattach in a new window.",
+          "List and restore saved layouts from the CLI and use the returned pane IDs for automation.",
+          "Shortcut fields capture pressed Command key combinations. Delete clears the binding; Apply Macro saves a macro shortcut."
+        ]
+      },
+      {
+        "title": "Fixed",
+        "items": [
+          "Deleted and renamed macros stay deleted after settings are saved and reloaded, including inline and dotted TOML forms.",
+          "Validation rejects writes to personal Moth preferences and configuration overrides that resolve into them."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.29.1",
     "build": 75,
     "status": "released",
