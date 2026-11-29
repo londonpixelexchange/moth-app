@@ -8,6 +8,7 @@ ROOT="$(cd "$(dirname "$0")" && pwd)"
 export DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}"
 if [[ ! -x "$ROOT/Build/Moth.app/Contents/MacOS/Moth" ]]; then "$ROOT/build.sh"; fi
 "$ROOT/test-app.sh"
+"$ROOT/test-app.sh" --applescript-only
 "$ROOT/test-app.sh" --features-only
 "$ROOT/test-app.sh" --renderer-queue-only
 "$ROOT/test-app.sh" --updates-only
@@ -23,4 +24,4 @@ python3 -B "$ROOT/scripts/test-terminal-history-comparison.py"
 python3 -B "$ROOT/scripts/test-performance-gate.py"
 python3 -B "$ROOT/scripts/test-process-metrics.py"
 cat "${MOTH_TEST_RESULT:-$ROOT/TestResults.json}"
-"$DEVELOPER_DIR/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift" test --package-path "$ROOT/Vendor/SwiftTerm" --scratch-path "$ROOT/Build/CoreTests"
+"$DEVELOPER_DIR/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift" test --package-path "$ROOT/Vendor/SwiftTerm" --scratch-path "$ROOT/Build/CoreTests" --no-parallel

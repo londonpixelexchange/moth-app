@@ -17,7 +17,7 @@ enum SelfTest {
         setbuf(stdout,nil)
         // Benchmark controllers supply their own workloads and completion
         // checks; allow them to reuse the isolated self-test launch mode.
-        if MothBenchmark.enabled || CommandLine.arguments.contains("--external-benchmark") || RecoveryHostFixture.root != nil { return }
+        if SiteScreenshots.enabled || MothBenchmark.enabled || CommandLine.arguments.contains("--external-benchmark") || RecoveryHostFixture.root != nil { return }
         if CommandLine.arguments.contains("--macro-persistence-only") {
             var checks: [String:Bool] = [:]; macroDeletionChecks(into:&checks)
             let output = ProcessInfo.processInfo.environment["MOTH_TEST_RESULT"]!
@@ -52,6 +52,10 @@ enum SelfTest {
             } catch { print(error); exit(2) }
             return
         }
+        if CommandLine.arguments.contains("--window-appearance-only") { WindowAppearanceChecks(app).run(); return }
+        if CommandLine.arguments.contains("--liquid-glass-motion-only") { WindowGlassMotionChecks(app).run(); return }
+        if CommandLine.arguments.contains("--liquid-glass-only") { WindowGlassChecks.run(app); return }
+        if CommandLine.arguments.contains("--applescript-only") { MothAppleScriptChecks.run(app); return }
         if CommandLine.arguments.contains("--features-only") { FeatureIntegrationChecks(app).run(); return }
         if CommandLine.arguments.contains("--renderer-queue-only") { TerminalRendererQueueChecks(app).run(); return }
         if CommandLine.arguments.contains("--focus-only") {
@@ -1630,7 +1634,7 @@ enum SelfTest {
             for key in ["bellDropdownContainsSystemAndMothGroups","bellDropdownRetainsConfiguredSelection","bellDropdownPersistsMothSelection","bellDropdownRetainsCustomSoundFile"] { checks[key] = false }
         }
         picker.window?.contentView?.layoutSubtreeIfNeeded()
-        checks["oneAppearanceMenuIncludesBackground"] = view?.items.filter { $0.title == "Settings…" }.count == 1 && view?.items.contains(where: { $0.title == "Dynamic Backgrounds…" }) == false && picker.pages["Background"] != nil
+        checks["oneAppearanceMenuIncludesBackground"] = view?.items.filter { $0.title == "Settings…" }.count == 1 && view?.items.contains(where: { $0.title == "Dynamic Backgrounds…" }) == false && picker.pages["Window"] != nil && picker.pages["Background"] == nil
         checks["themeSelectionHasTick"] = picker.paletteButtons.count == Configuration.themeNames.count && picker.paletteButtons.filter { $0.state == .on }.count == 1
         let enter = NSEvent.enterExitEvent(with:.mouseEntered,location:.zero,modifierFlags:[],timestamp:0,windowNumber:picker.window!.windowNumber,context:nil,eventNumber:0,trackingNumber:0,userData:nil)!
         let exit = NSEvent.enterExitEvent(with:.mouseExited,location:.zero,modifierFlags:[],timestamp:0,windowNumber:picker.window!.windowNumber,context:nil,eventNumber:1,trackingNumber:0,userData:nil)!
@@ -1662,8 +1666,13 @@ enum SelfTest {
         picker.animatedControls.reset?(); picker.refresh()
         checks["backgroundResetRestoresDefaults"] = app.config.background.resolvedColors == Configuration.Background.defaultColors && app.config.background.speed == 0.5 && app.config.background.intensity == 0.22
         checks["animatedEditorShowsPaletteStrengthAndSpeed"] = picker.plainBackgroundControls.isHidden && !picker.animatedControls.isHidden && picker.animatedControls.wells.filter { !$0.isHidden }.count == 3
-        picker.tabs.selectTabViewItem(withIdentifier:"Background"); picker.window?.contentView?.layoutSubtreeIfNeeded()
-        if let scroll = picker.scrollViews["Background"],let doc = scroll.documentView { checks["backgroundEditorFitsWithoutScrolling"] = doc.frame.height <= scroll.contentView.bounds.height+1 } else { checks["backgroundEditorFitsWithoutScrolling"] = false }
+        picker.tabs.selectTabViewItem(withIdentifier:"Window"); picker.selectWindowSection(0); picker.window?.contentView?.layoutSubtreeIfNeeded()
+        if let scroll = picker.scrollViews["Window"],let doc = scroll.documentView,let picture = picker.fields["background.imagePath"] {
+            let rect = picture.convert(picture.bounds,to:doc)
+            doc.scrollToVisible(rect); picker.window?.contentView?.layoutSubtreeIfNeeded()
+            checks["windowBackgroundControlsRemainReachable"] = abs(doc.frame.width-scroll.contentView.bounds.width) < 1 && scroll.documentVisibleRect.contains(rect)
+            scroll.contentView.scroll(to:.zero)
+        } else { checks["windowBackgroundControlsRemainReachable"] = false }
         let terminal = picker.livePreview.terminalPane.terminal
         checks["terminalPreviewUsesRealRendererWithoutPTY"] = !terminal.process.running && !terminal.acceptsFirstResponder && terminal.getTerminal().find("Hello, Moth.").matches.count > 0 && picker.livePreview.chrome.subviews.count == 3 && picker.livePreview.chrome.subviews.allSatisfy { $0 is NSButton }
         let chromeProbe = TerminalPreviewView(frame:NSRect(x:0,y:0,width:740,height:230))
@@ -1795,7 +1804,7 @@ enum SelfTest {
         app.config = saved; app.persistAppearance(); picker.refresh()
         picker.showWindow(nil)
         var panelsFit = true, sidebarWorks = true
-        for name in ["Theme","Background","Colours","Keyboard Sounds","Cursor","Window","Font","Profiles","Closing","Macros","Advanced"] {
+        for name in ["Theme","Colours","Keyboard Sounds","Cursor","Window","Font","Profiles","Closing","Macros","Advanced"] {
             picker.tabs.selectTabViewItem(withIdentifier:name); picker.window?.contentView?.layoutSubtreeIfNeeded()
             if ["Keyboard Sounds","Profiles","Closing","Macros","Advanced"].contains(name) { checks["terminalPreviewIsContextualToVisualSettings"] = picker.livePreview.isHidden }
             else { checks["terminalPreviewReturnsForVisualSettings"] = !picker.livePreview.isHidden }
@@ -1819,7 +1828,7 @@ enum SelfTest {
         var resizedFit = true
         for size in [NSSize(width:940,height:700),NSSize(width:1180,height:900)] {
             picker.window?.setContentSize(size)
-            for name in ["Keyboard Sounds","Background","Cursor","Colours","Font"] {
+            for name in ["Keyboard Sounds","Window","Cursor","Colours","Font"] {
                 picker.tabs.selectTabViewItem(withIdentifier:name); picker.window?.contentView?.layoutSubtreeIfNeeded()
                 if let scroll = picker.scrollViews[name],let document = scroll.documentView {
                     resizedFit = resizedFit && abs(document.frame.width-scroll.contentView.bounds.width) < 1
@@ -1837,7 +1846,7 @@ enum SelfTest {
         checks["keyboardSoundControlsIncludeKeyModeAndVolume"] = picker.fields["keyboardSound.enabled"] is NSButton && picker.fields["keyboardSound.style"] is NSStackView && picker.fields["keyboardSound.mode"] is NSPopUpButton && picker.fields["keyboardSound.key"] is NSPopUpButton && picker.fields["keyboardSound.volume"] is NSSlider
         picker.window?.orderOut(nil)
         app.config = saved; app.persistAppearance()
-        checks["opacityOnlyAppearsInAppearance"] = view?.items.contains(where: { $0.title == "Opacity" }) == false && picker.fields["window.opacity"] is NSSlider && picker.fields["window.frosted"] is NSButton
+        checks["opacityOnlyAppearsInAppearance"] = view?.items.contains(where: { $0.title == "Opacity" }) == false && picker.fields["window.opacity"] is NSSlider && picker.fields["window.glassMode"] is NSPopUpButton
     }
 
     static func activateValidationApp() {

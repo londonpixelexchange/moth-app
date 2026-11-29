@@ -62,7 +62,8 @@ struct CoreTextRunExtractionTests {
             let start = min(max(0,source.location),input.utf16Columns.count-1)
             let end = min(max(0,source.location+source.length-1),input.utf16Columns.count-1)
             prepared.append(PreparedViewRun(attributes:attrs,font:font,glyphs:glyphs,positions:positions,
-                                            startColumn:input.utf16Columns[start],endColumn:input.utf16Columns[end]+input.utf16Widths[end]))
+                                            startColumn:(start...end).map { input.utf16Columns[$0] }.min()!,
+                                            endColumn:(start...end).map { input.utf16Columns[$0]+input.utf16Widths[$0] }.max()!))
         }
         return prepared
     }

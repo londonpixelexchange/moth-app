@@ -1444,7 +1444,8 @@ open class TerminalView: NSView, NSTextInputClient, NSUserInterfaceValidations, 
         let rowValue = min (max (0, bufferRow), maxRow)
         let scale = displayBuffer.lines[rowValue].renderMode == .single ? 1 : 2
         let colValue = min(max(0, col / scale), max(1, terminal.cols / scale)-1)
-        return (Position(col: colValue, row: rowValue), toInt (point))
+        let logicalColumn = bidiLayout(line:displayBuffer.lines[rowValue],cols:displayBuffer.cols)?.logical(colValue) ?? colValue
+        return (Position(col: logicalColumn, row: rowValue), toInt (point))
     }
     
     private func sharedMouseEvent (with event: NSEvent)

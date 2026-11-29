@@ -1,5 +1,22 @@
 [
   {
+    "version": "0.31.0",
+    "build": 78,
+    "status": "released",
+    "sections": [
+      {
+        "title": "Added",
+        "items": [
+          "Render custom vector glyphs directly in the terminal with Glyph Protocol support for monochrome OpenType outlines.",
+          "Automate windows, tabs, and panes with AppleScript, including running commands and reading terminal contents.",
+          "Display mixed right-to-left and left-to-right text with bidirectional layout and Arabic shaping.",
+          "Choose Liquid Glass on macOS 26 or later, with separate intensity and tint controls, opaque text, and a frosted fallback on earlier macOS versions.",
+          "Set individual Dynamic Background colour opacities, and adjust backgrounds, glass, and frames together in Window settings."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.30.1",
     "build": 77,
     "status": "released",

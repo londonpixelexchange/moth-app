@@ -40,6 +40,16 @@ Sixel, Kitty graphics, and iTerm2's image protocol. Styled underlines include
 single, double, curly, dotted and dashed styles with independent colours.
 Kitty keyboard negotiation supports press, repeat and release events.
 
+Mixed-direction text uses CoreText bidi ordering within each row, with an LTR
+terminal grid. Arabic runs retain cursive joins and ligatures. Cursor and mouse
+coordinates follow the visual cells; copying and output export retain logical
+text order. Glyph Protocol accepts monochrome `glyf` registrations without
+installing fonts; see [protocol support and limits](docs/glyph-protocol.md).
+
+Moth is addressable by AppleScript. Use `do script` to open a window or submit
+input to an existing window, tab or pane, and read session output through
+`contents`. See the [AppleScript guide](docs/applescript.md).
+
 Terminal output uses Metal to composite cached glyph and underline masks, retaining
 CoreText shaping for Unicode and ligatures. Images and custom cell graphics use
 cached row textures. Native drawing remains available when Metal is unavailable. Disable it with

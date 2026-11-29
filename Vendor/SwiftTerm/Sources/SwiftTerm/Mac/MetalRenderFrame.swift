@@ -397,7 +397,7 @@ final class MetalRenderFrameCapture {
                     if let uniform = info.uniformBackground,line.renderMode == .single {
                         draft = Draft(content:.solid(Self.rgba(Self.frozenColor(uniform))),textBytes:256,bitmapBytes:0)
                     } else if line.renderMode == .single,info.images == nil,info.kittyPlaceholders.isEmpty,
-                              info.blockElements.isEmpty,info.boxDrawings.isEmpty,info.powerline.isEmpty,
+                              info.blockElements.isEmpty,info.boxDrawings.isEmpty,info.powerline.isEmpty,info.protocolGlyphs.isEmpty,
                               !decorationNeedsRaster(info.segments,geometry:geometry) {
                         let backgrounds = info.cellBackgrounds.map {
                             MetalRenderBackground(column:$0.column,columnWidth:$0.columnWidth,color:Self.rgba(Self.frozenColor($0.color)))
