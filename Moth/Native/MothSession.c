@@ -243,8 +243,14 @@ int moth_control_listen(const char *path) {
     } else if (errno!=ENOENT) return -1;
     int fd=socket(AF_UNIX,SOCK_STREAM,0); if (fd<0) return -1;
     private_socket(fd);
-    if (bind(fd,(struct sockaddr *)&addr,sizeof(addr))) { close(fd); return -1; }
-    if (chmod(path,0600) || listen(fd,8) || fcntl(fd,F_SETFL,O_NONBLOCK)) { close(fd); unlink(path); return -1; }
+    // Apply permissions during creation rather than chmod a replaceable pathname.
+    // The temporary mask can only make concurrent file creation more restrictive.
+    mode_t previous_mask=umask(0177);
+    int bound=bind(fd,(struct sockaddr *)&addr,sizeof(addr));
+    int bind_error=errno;
+    umask(previous_mask);
+    if (bound) { close(fd); errno=bind_error; return -1; }
+    if (listen(fd,8) || fcntl(fd,F_SETFL,O_NONBLOCK)) { close(fd); unlink(path); return -1; }
     return fd;
 }
 int moth_control_accept(int listener) {
