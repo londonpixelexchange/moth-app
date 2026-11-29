@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE dictionary SYSTEM "file://localhost/System/Library/DTDs/sdef.dtd">
+<dictionary title="Moth Terminology">
+  <suite name="Standard Suite" code="????" description="Application and window controls.">
+    <command name="count" code="corecnte" description="Count objects.">
+      <cocoa class="NSCountCommand"/>
+      <direct-parameter type="specifier"/>
+      <parameter name="each" code="kocl" type="type" optional="yes"><cocoa key="ObjectClass"/></parameter>
+      <result type="integer"/>
+    </command>
+    <command name="get" code="coregetd" description="Read a property or object."><cocoa class="NSGetCommand"/><direct-parameter type="specifier"/><result type="any"/></command>
+    <command name="set" code="coresetd" description="Set a property."><cocoa class="NSSetCommand"/><direct-parameter type="specifier"/><parameter name="to" code="data" type="any"/></command>
+    <command name="exists" code="coredoex" description="Check whether an object exists."><cocoa class="NSExistsCommand"/><direct-parameter type="specifier"/><result type="boolean"/></command>
+    <command name="close" code="coreclos" description="Close a window, using its normal close confirmation."><cocoa class="NSCloseCommand"/><direct-parameter type="specifier"/></command>
+    <command name="quit" code="aevtquit" description="Quit Moth, using its normal close confirmations."><cocoa class="NSQuitCommand"/></command>
+    <class name="application" code="capp" description="The Moth application.">
+      <cocoa class="NSApplication"/>
+      <element type="window" access="r"><cocoa key="orderedWindows"/></element>
+      <property name="name" code="pnam" type="text" access="r"/>
+      <property name="version" code="vers" type="text" access="r"/>
+      <property name="frontmost" code="pisf" type="boolean" access="r"><cocoa key="isActive"/></property>
+    </class>
+    <class name="window" code="cwin" description="An application window. Terminal windows contain tabs.">
+      <cocoa class="NSWindow"/>
+      <property name="id" code="ID  " type="integer" access="r"><cocoa key="uniqueID"/></property>
+      <property name="name" code="pnam" type="text" access="r"><cocoa key="title"/></property>
+      <property name="index" code="pidx" type="integer"><cocoa key="orderedIndex"/></property>
+      <property name="bounds" code="pbnd" type="rectangle"><cocoa key="boundsAsQDRect"/></property>
+      <property name="visible" code="pvis" type="boolean"><cocoa key="isVisible"/></property>
+      <responds-to command="close"><cocoa method="handleCloseScriptCommand:"/></responds-to>
+      <element type="tab" access="r"><cocoa key="scriptTabs"/></element>
+      <property name="selected tab" code="selt" type="tab"><cocoa key="scriptSelectedTab"/></property>
+    </class>
+  </suite>
+  <suite name="Moth Suite" code="Moth" description="Run commands and inspect terminal sessions.">
+    <command name="do script" code="coredosc" description="Submit text to a session. With no target, open a new window. Returns the session's tab.">
+      <cocoa class="MothDoScriptCommand"/>
+      <direct-parameter type="text" optional="yes" description="Shell input, followed by Enter."/>
+      <parameter name="in" code="kfil" type="specifier" optional="yes" description="A window, tab or pane."><cocoa key="Target"/></parameter>
+      <result type="tab"/>
+    </command>
+    <class name="tab" code="Mtab" description="A tab containing one or more terminal panes.">
+      <cocoa class="MothScriptTab"/>
+      <property name="id" code="ID  " type="text" access="r"/>
+      <property name="name" code="pnam" type="text" access="r"/>
+      <property name="contents" code="pcnt" type="text" access="r" description="The active pane's output, including scrollback."/>
+      <property name="busy" code="busy" type="boolean" access="r" description="True unless shell integration reports a prompt."/>
+      <element type="pane" access="r"><cocoa key="panes"/></element>
+      <property name="selected pane" code="selp" type="pane" access="r"><cocoa key="selectedPane"/></property>
+    </class>
+    <class name="pane" code="Mpan" description="One terminal session.">
+      <cocoa class="MothScriptPane"/>
+      <property name="id" code="ID  " type="text" access="r"/>
+      <property name="name" code="pnam" type="text" access="r"/>
+      <property name="contents" code="pcnt" type="text" access="r"/>
+      <property name="busy" code="busy" type="boolean" access="r"/>
+    </class>
+  </suite>
+</dictionary>

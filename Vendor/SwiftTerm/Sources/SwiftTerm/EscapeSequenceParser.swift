@@ -621,6 +621,9 @@ public class EscapeSequenceParser {
 
         switch command {
         case 0x47: terminal.handleKittyGraphics(content)  // G
+        #if canImport(CoreGraphics)
+        case 0x32: terminal.handleGlyphProtocol(content) // 25a1
+        #endif
         default:
             apcHandlerFallback(command, content)
         }
@@ -1112,7 +1115,10 @@ public class EscapeSequenceParser {
                         break
                     } else if c >= 0x20 {
                         if currentState == .apcString {
-                            apc.append (c)
+                            // Bound Glyph Protocol control strings before an
+                            // unterminated or oversized request can grow storage.
+                            // Keep a large enough prefix to return the size error.
+                            if apc.count < 65536 || !apc.starts(with:[0x32,0x35,0x61,0x31,0x3b]) { apc.append(c) }
                         } else {
                             osc.append (c)
                         }

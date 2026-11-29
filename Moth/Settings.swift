@@ -67,15 +67,14 @@ final class AppearancePanel: NSWindowController, NSTextFieldDelegate, NSTableVie
         profileSummary.stringValue = editingProfileID == nil ? "Default supplies settings for windows without a named profile. Create a profile from these settings, or select one above to edit it." : "Changes apply to windows using this profile. Shell and starting-directory changes apply to new sessions. Shortcuts, macros, close confirmations and diagnostic/clipboard options remain app-wide."
         configPath.stringValue = editingFile.path; configPath.toolTip = editingFile.path
     }
-    private let sections = ["Theme","Background","Font","Colours","Cursor","Window","Shell","Bell","Keyboard Sounds","Profiles","Macros","Shortcuts","Look Up & Manuals","Closing","Updates","Advanced"]
-    private let symbols = ["paintpalette","sparkles","textformat","slider.horizontal.3","character.cursor.ibeam","macwindow","terminal","bell","pianokeys","person.crop.rectangle.stack","record.circle","command","book","xmark.circle","arrow.triangle.2.circlepath","gearshape.2"]
+    private let sections = ["Theme","Font","Colours","Cursor","Window","Shell","Bell","Keyboard Sounds","Profiles","Macros","Shortcuts","Look Up & Manuals","Closing","Updates","Advanced"]
+    private let symbols = ["paintpalette","textformat","slider.horizontal.3","character.cursor.ibeam","macwindow","terminal","bell","pianokeys","person.crop.rectangle.stack","record.circle","command","book","xmark.circle","arrow.triangle.2.circlepath","gearshape.2"]
     private let subtitles = [
         "Theme":"Choose a starting palette, then make it your own.",
-        "Background":"Choose a plain colour, moving colour field or your own picture.",
         "Font":"Shape your terminal’s type, spacing and OpenType details.",
         "Colours":"Fine-tune text and the sixteen ANSI colours.",
         "Cursor":"Shape, movement and colour for your insertion point.",
-        "Window":"Glass, borders and the details around your terminal.",
+        "Window":"Backgrounds, glass, borders and the details around your terminal.",
         "Shell":"Defaults for new sessions and terminal history.",
         "Bell":"Choose how the terminal gets your attention.",
         "Keyboard Sounds":"A subtle accompaniment to your typing.",
@@ -92,6 +91,8 @@ final class AppearancePanel: NSWindowController, NSTextFieldDelegate, NSTableVie
     let imageControls = NSStackView()
     let imageDescription = NSTextField(labelWithString:"")
     let animatedControls = AnimatedBackgroundControls()
+    let windowSections = NSSegmentedControl(labels: ["Background", "Glass", "Frame"], trackingMode: .selectOne, target: nil, action: nil)
+    private var windowSectionPages: [NSStackView] = []
     let plainBackgroundControls = PaintControls(title: "Background")
     private(set) var soundButtons: [NSButton] = []
     private var pageTop: NSLayoutConstraint!
@@ -171,7 +172,7 @@ final class AppearancePanel: NSWindowController, NSTextFieldDelegate, NSTableVie
             pageTop,tabs.leadingAnchor.constraint(equalTo: sidebar.trailingAnchor,constant: 8),tabs.trailingAnchor.constraint(equalTo: root.trailingAnchor,constant: -8),tabs.bottomAnchor.constraint(equalTo: footer.topAnchor,constant: -12),
             footer.leadingAnchor.constraint(equalTo: sidebar.trailingAnchor,constant: 24),footer.trailingAnchor.constraint(equalTo: root.trailingAnchor,constant: -24),footer.bottomAnchor.constraint(equalTo: root.bottomAnchor,constant: -16),fileRow.widthAnchor.constraint(equalTo: footer.widthAnchor)
         ])
-        buildTheme(); buildBackground(); buildText(); buildColours(); buildCursor(); buildWindow(); buildShell(); buildBell(); buildKeyboardSounds(); buildProfiles(); buildMacros(); buildShortcuts(); buildLookup(); buildClosing(); buildUpdates(); buildAdvanced()
+        buildTheme(); buildText(); buildColours(); buildCursor(); buildWindow(); buildShell(); buildBell(); buildKeyboardSounds(); buildProfiles(); buildMacros(); buildShortcuts(); buildLookup(); buildClosing(); buildUpdates(); buildAdvanced()
         navigation.reloadData(); navigation.selectRowIndexes(IndexSet(integer:0),byExtendingSelection:false)
         refresh()
     }
@@ -179,10 +180,9 @@ final class AppearancePanel: NSWindowController, NSTextFieldDelegate, NSTableVie
     func refresh() {
         guard !refreshing else { return }; refreshing = true; defer { refreshing = false }
         refreshProfileSelectors()
-        var sample = settingsConfig; sample.window.opacity = 1; sample.window.frosted = false
         updatePreviewVisibility()
         window?.contentView?.layoutSubtreeIfNeeded()
-        livePreview.apply(sample)
+        refreshPreview()
         for refresh in refreshers { refresh() }
         refreshUpdateStatus()
         let config = settingsConfig
@@ -193,10 +193,18 @@ final class AppearancePanel: NSWindowController, NSTextFieldDelegate, NSTableVie
         backgroundEnabled.state = config.background.style == "flow" ? .on : .off; animatedControls.isHidden = config.background.style != "flow"; plainBackgroundControls.isHidden = !plain
         imageControls.isHidden = config.background.style != "image"
         imageDescription.stringValue = config.background.style == "image" ? ((config.background.imagePath as NSString).lastPathComponent + (FlowBackgroundView.loadBackgroundImage(config.background.imagePath) == nil ? " · Image unavailable" : "")) : "No picture in use"
+        imageDescription.isHidden = config.background.style != "image"
         imageDescription.toolTip = config.background.imagePath
         animatedControls.update(config.background); plainBackgroundControls.update(config.background.paint,fallback: config.colors.0,second: config.colors.2)
         if let error = application.configError ?? application.profileError { showingFileError = true; showError(error.localizedDescription) }
         else if showingFileError { showingFileError = false; errorLabel.isHidden = true; errorLabel.stringValue = "" }
+    }
+    private func refreshPreview() {
+        var sample = settingsConfig
+        sample.window.frosted = false
+        let editingGlass = tabs.selectedTabViewItem?.identifier as? String == "Window" && windowSections.selectedSegment == 1
+        if !editingGlass { sample.window.opacity = 1; sample.window.liquidGlass = false; sample.window.glassTintStrength = 0 }
+        livePreview.apply(sample)
     }
     @discardableResult
     func commit(_ change: (inout Configuration) -> Void) -> Bool {
@@ -255,7 +263,7 @@ final class AppearancePanel: NSWindowController, NSTextFieldDelegate, NSTableVie
     }
     private func updatePreviewVisibility() {
         let section = tabs.selectedTabViewItem?.identifier as? String ?? "Theme"
-        let visual = ["Theme","Background","Font","Colours","Cursor","Window"].contains(section)
+        let visual = ["Theme","Font","Colours","Cursor","Window"].contains(section)
         livePreview.isHidden = !visual
         previewHeight.constant = max(max(196,settingsConfig.fontSize*settingsConfig.typography.lineHeight*6+72),settingsConfig.window.padding*2+max(32,settingsConfig.fontSize*settingsConfig.typography.lineHeight*2)+64)
         if visual { pageTopWithoutPreview.isActive = false; pageTop.isActive = true }
@@ -367,7 +375,7 @@ final class AppearancePanel: NSWindowController, NSTextFieldDelegate, NSTableVie
         let wrap = NSStackView(views:[field,stepper,NSView()]); wrap.spacing = 6; row(title,wrap,in:page)
     }
     private func slider(_ id: String, _ title: String, _ key: WritableKeyPath<Configuration,Double>, range: ClosedRange<Double>, in page: NSStackView) {
-        let slider = NSSlider(value: range.lowerBound,minValue: range.lowerBound,maxValue: range.upperBound,target: nil,action: nil); slider.isContinuous = id == "keyboardSound.volume" || id == "keyboardSound.reverb"; register(id,slider); slider.setAccessibilityLabel(title)
+        let slider = NSSlider(value: range.lowerBound,minValue: range.lowerBound,maxValue: range.upperBound,target: nil,action: nil); slider.isContinuous = id.hasPrefix("window.") || id.hasPrefix("background.") || id == "keyboardSound.volume" || id == "keyboardSound.reverb"; register(id,slider); slider.setAccessibilityLabel(title)
         let value = NSTextField(labelWithString: ""); value.font = .monospacedDigitSystemFont(ofSize: 11,weight: .regular); value.widthAnchor.constraint(equalToConstant: 52).isActive = true
         action(slider) { [weak self,weak slider,weak value] _ in
             guard let self,let slider else { return }
@@ -429,7 +437,7 @@ final class AppearancePanel: NSWindowController, NSTextFieldDelegate, NSTableVie
         }
     }
     private func colour(_ id: String, _ title: String, get: @escaping (Configuration)->NSColor, set: @escaping (inout Configuration,String)->Void, in page: NSStackView) {
-        let well = NSColorWell(); if #available(macOS 14.0,*) { well.supportsAlpha = false }; register(id,well); well.setAccessibilityLabel(title); well.widthAnchor.constraint(equalToConstant: 60).isActive = true
+        let well = NSColorWell(); well.isContinuous = true; if #available(macOS 14.0,*) { well.supportsAlpha = false }; register(id,well); well.setAccessibilityLabel(title); well.widthAnchor.constraint(equalToConstant: 60).isActive = true
         action(well) { [weak self,weak well] _ in guard let self,let well else { return }; self.commit { set(&$0,well.color.rgbHex) } }
         refreshers.append { [weak self,weak well] in guard let self else { return }; well?.color = get(self.settingsConfig) }
         let wrap = NSStackView(views:[well,NSView()]); row(title,wrap,in:page)
@@ -474,16 +482,16 @@ final class AppearancePanel: NSWindowController, NSTextFieldDelegate, NSTableVie
         colour("palette.accent","Accent colour",get:{$0.colors.2},set:{ [weak self] c,v in self?.paletteChange(&c,\.accent,v) },in:page)
         page.addArrangedSubview(button("Reset Theme Colours") { [weak self] in self?.commit { $0.palette = nil } })
     }
-    private func buildBackground() {
-        let page = page("Background")
+    private func buildBackground(in outer: NSStackView) {
+        let page = group(nil,in:outer)
         backgroundNote.textColor = .secondaryLabelColor; backgroundNote.font = .systemFont(ofSize:12)
         page.addArrangedSubview(backgroundNote); backgroundNote.widthAnchor.constraint(equalTo:page.widthAnchor).isActive = true
         register("background.style",backgroundEnabled)
         action(backgroundEnabled) { [weak self] _ in guard let self else { return }; self.commit { $0.background.style = self.backgroundEnabled.state == .on ? "flow" : "solid" } }
         page.addArrangedSubview(backgroundEnabled)
         page.addArrangedSubview(animatedControls); animatedControls.widthAnchor.constraint(equalTo:page.widthAnchor).isActive = true
-        register("background.effectColors",animatedControls.colourRow); register("background.intensity",animatedControls.strength); register("background.speed",animatedControls.speed)
-        animatedControls.changed = { [weak self] colors,strength,speed in self?.commit { $0.background.effectColors = colors; $0.background.intensity = strength; $0.background.speed = speed } }
+        register("background.effectColors",animatedControls.colourRow); fields["background.effectOpacities"] = animatedControls.colourRow; register("background.intensity",animatedControls.strength); register("background.speed",animatedControls.speed)
+        animatedControls.changed = { [weak self] colors,opacities,strength,speed in self?.commit { $0.background.effectColors = colors; $0.background.effectOpacities = opacities; $0.background.intensity = strength; $0.background.speed = speed } }
         animatedControls.reset = { [weak self] in self?.commit { $0.background.resetAnimation() } }
         let motion = check("background.animated","Animate movement",\.background.animated,in:page)
         refreshers.append { [weak self,weak motion] in motion?.isHidden = self?.settingsConfig.background.style != "flow" }
@@ -627,16 +635,29 @@ final class AppearancePanel: NSWindowController, NSTextFieldDelegate, NSTableVie
     }
     private func buildWindow() {
         let outer = page("Window",grouped:false)
-        var page = group("Glass",in:outer)
+        register("window.section",windowSections)
+        windowSections.setAccessibilityLabel("Window settings group")
+        windowSections.selectedSegment = 0
+        action(windowSections) { [weak self] _ in guard let self else { return }; self.selectWindowSection(self.windowSections.selectedSegment) }
+        outer.addArrangedSubview(windowSections)
+        for _ in 0..<3 {
+            let content = NSStackView(); content.orientation = .vertical; content.alignment = .leading; content.spacing = 18
+            outer.addArrangedSubview(content); content.widthAnchor.constraint(equalTo:outer.widthAnchor).isActive = true
+            windowSectionPages.append(content)
+        }
+        buildBackground(in:windowSectionPages[0])
+        var page = group(nil,in:windowSectionPages[1])
         slider("window.opacity","Background opacity",\.window.opacity,range:0...1,in:page)
-        check("window.frosted","Frosted glass",\.window.frosted,in:page)
-        slider("window.frostIntensity","Frosting intensity",\.window.frostIntensity,range:0...1,in:page)
-        let frostRow = page.arrangedSubviews.last
-        let frostNote = NSTextField(wrappingLabelWithString:"Lower background opacity to reveal the frosting. Intensity blends clear glass with the full native blur effect.")
-        frostNote.font = .systemFont(ofSize:11); frostNote.textColor = .secondaryLabelColor; page.addArrangedSubview(frostNote); frostNote.widthAnchor.constraint(equalTo:page.widthAnchor).isActive = true
-        refreshers.append { [weak self,weak frostRow,weak frostNote] in let enabled = self?.settingsConfig.window.frosted == true; frostRow?.isHidden = !enabled; frostNote?.isHidden = !enabled }
-        note("Opacity and frosting affect the background. Text stays opaque. Reduce Transparency makes the background opaque.",in:page)
-        page = group("Border",in:outer)
+        choice("window.glassMode","Glass style",\.window.glassMode,[("Clear","clear"),("Frosted Glass","frosted"),("Liquid Glass","liquid")],in:page)
+        slider("window.glassIntensity","Glass opacity",\.window.glassIntensity,range:0...1,in:page)
+        fields["window.frosted"] = fields["window.glassMode"]; fields["window.liquidGlass"] = fields["window.glassMode"]
+        fields["window.frostIntensity"] = fields["window.glassIntensity"]; fields["window.liquidGlassIntensity"] = fields["window.glassIntensity"]
+        let intensityRow = page.arrangedSubviews.last
+        colour("window.glassTintColor","Tint colour",get:{NSColor.hex($0.window.glassTintColor)},set:{$0.window.glassTintColor = $1},in:page)
+        slider("window.glassTintStrength","Tint strength",\.window.glassTintStrength,range:0...1,in:page)
+        refreshers.append { [weak self,weak intensityRow] in intensityRow?.isHidden = self?.settingsConfig.window.glassMode == "clear" }
+        note("Lower background opacity to reveal the glass. Dynamic background Strength stays independent of opacity with Liquid Glass. Glass opacity blends the glass effect with the desktop; text stays opaque. Liquid Glass requires macOS 26 or later and uses frosting on older systems. Reduce Transparency makes the background opaque.",in:page)
+        page = group("Border",in:windowSectionPages[2])
         let borderEnabled = NSButton(checkboxWithTitle:"Show Window Border",target:nil,action:nil); register("window.showBorder",borderEnabled)
         action(borderEnabled) { [weak self,weak borderEnabled] _ in guard let self,let borderEnabled else { return }; self.commit { c in c.window.showBorder = borderEnabled.state == .on; if c.window.showBorder && c.window.borderWidth == 0 { c.window.borderWidth = 1 } } }
         refreshers.append { [weak self,weak borderEnabled] in borderEnabled?.state = self?.settingsConfig.window.showBorder == true ? .on : .off }
@@ -645,13 +666,22 @@ final class AppearancePanel: NSWindowController, NSTextFieldDelegate, NSTableVie
         colour("window.borderColor","Base border colour",get:{NSColor.hex($0.window.borderColor)},set:{$0.window.borderColor = $1},in:page)
         _ = paint("window.borderPaint","Border",\.window.borderPaint,fallback:{NSColor.hex($0.window.borderColor)},in:page)
         number("window.borderWidth","Border width (pt)",range:0...6,get:{$0.window.borderWidth},set:{$0.window.borderWidth = $1},in:page)
-        page = group("Terminal spacing",in:outer)
+        page = group("Terminal spacing",in:windowSectionPages[2])
         number("window.padding","Padding (pt)",range:0...64,get:{$0.window.padding},set:{$0.window.padding = $1},in:page)
         note("Space around terminal content in each pane. Zero removes this space for full bleed. Split-pane controls and window chrome keep their own space. Changes apply immediately.",in:page)
-        page = group("Window controls",in:outer)
+        page = group("Window controls",in:windowSectionPages[2])
         choice("window.chromePosition","Tabs and session info",\.window.chromePosition,[("Bottom","bottom"),("Title Bar","titlebar")],in:page)
         check("window.showStatusBar","Show status bar",\.window.showStatusBar,in:page)
         check("window.showTabBar","Show tab bar when multiple tabs are open",\.window.showTabBar,in:page)
+        selectWindowSection(0)
+    }
+    func selectWindowSection(_ index: Int) {
+        guard windowSectionPages.indices.contains(index) else { return }
+        windowSections.selectedSegment = index
+        for (offset,page) in windowSectionPages.enumerated() { page.isHidden = offset != index }
+        if let scroll = scrollViews["Window"] { scroll.contentView.scroll(to:.zero); scroll.reflectScrolledClipView(scroll.contentView) }
+        window?.contentView?.layoutSubtreeIfNeeded()
+        refreshPreview()
     }
     private func buildShell() {
         let outer = page("Shell",grouped:false)

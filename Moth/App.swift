@@ -117,9 +117,9 @@ final class App: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         else if CommandLine.arguments.contains("--cli-launch") { }
         else if !reviewing,config.showLayoutsOnLaunch,(try? WindowLayoutStore.load().isEmpty) == false { showSavedLayouts(nil) } else { newWindow(nil) }
         if CommandLine.arguments.contains("--appearance") || CommandLine.arguments.contains("--settings") { showSettings(nil) }
-        if let settingsSection { showSettings(nil); if appearancePanel?.pages[settingsSection] != nil { appearancePanel?.tabs.selectTabViewItem(withIdentifier:settingsSection) } }
+        if let settingsSection { showSettings(nil); let section = settingsSection == "Background" ? "Window" : settingsSection; if appearancePanel?.pages[section] != nil { appearancePanel?.tabs.selectTabViewItem(withIdentifier:section) }; if settingsSection == "Background" { appearancePanel?.selectWindowSection(0) } }
         if CommandLine.arguments.contains("--keyboard-sounds") { showSettings(nil); appearancePanel?.tabs.selectTabViewItem(withIdentifier:"Keyboard Sounds") }
-        if CommandLine.arguments.contains("--customise-background") { showSettings(nil) }
+        if CommandLine.arguments.contains("--customise-background") { showSettings(nil); appearancePanel?.tabs.selectTabViewItem(withIdentifier:"Window"); appearancePanel?.selectWindowSection(0) }
         if CommandLine.arguments.contains("--about") { showAboutWindow(nil) }
         watcher = ConfigWatcher(url: Configuration.url)
         watcher?.changed = { [weak self] in self?.readConfiguration(showError: false) }
@@ -595,6 +595,7 @@ final class TerminalWindowController: NSWindowController, NSWindowDelegate {
         window?.isOpaque = config.windowBackgroundOpacity == 1
         window?.backgroundColor = config.windowBackgroundOpacity == 1 ? config.colors.0 : .clear
         window?.alphaValue = 1
+        applyWindowGlass()
         content.apply(config)
         footer.layer?.backgroundColor = config.colors.0.withAlphaComponent(0.25).cgColor
         if updatePanes { for ws in workspaces { for pane in ws.panes { pane.apply(config) } } }
@@ -1029,7 +1030,7 @@ final class AppearanceDocumentView: NSView { override var isFlipped: Bool { true
 
 /// Controls for the single animated colour field.
 final class AnimatedBackgroundControls: NSStackView {
-    var changed: (([String], Double, Double) -> Void)?
+    var changed: (([String], [Double], Double, Double) -> Void)?
     var reset: (() -> Void)?
     let strength = NSSlider(value: 0.22, minValue: 0, maxValue: 1, target: nil, action: nil)
     let speed = NSSlider(value: 0.5, minValue: 0.05, maxValue: 3, target: nil, action: nil)
@@ -1055,8 +1056,9 @@ final class AnimatedBackgroundControls: NSStackView {
         let colours = row("Colours"); colourRow.orientation = .horizontal; colourRow.spacing = 6; colourRow.setContentHuggingPriority(.required, for: .horizontal); colours.addArrangedSubview(colourRow)
         for index in 0..<6 {
             let well = NSColorWell()
-            if #available(macOS 14.0, *) { well.supportsAlpha = false }
+            if #available(macOS 14.0, *) { well.supportsAlpha = true }
             well.widthAnchor.constraint(equalToConstant: 32).isActive = true; well.target = self; well.action = #selector(edited(_:))
+            well.isContinuous = true
             well.setAccessibilityLabel("Animation colour \(index+1)"); colourRow.addArrangedSubview(well); wells.append(well)
         }
         for button in [addColour, removeColour] { button.target = self; button.action = #selector(changeColourCount(_:)); colours.addArrangedSubview(button); button.widthAnchor.constraint(equalToConstant: 24).isActive = true }
@@ -1077,7 +1079,7 @@ final class AnimatedBackgroundControls: NSStackView {
     func update(_ background: Configuration.Background) {
         mode = background.style
         let colors = background.resolvedColors; colorCount = colors.count
-        for index in wells.indices { wells[index].isHidden = index >= colorCount; if index < colorCount { wells[index].color = NSColor.hex(colors[index]) } }
+        for index in wells.indices { wells[index].isHidden = index >= colorCount; if index < colorCount { wells[index].color = NSColor.hex(colors[index]).withAlphaComponent(CGFloat(background.resolvedOpacities[index])) } }
         strength.doubleValue = background.intensity; speed.doubleValue = background.speed; updateValues()
         addColour.isEnabled = colorCount < 6; removeColour.isEnabled = colorCount > 2
     }
@@ -1091,8 +1093,9 @@ final class AnimatedBackgroundControls: NSStackView {
             let c = well.color.usingColorSpace(.sRGB)!
             return String(format: "%02X%02X%02X", Int((c.redComponent*255).rounded()), Int((c.greenComponent*255).rounded()), Int((c.blueComponent*255).rounded()))
         }
+        let opacities = wells.prefix(colorCount).map { Double($0.color.alphaComponent) }
         let strength = strength.doubleValue, speed = speed.doubleValue, mode = mode
-        let next = DispatchWorkItem { [weak self] in guard let self, self.mode == mode else { return }; self.changed?(colours, strength, speed) }
+        let next = DispatchWorkItem { [weak self] in guard let self, self.mode == mode else { return }; self.changed?(colours, opacities, strength, speed) }
         pending = next; DispatchQueue.main.asyncAfter(deadline: .now()+0.06, execute: next)
     }
     @objc func changeColourCount(_ sender: NSButton) {

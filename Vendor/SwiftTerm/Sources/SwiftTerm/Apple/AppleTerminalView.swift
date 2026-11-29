@@ -149,7 +149,7 @@ struct ViewLineSegment {
         column = input.column; characterCount = input.characterCount; attributedString = input.attributedString
         utf16Columns = input.utf16Columns; utf16Widths = input.utf16Widths; self.runs = runs
     }
-    var columnSpan: Int { (utf16Columns.last ?? column)+(utf16Widths.last ?? 0)-column }
+    var columnSpan: Int { zip(utf16Columns,utf16Widths).map(+).max().map { $0-column } ?? 0 }
     func column(atUTF16 index: Int) -> Int {
         guard index >= 0 else { return column }
         return index < utf16Columns.count ? utf16Columns[index] : column+columnSpan
@@ -198,6 +198,21 @@ struct ViewLineSegment {
                     }
                 }
             }
+            let sourceRange = CTRunGetStringRange(run)
+            let sourceStart = min(utf16Columns.count,max(0,sourceRange.location))
+            let sourceEnd = min(utf16Columns.count,max(sourceStart,sourceRange.location+sourceRange.length))
+            let mappedSources = sourceStart..<sourceEnd
+            let runLeft = mappedSources.map { utf16Columns[$0] }.min() ?? column
+            let runRight = mappedSources.map { utf16Columns[$0]+utf16Widths[$0] }.max() ?? column
+            let advance = CGFloat(CTRunGetTypographicBounds(run,CFRange(),nil,nil,nil))
+            // Cursive joining depends on the original inter-glyph advances.
+            // Fit the whole RTL run to its cells instead of separating its
+            // glyphs at individual cell origins. Scale outlines and advances
+            // together so Arabic connections and ligatures remain intact.
+            let joined = !orderedColumns && CTRunGetStatus(run).contains(.rightToLeft) && advance > 0
+            let runScale = joined ? CGFloat(runRight-runLeft)*cellWidth/advance:1
+            var matrix = CGAffineTransform(scaleX:runScale,y:1)
+            let renderFont = joined ? CTFontCreateCopyWithAttributes(font,0,&matrix,nil) as TTFont:font
             let orderedRun = !CTRunGetStatus(run).contains(.nonMonotonic)
             let positions = [CGPoint](unsafeUninitializedCapacity:count) { storage,initialized in
                 withPositions { rawPositions in withIndices { indices in
@@ -208,7 +223,12 @@ struct ViewLineSegment {
                     let contiguous = orderedRun && orderedColumns &&
                         firstSource >= 0 && lastSource >= 0 &&
                         firstSource < utf16Columns.count && lastSource < utf16Columns.count
-                    if contiguous {
+                    if joined {
+                        let origin = rawPositions[0].x
+                        for index in 0..<count {
+                            storage[index] = CGPoint(x:CGFloat(runLeft)*cellWidth+(rawPositions[index].x-origin)*runScale,y:rawPositions[index].y)
+                        }
+                    } else if contiguous {
                         var lastColumn: Int?,firstX: CGFloat = 0
                         for index in 0..<count {
                             let col = utf16Columns[indices[index]],original = rawPositions[index]
@@ -218,7 +238,7 @@ struct ViewLineSegment {
                     } else {
                         var origins: [Int:CGFloat] = [:]
                         for index in 0..<count {
-                            let source = indices[index],col = source < utf16Columns.count ? utf16Columns[source] : column
+                            let source = indices[index],col = source >= 0 && source < utf16Columns.count ? utf16Columns[source] : column
                             let original = rawPositions[index],first = origins[col] ?? original.x
                             origins[col] = first
                             storage[index] = CGPoint(x:CGFloat(col)*cellWidth+original.x-first,y:original.y)
@@ -230,7 +250,10 @@ struct ViewLineSegment {
             let source = CTRunGetStringRange(run)
             let start = min(max(0,source.location),utf16Columns.count-1)
             let end = min(max(0,source.location+source.length-1),utf16Columns.count-1)
-            prepared.append(PreparedViewRun(attributes:attrs,font:font,glyphs:glyphs,positions:positions,startColumn:utf16Columns[start],endColumn:utf16Columns[end]+utf16Widths[end]))
+            let mapped = start <= end ? Array(start...end):[]
+            let left = mapped.map { utf16Columns[$0] }.min() ?? column
+            let right = mapped.map { utf16Columns[$0]+utf16Widths[$0] }.max() ?? column
+            prepared.append(PreparedViewRun(attributes:attrs,font:renderFont,glyphs:glyphs,positions:positions,startColumn:left,endColumn:right))
         } }
         runs = prepared
     }
@@ -241,6 +264,13 @@ struct PowerlineRenderItem {
     let columnWidth: Int
     let codePoint: Int32
     let foregroundColor: TTColor
+}
+
+struct ProtocolGlyphRenderItem {
+    let column: Int
+    let width: Int
+    let glyph: ProtocolGlyph
+    let color: TTColor
 }
 
 struct CellBackgroundRenderItem {
@@ -261,6 +291,7 @@ struct ViewLineInfo {
     var powerline: [PowerlineRenderItem]
     var cellBackgrounds: [CellBackgroundRenderItem] = []
     var uniformBackground: TTColor? = nil
+    var protocolGlyphs: [ProtocolGlyphRenderItem] = []
 }
 
 #if os(macOS)
@@ -325,6 +356,13 @@ extension TerminalView {
         
         if terminal == nil {
             terminal = Terminal(delegate: self, options: terminalOptions)
+            terminal.protocolGlyphSystemCoverage = { [weak self] code in
+                guard let self,let scalar = UnicodeScalar(code) else { return false }
+                let text = String(scalar),units = Array(text.utf16)
+                let fallback = CTFontCreateForString(self.fontSet.normal,text as CFString,CFRange(location:0,length:units.count))
+                var glyphs = [CGGlyph](repeating:0,count:units.count)
+                return CTFontGetGlyphsForCharacters(fallback,units,&glyphs,units.count)
+            }
         } else {
             terminal.options = terminalOptions
             terminal.setup(isReset: false)
@@ -758,9 +796,10 @@ extension TerminalView {
         private var utf16Columns: [Int] = []
         private var utf16Widths: [Int] = []
         private let inputBudget: ViewLineInputBudget?
-        init(column: Int,cellWidth: CGFloat,inputBudget: ViewLineInputBudget? = nil) {
+        private let bidi: TerminalBidiLayout?
+        init(column: Int,cellWidth: CGFloat,inputBudget: ViewLineInputBudget? = nil,bidi: TerminalBidiLayout? = nil) {
             self.column = column; self.nextColumn = column; self.cellWidth = cellWidth
-            self.inputBudget = inputBudget
+            self.inputBudget = inputBudget; self.bidi = bidi
         }
         
         var isEmpty: Bool {
@@ -775,7 +814,7 @@ extension TerminalView {
         mutating func append(text: String, attributes: [NSAttributedString.Key: Any], key: CellRunKey,width: Int) {
             let count = text.utf16.count
             if let inputBudget,!inputBudget.reserveText(utf16Count:count,newSpan:pendingKey != key) { return }
-            utf16Columns.append(contentsOf:repeatElement(nextColumn,count:count))
+            utf16Columns.append(contentsOf:repeatElement(bidi?.visual(nextColumn) ?? nextColumn,count:count))
             utf16Widths.append(contentsOf:repeatElement(width,count:count))
             nextColumn += width
             if pendingKey != key { flush(); pendingKey = key; pendingAttributes = attributes }
@@ -837,6 +876,7 @@ extension TerminalView {
             let hidden = attribute.style.contains(.blink) && !blink
             let selected = isColumnSelected(selection,column:col,width:width)
             let key = CellRunKey(attribute:attribute,url:url,selected:selected,hidden:hidden)
+            if model.protocolGlyphs[UInt32(bitPattern:cell.code)] != nil || TerminalBidiLayout.needsLayout(UInt32(bitPattern:cell.code)) || (!cell.isSimpleRune && model.getCharacter(for:cell).unicodeScalars.contains { TerminalBidiLayout.needsLayout($0.value) }) { return .fallback }
             // Keep all image/custom and DEC drawing on the proven main path.
             if customBlockGlyphs,
                (cell.code >= BoxDrawingRenderer.lowerBoundary && cell.code <= BlockElementMapping.upperBoundary ||
@@ -954,6 +994,7 @@ extension TerminalView {
     {
         var segments: [ViewLineSegment] = []
         let selectionColumns = selectedColumnsRange(row: row, cols: cols)
+        let bidi = bidiLayout(line:line,cols:cols)
         #if os(macOS)
         let identity = ObjectIdentifier(line)
         if preparingSegments == nil,inputBudget == nil,let cached = lineRenderCache[identity],cached.revision == line.renderRevision,cached.cols == cols,
@@ -969,6 +1010,7 @@ extension TerminalView {
         var cellBackgrounds: [CellBackgroundRenderItem] = []
         var boxDrawings: [BoxDrawingRenderItem] = []
         var powerline: [PowerlineRenderItem] = []
+        var protocolGlyphs: [ProtocolGlyphRenderItem] = []
         
         while col < cols {
             if let inputBudget,!inputBudget.reserveCell() { break }
@@ -989,14 +1031,14 @@ extension TerminalView {
                 let colors = cellColors(attr)
                 let background = isColumnSelected(selectionColumns, column: col, width: width)
                     ? selectedTextBackgroundColor : colors.background
-                if background.cgColor.alpha > 0 { cellBackgrounds.append(CellBackgroundRenderItem(column: col, columnWidth: width, color: background)) }
+                if background.cgColor.alpha > 0 { cellBackgrounds.append(CellBackgroundRenderItem(column: bidi?.visual(col) ?? col, columnWidth: width, color: background)) }
                 #if os(macOS)
                 let hide = attr.style.contains(.blink) && !textBlinkVisible
                 #else
                 let hide = false
                 #endif
                 if !isSpace, !hide, let rects = blockRects {
-                    blockElements.append(BlockElementRenderItem(column: col, columnWidth: width, rects: rects, foregroundColor: colors.foreground))
+                    blockElements.append(BlockElementRenderItem(column: bidi?.visual(col) ?? col, columnWidth: width, rects: rects, foregroundColor: colors.foreground))
                 }
                 previousPlaceholder = nil; previousPlaceholderAttribute = nil
                 col += width
@@ -1017,7 +1059,7 @@ extension TerminalView {
                 if let finished = builder?.buildIfNeeded(preparing:preparingSegments) {
                     segments.append(finished)
                 }
-                builder = ViewLineSegmentBuilder(column:col,cellWidth:cellDimension.width,inputBudget:inputBudget)
+                builder = ViewLineSegmentBuilder(column:col,cellWidth:cellDimension.width,inputBudget:inputBudget,bidi:bidi)
             }
             
             var currentAttributes = attributes
@@ -1026,6 +1068,12 @@ extension TerminalView {
                 currentAttributes[.selectionBackgroundColor] = selectedTextBackgroundColor
             }
             
+            if let bidi {
+                let color = selected ? selectedTextBackgroundColor : (currentAttributes[.backgroundColor] as? TTColor ?? .clear)
+                if color.cgColor.alpha > 0 { cellBackgrounds.append(CellBackgroundRenderItem(column:bidi.visual(col),columnWidth:width,color:color)) }
+                currentAttributes.removeValue(forKey:.backgroundColor)
+                currentAttributes.removeValue(forKey:.selectionBackgroundColor)
+            }
             let character = ch.code == 0 ? " " : terminal.getCharacter(for: ch)
 
             #if os(macOS)
@@ -1041,9 +1089,15 @@ extension TerminalView {
                 currentAttributes.removeValue(forKey:.strikethroughStyle)
                 builder?.append(text:" ",attributes:currentAttributes,key:runKey,width:width)
                 previousPlaceholder = nil; previousPlaceholderAttribute = nil
+            } else if let glyph = terminal.protocolGlyphs[UInt32(bitPattern:ch.code)] {
+                let followingBlank = col+1 < cols && [0,32].contains(line[col+1].code)
+                let span = width > 1 ? width : (glyph.width == 2 && followingBlank ? 2:1)
+                protocolGlyphs.append(ProtocolGlyphRenderItem(column:bidi?.visual(col) ?? col,width:span,glyph:glyph,color:(currentAttributes[.foregroundColor] as? TTColor) ?? nativeForegroundColor))
+                builder?.append(text:" ",attributes:currentAttributes,key:runKey,width:width)
+                previousPlaceholder = nil; previousPlaceholderAttribute = nil
             } else if customBlockGlyphs, (0xE0B0...0xE0B7).contains(ch.code) {
                 let foreground = (currentAttributes[.foregroundColor] as? TTColor) ?? nativeForegroundColor
-                powerline.append(PowerlineRenderItem(column: col, columnWidth: width, codePoint: ch.code, foregroundColor: foreground))
+                powerline.append(PowerlineRenderItem(column: bidi?.visual(col) ?? col, columnWidth: width, codePoint: ch.code, foregroundColor: foreground))
                 builder?.append(text: " ", attributes: currentAttributes,key:runKey,width:width)
                 previousPlaceholder = nil
                 previousPlaceholderAttribute = nil
@@ -1051,7 +1105,7 @@ extension TerminalView {
                ch.code >= BoxDrawingRenderer.lowerBoundary,
                ch.code <= BoxDrawingRenderer.upperBoundary {
                 let fgColor = (currentAttributes[.foregroundColor] as? TTColor) ?? nativeForegroundColor
-                boxDrawings.append(BoxDrawingRenderItem(column: col,
+                boxDrawings.append(BoxDrawingRenderItem(column: bidi?.visual(col) ?? col,
                                                         columnWidth: width,
                                                         codePoint: UInt32(ch.code),
                                                         foregroundColor: fgColor))
@@ -1064,7 +1118,7 @@ extension TerminalView {
                       (ch.code >= BlockElementMapping.lowerBoundary && ch.code <= BlockElementMapping.upperBoundary),
                       let rects = BlockElementMapping.rects(for: UInt32(ch.code)) {
                 let fgColor = (currentAttributes[.foregroundColor] as? TTColor) ?? nativeForegroundColor
-                blockElements.append(BlockElementRenderItem(column: col, columnWidth: width, rects: rects, foregroundColor: fgColor))
+                blockElements.append(BlockElementRenderItem(column: bidi?.visual(col) ?? col, columnWidth: width, rects: rects, foregroundColor: fgColor))
                 builder?.append(text: " ", attributes: currentAttributes,key:runKey,width:width)
                 previousPlaceholder = nil
                 previousPlaceholderAttribute = nil
@@ -1091,14 +1145,23 @@ extension TerminalView {
             segments.append(finished)
         }
         
+        if bidi != nil {
+            let sorted = cellBackgrounds.sorted { $0.column < $1.column }
+            cellBackgrounds.removeAll(keepingCapacity:true)
+            for item in sorted {
+                if let previous = cellBackgrounds.last,previous.column+previous.columnWidth == item.column,previous.color == item.color {
+                    cellBackgrounds[cellBackgrounds.count-1] = CellBackgroundRenderItem(column:previous.column,columnWidth:previous.columnWidth+item.columnWidth,color:item.color)
+                } else { cellBackgrounds.append(item) }
+            }
+        }
         var info = ViewLineInfo(segments: segments,
                             images: line.images,
                             kittyPlaceholders: kittyPlaceholders,
                             blockElements: blockElements,
                             boxDrawings: boxDrawings,
                             powerline: powerline,
-                            cellBackgrounds: cellBackgrounds)
-        if segments.isEmpty,kittyPlaceholders.isEmpty,blockElements.isEmpty,boxDrawings.isEmpty,powerline.isEmpty,line.images == nil {
+                            cellBackgrounds: cellBackgrounds,protocolGlyphs:protocolGlyphs)
+        if protocolGlyphs.isEmpty,segments.isEmpty,kittyPlaceholders.isEmpty,blockElements.isEmpty,boxDrawings.isEmpty,powerline.isEmpty,line.images == nil {
             if cellBackgrounds.isEmpty { info.uniformBackground = .clear }
             else if let first = cellBackgrounds.first,first.column == 0,
                     cellBackgrounds.reduce(0, { $0+$1.columnWidth }) == cols,
@@ -1631,6 +1694,13 @@ extension TerminalView {
                 }
             }
 
+            for item in lineInfo.protocolGlyphs {
+                context.saveGState(); context.setFillColor(item.color.cgColor)
+                let span = CGRect(x:lineOrigin.x+CGFloat(item.column)*cellDimension.width,y:lineOrigin.y,width:CGFloat(item.width)*cellDimension.width,height:cellDimension.height)
+                item.glyph.draw(in:context,span:span,baseline:lineOrigin.y+yOffset)
+                context.restoreGState()
+            }
+
             if !lineInfo.kittyPlaceholders.isEmpty {
                 for placeholder in lineInfo.kittyPlaceholders {
                     guard let records = virtualPlacementsByImageId[placeholder.imageId] else {
@@ -1860,7 +1930,8 @@ extension TerminalView {
         let lineOrigin = CGPoint(x: 0, y: frame.height - offset)
         #endif
         caretView.frame.size = CGSize(width:cellDimension.width*doublePosition,height:cellDimension.height)
-        caretView.frame.origin = CGPoint(x: lineOrigin.x + (cellDimension.width * doublePosition * CGFloat(buffer.x)), y: lineOrigin.y)
+        let visualColumn = bidiLayout(line:buffer.lines[vy],cols:buffer.cols)?.visual(buffer.x) ?? buffer.x
+        caretView.frame.origin = CGPoint(x: lineOrigin.x + (cellDimension.width * doublePosition * CGFloat(visualColumn)), y: lineOrigin.y)
         caretView.setText (ch: buffer.lines [vy][buffer.x])
     }
     

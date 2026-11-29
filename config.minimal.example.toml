@@ -65,14 +65,20 @@ useItalic = true
 # chromePosition: bottom or titlebar; showTabBar and showStatusBar control visibility. Colours are six hex digits, without #.
 # showBorder: false hides the custom border without losing its saved paint/width.
 # opacity: 0–1, background only; text stays opaque. frosted: native blur behind the window.
-# frostIntensity: 0–1, blending clear glass with the full native frosting effect.
-# Lower opacity reveals the desktop or frosting. Reduce Transparency makes the background opaque.
+# liquidGlass: native Liquid Glass on macOS 26+, with frosting on older systems. Takes precedence over frosted.
+# frostIntensity and liquidGlassIntensity: 0–1, blending each effect with clear glass.
+# glassTintColor: six hexadecimal digits. glassTintStrength: 0–1; zero disables tint.
+# Lower opacity reveals the desktop or frosting. With Liquid Glass, dynamic background Strength is independent of opacity. Reduce Transparency makes the background opaque.
 [window]
 borderColor = '596582'
 borderWidth = 0.0
 chromePosition = 'bottom'
 frostIntensity = 1.0
 frosted = false
+glassTintColor = '596582'
+glassTintStrength = 0.0
+liquidGlass = false
+liquidGlassIntensity = 1.0
 opacity = 1.0
 padding = 10.0
 showBorder = false
@@ -89,11 +95,13 @@ type = 'solid'
 # style: flow for animation, solid for a plain background, or image for a picture.
 # imagePath: local image file (supports ~); imageScale: fill or fit; imageOpacity: 0–1.
 # effectColors: 2–6 animation colours; [] uses the default palette.
+# effectOpacities: one opacity (0–1) per colour; [] keeps all colours opaque.
 # intensity is Strength (0–1); speed controls motion. background.paint applies only when Off.
 # Motion respects Reduce Motion.
 [background]
 animated = true
 effectColors = []
+effectOpacities = []
 imageOpacity = 0.35
 imagePath = ''
 imageScale = 'fill'

@@ -69,7 +69,19 @@ struct Configuration: Codable {
         var padding: Double = 10
         var opacity: Double = 1
         var frosted = false
+        var liquidGlass = false
         var frostIntensity: Double = 1
+        var liquidGlassIntensity: Double = 1
+        var glassTintColor = "596582"
+        var glassTintStrength: Double = 0
+        var glassMode: String {
+            get { liquidGlass ? "liquid" : frosted ? "frosted" : "clear" }
+            set { liquidGlass = newValue == "liquid"; frosted = newValue == "frosted" }
+        }
+        var glassIntensity: Double {
+            get { liquidGlass ? liquidGlassIntensity : frostIntensity }
+            set { if liquidGlass { liquidGlassIntensity = newValue } else { frostIntensity = newValue } }
+        }
         init() {}
         init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -83,11 +95,16 @@ struct Configuration: Codable {
             showBorder = try c.decodeIfPresent(Bool.self,forKey:.showBorder) ?? (borderWidth > 0)
             opacity = try c.number(forKey: .opacity, default: 1)
             frosted = try c.decodeIfPresent(Bool.self, forKey: .frosted) ?? false
+            liquidGlass = try c.decodeIfPresent(Bool.self, forKey: .liquidGlass) ?? false
+            if liquidGlass { frosted = false }
+            liquidGlassIntensity = try c.number(forKey:.liquidGlassIntensity,default:1)
+            glassTintColor = try c.decodeIfPresent(String.self,forKey:.glassTintColor) ?? "596582"
+            glassTintStrength = try c.number(forKey:.glassTintStrength,default:0)
             frostIntensity = try c.number(forKey:.frostIntensity,default:1)
         }
     }
     struct Background: Codable {
-        enum CodingKeys: String, CodingKey { case paint, effectColors, style, colors, intensity, animated, speed, imagePath, imageScale, imageOpacity }
+        enum CodingKeys: String, CodingKey { case paint, effectColors, effectOpacities, style, colors, intensity, animated, speed, imagePath, imageScale, imageOpacity }
         static let legacyPalettes: [String: [String]] = [
             "aurora": ["6654B8", "24526B", "387969"],
             "fire": ["E26120", "D69747", "6A1726"],
@@ -105,6 +122,7 @@ struct Configuration: Codable {
         var imageOpacity: Double = 0.35
         var paint = Paint()
         var effectColors: [String] = []
+        var effectOpacities: [Double] = []
         var style = "flow"
         var colors = ["6654B8", "24526B", "387969"]
         var intensity: Double = 0.22
@@ -118,6 +136,7 @@ struct Configuration: Codable {
             imageOpacity = try c.number(forKey:.imageOpacity,default:0.35)
             paint = try c.decodeIfPresent(Paint.self, forKey: .paint) ?? Paint()
             effectColors = try c.decodeIfPresent([String].self, forKey: .effectColors) ?? []
+            effectOpacities = try c.decodeIfPresent([Double].self, forKey: .effectOpacities) ?? []
             style = try c.decodeIfPresent(String.self, forKey: .style) ?? "flow"
             colors = try c.decodeIfPresent([String].self, forKey: .colors) ?? ["6654B8", "24526B", "387969"]
             intensity = try c.number(forKey: .intensity, default: 0.22)
@@ -139,13 +158,15 @@ struct Configuration: Codable {
             var c = encoder.container(keyedBy: CodingKeys.self)
             try c.encode(imagePath,forKey:.imagePath); try c.encode(imageScale,forKey:.imageScale); try c.encode(imageOpacity,forKey:.imageOpacity)
             try c.encode(paint, forKey: .paint); try c.encode(effectColors, forKey: .effectColors)
+            try c.encode(effectOpacities, forKey: .effectOpacities)
             try c.encode(style, forKey: .style); try c.encode(intensity, forKey: .intensity)
             try c.encode(animated, forKey: .animated); try c.encode(speed, forKey: .speed)
         }
         var resolvedColors: [String] { effectColors.isEmpty ? Self.defaultColors : effectColors }
+        var resolvedOpacities: [Double] { resolvedColors.indices.map { effectOpacities.indices.contains($0) ? effectOpacities[$0] : 1 } }
         static let defaultColors = ["6654B8", "24526B", "387969"]
         mutating func resetAnimation() {
-            effectColors = []; intensity = 0.22; speed = 0.5; animated = true
+            effectColors = []; effectOpacities = []; intensity = 0.22; speed = 0.5; animated = true
         }
     }
     struct Cursor: Codable {
@@ -537,8 +558,11 @@ struct Configuration: Codable {
             throw Self.invalid("Check the theme, font, font size (9–32), history limit (0–100000), and executable shell path.")
         }
         guard window.padding.isFinite,(0...64).contains(window.padding) else { throw Self.invalid("Window padding must be between 0 and 64 points. Zero removes terminal padding.") }
-        guard ["bottom","titlebar"].contains(window.chromePosition),Self.validHex(window.borderColor), (0...6).contains(window.borderWidth), (0...1).contains(window.opacity), (0...1).contains(window.frostIntensity), Self.backgroundStyles.contains(background.style), (background.effectColors.isEmpty || (2...6).contains(background.effectColors.count)), background.effectColors.allSatisfy(Self.validHex), (2...6).contains(background.colors.count), background.colors.allSatisfy(Self.validHex), (0...1).contains(background.intensity), (0.05...3).contains(background.speed) else {
+        guard ["bottom","titlebar"].contains(window.chromePosition),Self.validHex(window.borderColor), (0...6).contains(window.borderWidth), (0...1).contains(window.opacity), (0...1).contains(window.frostIntensity), (0...1).contains(window.liquidGlassIntensity), (0...1).contains(window.glassTintStrength), Self.validHex(window.glassTintColor), Self.backgroundStyles.contains(background.style), (background.effectColors.isEmpty || (2...6).contains(background.effectColors.count)), background.effectColors.allSatisfy(Self.validHex), (2...6).contains(background.colors.count), background.colors.allSatisfy(Self.validHex), (0...1).contains(background.intensity), (0.05...3).contains(background.speed) else {
             throw Self.invalid("Check the window border and background settings. Window opacity must be 0–1. Colours need six hexadecimal digits, without #.")
+        }
+        guard background.effectOpacities.isEmpty || (background.effectOpacities.count == background.resolvedColors.count && background.effectOpacities.allSatisfy({ $0.isFinite && (0...1).contains($0) })) else {
+            throw Self.invalid("Dynamic colour opacities must match the colour count and be between 0 and 1.")
         }
         guard ["fill","fit"].contains(background.imageScale),(0...1).contains(background.imageOpacity),background.imagePath.utf8.count <= 4096,!background.imagePath.contains("\0") else { throw Self.invalid("Background image: use fit or fill, strength 0–1 and a local file path.") }
         guard ["block", "underline", "bar"].contains(cursor.shape), ["blink", "breathe", "noblink"].contains(cursor.animation), (0.2...5).contains(cursor.period) else {
@@ -654,7 +678,11 @@ struct Configuration: Codable {
     }
     static func document(_ config: Configuration) throws -> String { let table: TOMLTable = try TOMLEncoder().encode(config); return TOMLDocument.render(table) }
     var windowBackgroundOpacity: CGFloat { NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency ? 1 : CGFloat(window.opacity) }
-    var usesFrosting: Bool { window.frosted && window.frostIntensity > 0 && !NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency }
+    var usesLiquidGlass: Bool {
+        if #available(macOS 26, *) { return window.liquidGlass && window.liquidGlassIntensity > 0 && !NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency }
+        return false
+    }
+    var usesFrosting: Bool { (window.frosted || window.liquidGlass) && !usesLiquidGlass && window.glassIntensity > 0 && !NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency }
     var colors: (NSColor, NSColor, NSColor) {
         if let p = palette, p.valid { return (.hex(p.background), .hex(p.foreground), .hex(p.accent)) }
         let selected = selectedTheme

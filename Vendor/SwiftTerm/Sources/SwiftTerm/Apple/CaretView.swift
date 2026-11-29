@@ -70,6 +70,25 @@ extension CaretView {
         }
         let caretFG = caretTextColor ?? terminal.nativeForegroundColor
         context.setFillColor(caretFG.cgColor)
+        let row = buffer.yBase+buffer.y,line = buffer.lines[row],cell = line[buffer.x]
+        if let glyph = terminal.terminal.protocolGlyphs[UInt32(bitPattern:cell.code)] {
+            let blank = buffer.x+1 < buffer.cols && [0,32].contains(line[buffer.x+1].code)
+            let width = max(1,Int(cell.width)) > 1 ? Int(cell.width):(glyph.width == 2 && blank ? 2:1)
+            glyph.draw(in:context,span:CGRect(x:0,y:0,width:bounds.width*CGFloat(width),height:bounds.height),baseline:yOffset)
+            return
+        }
+        if let bidi = terminal.bidiLayout(line:line,cols:buffer.cols) {
+            // Draw the original shaped row through the cursor clip. Re-shaping
+            // just one Arabic character would lose its joining context.
+            let info = terminal.buildAttributedString(row:row,line:line,cols:buffer.cols)
+            context.translateBy(x:-CGFloat(bidi.visual(buffer.x))*terminal.cellDimension.width,y:yOffset)
+            for segment in info.segments { for run in segment.runs {
+                run.glyphs.withUnsafeBufferPointer { glyphs in run.positions.withUnsafeBufferPointer { positions in
+                    if !glyphs.isEmpty { CTFontDrawGlyphs(run.font,glyphs.baseAddress!,positions.baseAddress!,glyphs.count,context) }
+                } }
+            } }
+            return
+        }
         for run in CTLineGetGlyphRuns(ctline) as? [CTRun] ?? [] {
             let runGlyphsCount = CTRunGetGlyphCount(run)
             let runAttributes = CTRunGetAttributes(run) as? [NSAttributedString.Key: Any] ?? [:]

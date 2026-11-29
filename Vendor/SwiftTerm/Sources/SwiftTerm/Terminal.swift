@@ -471,6 +471,12 @@ open class Terminal {
     var shellInputStart: (BufferLine,Int)?
     var normalKeyboard = KittyKeyboardState()
     var alternateKeyboard = KittyKeyboardState()
+    #if canImport(CoreGraphics)
+    var protocolGlyphs: [UInt32:ProtocolGlyph] = [:]
+    var protocolGlyphSystemCoverage: ((UInt32) -> Bool)?
+    var protocolGlyphQueryWindow: TimeInterval = 0
+    var protocolGlyphQueryCount = 0
+    #endif
     var kittyGraphicsState = KittyGraphicsState()
     var kittyPlacementContext: KittyPlacementContext?
     
@@ -5246,6 +5252,9 @@ open class Terminal {
         let savedCursorHidden = cursorHidden
         setup (isReset: true)
         clearAllKittyImages()
+        #if canImport(CoreGraphics)
+        protocolGlyphs.removeAll()
+        #endif
         cursorHidden = savedCursorHidden
         refresh (startRow: 0, endRow: rows-1)
         syncScrollArea ()

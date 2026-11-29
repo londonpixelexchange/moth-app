@@ -46,7 +46,15 @@ struct MetalTextSnapshotTests {
                       "\u{1b}]8;;https://example.com\u{1b}\\link 界\u{1b}]8;;\u{1b}\\ end",
                       "  \u{1b}[44m  \u{1b}[0m\u{1b}[9m \u{1b}[0m text  "])
     func completeContextMatchesIndependentNativeBuilder(text: String) throws {
-        let terminal = view(text),packet = try snapshot(terminal),model = terminal.getTerminal()
+        let terminal = view(text),model = terminal.getTerminal()
+        if terminal.bidiLayout(line:model.buffer.lines[model.buffer.yDisp],cols:model.cols) != nil {
+            let frame = try #require(MetalRenderFrameCapture().capture(terminal))
+            let row = try #require(frame.rows.first)
+            guard case .text(let inputs,_) = row.content else { Issue.record("Bidi requires complete text inputs"); return }
+            compare(inputs,terminal.buildAttributedString(row:model.buffer.yDisp,line:model.buffer.lines[model.buffer.yDisp],cols:model.cols))
+            return
+        }
+        let packet = try snapshot(terminal)
         let native = terminal.buildAttributedString(row:model.displayBuffer.yDisp,line:model.displayBuffer.lines[model.displayBuffer.yDisp],cols:model.cols)
         compare(try #require(packet.makeInputs()),native)
         #expect(packet.estimatedBytes <= 16*1024*1024)

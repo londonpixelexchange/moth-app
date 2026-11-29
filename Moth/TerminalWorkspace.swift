@@ -479,7 +479,7 @@ final class Pane: NSView, LocalProcessTerminalViewDelegate {
             bellSound?.volume = Float(bellConfig.volume); bellSound?.play()
         }
         if ["visual","both"].contains(bellConfig.mode) {
-            if bellConfig.style == "window-border", let background = window?.contentView as? FlowBackgroundView {
+            if bellConfig.style == "window-border", let background = window?.mothBackgroundView {
                 bellLayer.stopPulse()
                 background.ringWindowBell(bellConfig, color: bellLayer.borderColor ?? terminal.caretColor.cgColor)
             } else {
@@ -583,7 +583,7 @@ final class Pane: NSView, LocalProcessTerminalViewDelegate {
         let shortcut = (config.keybindings["closePane"] ?? "").replacingOccurrences(of:"cmd+",with:"⌘").replacingOccurrences(of:"shift+",with:"⇧").replacingOccurrences(of:"alt+",with:"⌥").replacingOccurrences(of:"ctrl+",with:"⌃").uppercased()
         closeButton.toolTip = shortcut.isEmpty ? "Close Pane" : "Close Pane (\(shortcut))"
         bellLayer.stopPulse()
-        (window?.contentView as? FlowBackgroundView)?.windowBellLayer.stopPulse()
+        (window?.mothBackgroundView)?.windowBellLayer.stopPulse()
         terminal.keyboardSound = config.keyboardSound
         terminal.advanced = config.advanced
         terminal.getTerminal().allowDoubleSizeLines = config.advanced.allowDoubleSizeLines
@@ -1000,6 +1000,7 @@ class FlowBackgroundView: NSView {
     let borderPaintLayer = CAGradientLayer()
     private let borderMask = CALayer()
     let frost: NSVisualEffectView = WindowFrostView()
+    let glassTintLayer = CALayer()
     let backgroundSurface = BackgroundTintSurface()
     var backgroundOpacity: Float { backdrop.opacity }
     var backdropIsOnTintSurface: Bool { backdrop.superlayer === backgroundSurface.layer }
@@ -1041,7 +1042,10 @@ class FlowBackgroundView: NSView {
         // Keep native image coordinates increasing upward for Fire advection.
         float2 coord = float2(pixel.x, size.y - float(pixel.y)) + 0.5;
         float t = settings[0].x, seed = settings[0].w;
-        float3 a = settings[1].xyz, b = settings[2].xyz, c = settings[3].xyz;
+        float4 alpha = settings[7];
+        float4 a = float4(settings[1].xyz * alpha.x, alpha.x);
+        float4 b = float4(settings[2].xyz * alpha.y, alpha.y);
+        float4 c = float4(settings[3].xyz * alpha.z, alpha.z);
         float2 uv = coord / size;
         float2 p = (uv - 0.5) * float2(size.x / size.y, 1.0);
         float2 q = p;
@@ -1054,15 +1058,15 @@ class FlowBackgroundView: NSView {
                          + 0.45 * cos(r.y * 2.5 - r.x * 0.7 - drift * 0.6);
         float pool = 0.5 + 0.5 * sin(refraction * 1.45 + r.y * 0.6);
         float light = 0.5 + 0.5 * cos(r.x * 1.15 - r.y * 1.4 + refraction * 0.65 + seed);
-        float3 color = mix(a, b, smoothstep(0.08, 0.92, pool));
+        float4 color = mix(a, b, smoothstep(0.08, 0.92, pool));
         color = mix(color, c, smoothstep(0.12, 0.97, light) * 0.82);
-        color = mix(color, settings[4].xyz, settings[4].w * (0.5 + 0.5 * sin(refraction + r.x)) * 0.6);
-        color = mix(color, settings[5].xyz, settings[5].w * (0.5 + 0.5 * cos(refraction - r.y)) * 0.6);
-        color = mix(color, settings[6].xyz, settings[6].w * (0.5 + 0.5 * sin(r.x - r.y)) * 0.6);
-        color *= 0.52 + light * 0.48;
+        color = mix(color, float4(settings[4].xyz * alpha.w, alpha.w), settings[4].w * (0.5 + 0.5 * sin(refraction + r.x)) * 0.6);
+        color = mix(color, float4(settings[5].xyz * settings[8].x, settings[8].x), settings[5].w * (0.5 + 0.5 * cos(refraction - r.y)) * 0.6);
+        color = mix(color, float4(settings[6].xyz * settings[8].y, settings[8].y), settings[6].w * (0.5 + 0.5 * sin(r.x - r.y)) * 0.6);
+        color.rgb *= 0.52 + light * 0.48;
         // Sub-byte stationary dither prevents quantisation contours in dark fields.
         float dither = fract(sin(dot(coord, float2(12.9898, 78.233))) * 43758.5453) - 0.5;
-        image.write(float4(color + dither / 255.0, 1.0), pixel);
+        image.write(float4(color.rgb + (dither / 255.0) * color.a, color.a), pixel);
     }
     """
     override init(frame: NSRect) {
@@ -1074,6 +1078,7 @@ class FlowBackgroundView: NSView {
         addSubview(frost, positioned: .below, relativeTo: nil)
         backgroundSurface.wantsLayer = true; backgroundSurface.autoresizingMask = [.width,.height]
         addSubview(backgroundSurface,positioned:.above,relativeTo:frost)
+        backgroundSurface.layer?.addSublayer(glassTintLayer)
         backgroundSurface.layer?.addSublayer(backdrop); backdrop.addSublayer(tint); backdrop.addSublayer(pictureLayer); backdrop.addSublayer(field)
         backdrop.masksToBounds = true
         layer?.addSublayer(borderPaintLayer); borderPaintLayer.mask = borderMask; borderPaintLayer.zPosition = 999
@@ -1133,17 +1138,28 @@ class FlowBackgroundView: NSView {
         fieldSettings = Self.settings(config:config,time:0)
         CATransaction.begin(); CATransaction.setDisableActions(true)
         layer?.backgroundColor = NSColor.clear.cgColor
+        // With Liquid Glass, opacity controls the base tint while Strength
+        // controls the animated overlay independently of desktop transparency.
+        let fieldParent = config.window.liquidGlass ? backgroundSurface.layer : backdrop
+        if field.superlayer !== fieldParent {
+            field.removeFromSuperlayer()
+            fieldParent?.addSublayer(field)
+        }
         backdrop.opacity = Float(config.windowBackgroundOpacity)
         (config.background.style == "solid" ? config.background.paint : Configuration.Paint()).apply(to: tint, fallback: config.colors.0)
         config.window.borderPaint.apply(to: borderPaintLayer, fallback: NSColor.hex(config.window.borderColor))
         frost.isHidden = !config.usesFrosting
-        frost.alphaValue = CGFloat(config.window.frostIntensity)
-        frost.frame = bounds; backgroundSurface.frame = bounds; backgroundSurface.layer?.frame = bounds; backgroundSurface.layer?.bounds = CGRect(origin:.zero,size:bounds.size); backdrop.frame = bounds; tint.frame = backdrop.bounds
+        frost.alphaValue = CGFloat(config.window.glassIntensity)
+        glassTintLayer.backgroundColor = NSColor.hex(config.window.glassTintColor).cgColor
+        glassTintLayer.opacity = reducedTransparency ? 0 : Float(config.window.glassTintStrength)
+        glassTintLayer.frame = bounds
+        frost.frame = bounds; glassTintLayer.frame = bounds; backgroundSurface.frame = bounds; backgroundSurface.layer?.frame = bounds; backgroundSurface.layer?.bounds = CGRect(origin:.zero,size:bounds.size); backdrop.frame = bounds; tint.frame = backdrop.bounds
         layer?.borderColor = NSColor.clear.cgColor
         layer?.borderWidth = 0; layer?.masksToBounds = true
         pictureLayer.contents = config.background.style == "image" ? Self.loadBackgroundImage(config.background.imagePath) : nil
         pictureLayer.contentsGravity = config.background.imageScale == "fit" ? .resizeAspect : .resizeAspectFill
         pictureLayer.opacity = Float(config.background.imageOpacity); pictureLayer.frame = backdrop.bounds
+        metalField.isOpaque = config.background.resolvedOpacities.allSatisfy { $0 == 1 }
         field.opacity = Float(config.backgroundFieldOpacity)
         field.isHidden = !visibleField
         updateCornerGeometry(); layoutWindowBell(); field.frame = backdrop.bounds
@@ -1159,7 +1175,9 @@ class FlowBackgroundView: NSView {
             let color = NSColor.hex(palette[index % palette.count]).usingColorSpace(.sRGB)!
             return SIMD4(Float(color.redComponent), Float(color.greenComponent), Float(color.blueComponent), index < palette.count ? 1 : 0)
         }
-        return [SIMD4<Float>(Float(time), 0, 0, 0.7)] + colors
+        let alpha = config.background.resolvedOpacities
+        let opacity = (0..<6).map { Float(alpha[$0 % alpha.count]) }
+        return [SIMD4<Float>(Float(time), 0, 0, 0.7)] + colors + [SIMD4<Float>(opacity[0],opacity[1],opacity[2],opacity[3]), SIMD4<Float>(opacity[4],opacity[5],0,0)]
     }
     private func layoutMetalField() {
         metalField.frame = field.bounds
@@ -1187,7 +1205,7 @@ class FlowBackgroundView: NSView {
         var bytes = Data(count: width*height*4)
         bytes.withUnsafeMutableBytes { buffer in texture.getBytes(buffer.baseAddress!, bytesPerRow: width*4, from: MTLRegionMake2D(0, 0, width, height), mipmapLevel: 0) }
         guard let provider = CGDataProvider(data: bytes as CFData) else { return nil }
-        return CGImage(width: width, height: height, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: width*4, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.last.rawValue), provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent)
+        return CGImage(width: width, height: height, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: width*4, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue), provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent)
     }
     private func updateTimer() {
         guard moving,motionActivityAllowed else {
@@ -1243,7 +1261,7 @@ class FlowBackgroundView: NSView {
 
     override func layout() {
         super.layout(); updateCornerGeometry(); layoutWindowBell()
-        CATransaction.begin(); CATransaction.setDisableActions(true); frost.frame = bounds; backgroundSurface.frame = bounds; backgroundSurface.layer?.frame = bounds; backgroundSurface.layer?.bounds = CGRect(origin:.zero,size:bounds.size); backdrop.frame = bounds; tint.frame = backdrop.bounds; field.frame = backdrop.bounds; pictureLayer.frame = backdrop.bounds; layoutMetalField(); CATransaction.commit()
+        CATransaction.begin(); CATransaction.setDisableActions(true); frost.frame = bounds; glassTintLayer.frame = bounds; backgroundSurface.frame = bounds; backgroundSurface.layer?.frame = bounds; backgroundSurface.layer?.bounds = CGRect(origin:.zero,size:bounds.size); backdrop.frame = bounds; tint.frame = backdrop.bounds; field.frame = backdrop.bounds; pictureLayer.frame = backdrop.bounds; layoutMetalField(); CATransaction.commit()
         if visibleField, field.contents == nil { setFrame(Self.render(config: config, size: bounds.size, time: elapsed)) }
     }
     override func viewDidMoveToWindow() {

@@ -33,6 +33,7 @@ public final class BufferLine: CustomDebugStringConvertible {
     /// to this row object: cell copies, snapshots and resets must not copy it.
     /// Headless/unrendered rows keep zero and never touch a global allocator.
     var renderIdentity: UInt64 = 0
+    func invalidateGlyphRendering() { renderRevision &+= 1 }
     public private(set) var renderRevision: UInt64 = 0 {
         didSet { cachedSnapshot = nil }
     }
