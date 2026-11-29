@@ -360,7 +360,7 @@ enum SessionRecovery {
         ProcessInfo.processInfo.environment["MOTH_CONFIG_PATH"] != nil
     }
     static var enabled: Bool {
-        externalBenchmarkRecovery || (CommandLine.arguments.contains("--detached-session-host") && PaneControl.coldTestConfiguration != nil) || (runtimeEnabled &&
+        RecoveryHostFixture.root != nil || externalBenchmarkRecovery || (CommandLine.arguments.contains("--detached-session-host") && PaneControl.coldTestConfiguration != nil) || (runtimeEnabled &&
         !CommandLine.arguments.contains("--self-test") && !CommandLine.arguments.contains("--external-benchmark") && !SiteScreenshots.enabled && !MothBenchmark.enabled && !CommandLine.arguments.contains("--vector-reference")
         )
     }

@@ -42,7 +42,7 @@ PS1 = 'moth-test$ '
     with (root/'config.toml').open('a') as f: f.write(f"ZDOTDIR = '{root}'\n")
     launches = []
     def launch():
-        process = subprocess.Popen(['/usr/bin/open','-n','-W',str(fixture),'--stdout',str(root/'stdout.log'),'--stderr',str(root/'stderr.log'),'--env',f'MOTH_RECOVERY_TEST_ROOT={root}','--env',f'MOTH_RECOVERY_TEST_PANES={os.environ.get("MOTH_RECOVERY_TEST_PANES","3")}','--env',f'MOTH_RECOVERY_TEST_MAXIMIZED={os.environ.get("MOTH_RECOVERY_TEST_MAXIMIZED","0")}','--args','--recovery-test-host'])
+        process = subprocess.Popen(['/usr/bin/open','-n','-W',str(fixture),'--stdout',str(root/'stdout.log'),'--stderr',str(root/'stderr.log'),'--env',f'MOTH_CONFIG_PATH={root / "config.toml"}','--env',f'MOTH_RECOVERY_TEST_ROOT={root}','--env',f'MOTH_RECOVERY_TEST_PANES={os.environ.get("MOTH_RECOVERY_TEST_PANES","3")}','--env',f'MOTH_RECOVERY_TEST_MAXIMIZED={os.environ.get("MOTH_RECOVERY_TEST_MAXIMIZED","0")}','--args','--self-test','--recovery-test-host'])
         launches.append(process)
     expected = None
     try:
