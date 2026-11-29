@@ -7,6 +7,7 @@
 #include <sys/un.h>
 #include <sys/ioctl.h>
 #include <sys/stat.h>
+#include <sys/file.h>
 #include <sys/wait.h>
 #include <util.h>
 #include <poll.h>
@@ -233,15 +234,28 @@ int moth_control_connect(const char *path) {
 }
 int moth_control_listen(const char *path) {
     struct sockaddr_un addr; if (address(&addr,path)) return -1;
+    char parent[sizeof(addr.sun_path)]; strlcpy(parent,path,sizeof(parent));
+    char *separator=strrchr(parent,'/');
+    if (!separator || separator==parent || !separator[1]) { errno=EINVAL; return -1; }
+    const char *name=strrchr(path,'/')+1; *separator=0;
+    // Anchor stale-entry cleanup to the owner's private directory. Holding its
+    // lock serialises competing app startups; another account cannot replace
+    // entries, and ancestor renames cannot redirect unlinkat to a different folder.
+    int directory=open(parent,O_RDONLY|O_DIRECTORY|O_NOFOLLOW|O_CLOEXEC);
+    if (directory<0) return -1;
     struct stat info;
-    if (!lstat(path,&info)) {
-        if (!S_ISSOCK(info.st_mode) || info.st_uid != getuid()) { errno=EACCES; return -1; }
+    int result=-1, failure=0;
+    if (fstat(directory,&info)) goto finish;
+    if (!S_ISDIR(info.st_mode) || info.st_uid!=getuid() || (info.st_mode & 0777)!=0700) { errno=EACCES; goto finish; }
+    if (flock(directory,LOCK_EX|LOCK_NB)) goto finish;
+    if (!fstatat(directory,name,&info,AT_SYMLINK_NOFOLLOW)) {
+        if (!S_ISSOCK(info.st_mode) || info.st_uid != getuid()) { errno=EACCES; goto finish; }
         int probe=connect_raw(path);
-        if (probe>=0) { close(probe); errno=EADDRINUSE; return -1; }
-        if (errno!=ECONNREFUSED && errno!=ENOENT) return -1;
-        if (unlink(path) && errno!=ENOENT) return -1;
-    } else if (errno!=ENOENT) return -1;
-    int fd=socket(AF_UNIX,SOCK_STREAM,0); if (fd<0) return -1;
+        if (probe>=0) { close(probe); errno=EADDRINUSE; goto finish; }
+        if (errno!=ECONNREFUSED && errno!=ENOENT) goto finish;
+        if (unlinkat(directory,name,0) && errno!=ENOENT) goto finish;
+    } else if (errno!=ENOENT) goto finish;
+    int fd=socket(AF_UNIX,SOCK_STREAM,0); if (fd<0) goto finish;
     private_socket(fd);
     // Apply permissions during creation rather than chmod a replaceable pathname.
     // The temporary mask can only make concurrent file creation more restrictive.
@@ -249,9 +263,12 @@ int moth_control_listen(const char *path) {
     int bound=bind(fd,(struct sockaddr *)&addr,sizeof(addr));
     int bind_error=errno;
     umask(previous_mask);
-    if (bound) { close(fd); errno=bind_error; return -1; }
-    if (listen(fd,8) || fcntl(fd,F_SETFL,O_NONBLOCK)) { close(fd); unlink(path); return -1; }
-    return fd;
+    if (bound) { close(fd); errno=bind_error; goto finish; }
+    if (listen(fd,8) || fcntl(fd,F_SETFL,O_NONBLOCK)) { failure=errno; close(fd); unlinkat(directory,name,0); errno=failure; goto finish; }
+    result=fd;
+finish:
+    failure=errno; close(directory); errno=failure;
+    return result;
 }
 int moth_control_accept(int listener) {
     int fd=accept(listener,NULL,NULL); if (fd<0) return -1;
