@@ -276,7 +276,15 @@ final class WindowAppearanceChecks {
         let size = NSSize(width:120,height:80)
         if let image = FlowBackgroundView.render(config:config,size:size,time:2),let data = image.dataProvider?.data as Data? {
             checks["dynamicColoursRenderQuarterOpacity"] = stride(from:3,to:data.count,by:4).allSatisfy { abs(Int(data[$0])-64) <= 1 }
-            checks["dynamicColourPixelsArePremultiplied"] = stride(from:0,to:data.count,by:4).allSatisfy { data[$0] <= data[$0+3] && data[$0+1] <= data[$0+3] && data[$0+2] <= data[$0+3] }
+            var premultiplied = true
+            for offset in stride(from: 0, to: data.count, by: 4) {
+                let alpha: UInt8 = data[offset + 3]
+                let red: UInt8 = data[offset]
+                let green: UInt8 = data[offset + 1]
+                let blue: UInt8 = data[offset + 2]
+                if red > alpha || green > alpha || blue > alpha { premultiplied = false; break }
+            }
+            checks["dynamicColourPixelsArePremultiplied"] = premultiplied
         } else { checks["dynamicColoursRenderQuarterOpacity"] = false }
         config.background.effectOpacities = [0,0,0]
         if let image = FlowBackgroundView.render(config:config,size:size,time:2),let data = image.dataProvider?.data as Data? {
