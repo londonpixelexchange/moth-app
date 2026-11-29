@@ -131,6 +131,14 @@ public class LocalProcess {
         let state: ReaderState
     }
     private struct ObservedExit { let code: Int32? }
+    private final class ChildExitObservation {
+        let pid: pid_t
+        let generation: UInt64
+        // Only the serial delivery queue accesses this flag. Retained by all
+        // callbacks for this child, including callbacks from an old launch.
+        var reaped = false
+        init(pid: pid_t,generation: UInt64) { self.pid = pid;self.generation = generation }
+    }
     private var reader: PTYReader?
     private var lifecycleGeneration: UInt64 = 0
     private var observedExit: ObservedExit?
@@ -209,7 +217,7 @@ public class LocalProcess {
     }
 
     private func recordProcessExit(_ code: Int32?, generation: UInt64) {
-        guard generation == lifecycleGeneration,!exitNotified else { return }
+        guard generation == lifecycleGeneration,!exitNotified,observedExit == nil else { return }
         observedExit = ObservedExit(code:code)
         guard let current = reader,current.generation == generation else {
             notifyExit(generation:generation); return
@@ -333,13 +341,16 @@ public class LocalProcess {
     var childMonitor: DispatchSourceProcess?
 #endif
 
-    func processTerminated(pid: pid_t, generation: UInt64) {
+    private func processTerminated(_ observation: ChildExitObservation) {
+        guard !observation.reaped else { return }
+        let pid = observation.pid,generation = observation.generation
         var status: Int32 = 0
         var result: pid_t
         repeat { result = waitpid(pid,&status,WNOHANG) } while result == -1 && errno == EINTR
         // Reap an old child even if this object has since launched another;
         // only the matching generation may change current transport state.
         guard result == pid || (result == -1 && errno == ECHILD) else { return }
+        observation.reaped = true
         guard generation == lifecycleGeneration else { return }
         #if os(macOS)
         childMonitor?.cancel()
@@ -501,14 +512,23 @@ public class LocalProcess {
                 return
             }
 #if os(macOS)
+            let observation = ChildExitObservation(pid:shellPid,generation:generation)
             childMonitor = DispatchSource.makeProcessSource(identifier:shellPid,eventMask:.exit,queue:dispatchQueue)
             if let monitor = childMonitor {
-                monitor.setEventHandler { [weak self] in self?.processTerminated(pid:shellPid,generation:generation) }
+                monitor.setEventHandler { [weak self] in self?.processTerminated(observation) }
+                // Activation registers asynchronously. Check again after the
+                // kernel subscription exists so an exit between activation
+                // and registration cannot escape the initial waitpid check.
+                monitor.setRegistrationHandler { [weak self] in self?.processTerminated(observation) }
                 monitor.activate()
             }
             // A very short-lived child may already be a zombie before its
             // monitor is installed. Also handles a failed monitor creation.
-            dispatchQueue.async { [weak self] in self?.processTerminated(pid:shellPid,generation:generation) }
+            dispatchQueue.async { [weak self] in self?.processTerminated(observation) }
+            // A child can finish while libdispatch is asynchronously arming
+            // its process source. Recheck once after that setup window too;
+            // this never delays output or the normal exit notification.
+            dispatchQueue.asyncAfter(deadline:.now() + .milliseconds(10)) { [weak self] in self?.processTerminated(observation) }
 #endif
         }
     }

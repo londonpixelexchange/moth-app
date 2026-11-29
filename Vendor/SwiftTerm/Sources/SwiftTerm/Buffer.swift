@@ -1237,9 +1237,17 @@ public final class Buffer {
         return _lines[index].renderMode == .single ? _cols : max(1, _cols / 2)
     }
 
+    /// CUP has already resolved origin mode and bounded its destination row.
+    /// Set both coordinates together so the ordinary property setters do not
+    /// repeatedly resolve the same destination row's rendering width.
+    func positionCursor(column: Int,row: Int) {
+        _y = row
+        _x = column == 0 ? 0 : min(currentLineColumns-1,column)
+    }
+
     /// Bulk ordinary text while keeping special modes and wrap transitions on
     /// the existing single-character path (including the last grapheme anchor).
-    func insertASCII(_ bytes: ArraySlice<UInt8>,attribute: Attribute) {
+    func insertFittingASCII(_ bytes: ArraySlice<UInt8>,attribute: Attribute) -> Bool {
         let fastX = _x,fastCols = _cols
         if !bytes.isEmpty,!insertMode,!marginMode,fastX >= 0,fastX < fastCols,bytes.count <= fastCols-fastX {
             let y = _y,yBase = _yBase,rows = _rows
@@ -1248,9 +1256,211 @@ public final class Buffer {
                 line.writeASCII(bytes,at:fastX,attribute:attribute)
                 lastBufferStorage = (y+yBase,fastX+bytes.count-1,fastCols,rows)
                 _x = fastX+bytes.count
-                return
+                return true
             }
         }
+        return false
+    }
+
+    /// Keep the ordinary fitting writer's call shape unchanged. This combined
+    /// path validates coordinates and obtains its row only once for both edits.
+    func insertFittingASCIIAndEraseTail(_ bytes: ArraySlice<UInt8>,attribute: Attribute,eraseAttribute: Attribute,columns: Int) -> Bool {
+        let x = _x,y = _y,base = _yBase,cols = _cols,rows = _rows
+        guard !bytes.isEmpty,!insertMode,!marginMode,cols == columns,x >= 0,x < cols,
+              bytes.count < cols-x,y >= 0,y < rows else { return false }
+        let line = _lines[y+base]
+        guard line.renderMode == .single,line.count >= cols else { return false }
+        let end = x+bytes.count
+        if x == 0,line.count == cols { line.replaceWithFittingASCII(bytes,attribute:attribute,blank:eraseAttribute) }
+        else {
+            line.writeASCII(bytes,at:x,attribute:attribute)
+            line.replaceCells(start:end,end:cols,fillData:CharData(attribute:eraseAttribute))
+        }
+        lastBufferStorage = (y+base,end-1,cols,rows)
+        _x = end
+        return true
+    }
+
+    /// A complete ordinary positioned update can validate its target once.
+    func positionWriteASCIIAndEraseTail(_ bytes: ArraySlice<UInt8>,column: Int,row: Int,attribute: Attribute,eraseAttribute: Attribute,columns: Int) -> Bool {
+        let cols = _cols,rows = _rows,base = _yBase
+        guard !bytes.isEmpty,!insertMode,!marginMode,cols == columns,column >= 0,column < cols,
+              bytes.count < cols-column,row >= 0,row < rows else { return false }
+        let line = _lines[row+base]
+        guard line.renderMode == .single,line.count >= cols else { return false }
+        let end = column+bytes.count
+        if column == 0,line.count == cols { line.replaceWithFittingASCII(bytes,attribute:attribute,blank:eraseAttribute) }
+        else {
+            line.writeASCII(bytes,at:column,attribute:attribute)
+            line.replaceCells(start:end,end:cols,fillData:CharData(attribute:eraseAttribute))
+        }
+        lastBufferStorage = (row+base,end-1,cols,rows)
+        _x = end;_y = row
+        return true
+    }
+
+    private struct PendingPositionedRow {
+        var start = 0,end = 0
+        var writes: UInt64 = 0
+    }
+    private struct PositionedASCIIUpdate {
+        let row: Int,start: Int,end: Int,next: Int
+    }
+    private static func positionedASCIIUpdate(_ bytes: UnsafeBufferPointer<UInt8>,from start: Int,columns: Int,rows: Int) -> PositionedASCIIUpdate? {
+        guard start >= 0,start+2 < bytes.count,bytes[start] == 0x1b,bytes[start+1] == 0x5b else { return nil }
+        var position = start+2,value = 0,digits = 0
+        while position < bytes.count,bytes[position] >= 48,bytes[position] <= 57 {
+            guard digits < 3 else { return nil }
+            value = value*10+Int(bytes[position])-48;position += 1;digits += 1
+        }
+        guard digits > 0,position+2 < bytes.count,bytes[position] == 0x3b,
+              (bytes[position+1] == 0x31 || bytes[position+1] == 0x30),bytes[position+2] == 0x48 else { return nil }
+        let row = max(1,value)-1,textStart = position+3
+        guard row < rows,textStart < bytes.count else { return nil }
+        let scanCount = min(columns,bytes.count-textStart)
+        let bounded = UnsafeBufferPointer(start:bytes.baseAddress,count:textStart+scanCount)
+        let end = EscapeSequenceParser.printableASCIIEnd(bounded,from:textStart)
+        guard end > textStart,end-textStart < columns,end+2 < bytes.count,
+              bytes[end] == 0x1b,bytes[end+1] == 0x5b else { return nil }
+        let next: Int
+        if bytes[end+2] == 0x4b { next = end+3 }
+        else if bytes[end+2] == 0x30,end+3 < bytes.count,bytes[end+3] == 0x4b { next = end+4 }
+        else { return nil }
+        return PositionedASCIIUpdate(row:row,start:textStart,end:end,next:next)
+    }
+
+    /// Only an uninterrupted run of complete column-zero replacements can
+    /// discard intermediate cell values. Controls, queries, modes, partial
+    /// input and complex rows end the run before any later command executes.
+    func coalescePositionedASCIIRows(_ data: ArraySlice<UInt8>,firstStart: Int,firstTextEnd: Int,firstEnd: Int,firstRow: Int,
+                                    attribute: Attribute,eraseAttribute: Attribute,columns: Int) -> (end: Int,first: Int,last: Int)? {
+        let cols = _cols,rows = _rows,base = _yBase
+        guard !insertMode,!marginMode,!hasAnyImages,cols == columns,rows > 0,rows <= 256,
+              firstRow >= 0,firstRow < rows,firstStart >= data.startIndex,firstTextEnd > firstStart,
+              firstTextEnd-firstStart < cols,firstEnd <= data.endIndex,data.endIndex-firstEnd >= 512,
+              base >= 0,base+rows <= _lines.count else { return nil }
+        let firstLine = _lines[base+firstRow]
+        guard firstLine.renderMode == .single,firstLine.count == cols else { return nil }
+        return data.withUnsafeBufferPointer { bytes in
+            let firstNext = firstEnd-data.startIndex
+            guard let second = Self.positionedASCIIUpdate(bytes,from:firstNext,columns:cols,rows:rows) else { return nil }
+            let secondLine = _lines[base+second.row]
+            guard secondLine.renderMode == .single,secondLine.count == cols else { return nil }
+            return withUnsafeTemporaryAllocation(of:PendingPositionedRow.self,capacity:rows) { pending in
+                pending.baseAddress!.initialize(repeating:PendingPositionedRow(),count:rows)
+                defer { pending.baseAddress!.deinitialize(count:rows) }
+                pending[firstRow] = PendingPositionedRow(start:firstStart-data.startIndex,end:firstTextEnd-data.startIndex,writes:1)
+                var update = second,position = firstNext,lastRow = firstRow,lastLength = firstTextEnd-firstStart
+                var low = firstRow,high = firstRow
+                while true {
+                    let previous = pending[update.row]
+                    if previous.writes == 0 {
+                        let line = _lines[base+update.row]
+                        guard line.renderMode == .single,line.count == cols else { break }
+                    }
+                    pending[update.row] = PendingPositionedRow(start:update.start,end:update.end,writes:previous.writes &+ 1)
+                    lastRow = update.row;lastLength = update.end-update.start;position = update.next
+                    low = min(low,update.row);high = max(high,update.row)
+                    guard let next = Self.positionedASCIIUpdate(bytes,from:position,columns:cols,rows:rows) else { break }
+                    update = next
+                }
+                for row in 0..<rows {
+                    let value = pending[row]
+                    if value.writes == 0 { continue }
+                    let line = _lines[base+row]
+                    line.replaceWithFittingASCII(data[(data.startIndex+value.start)..<(data.startIndex+value.end)],attribute:attribute,blank:eraseAttribute)
+                    if value.writes > 1 { line.recordSkippedRowReplacements(value.writes-1) }
+                }
+                _x = lastLength;_y = lastRow
+                lastBufferStorage = (base+lastRow,lastLength-1,cols,rows)
+                return (data.startIndex+position,low,high)
+            }
+        }
+    }
+
+    private struct PendingPrefixRow {
+        var start = 0,end = 0
+        var writes: UInt64 = 0
+        var attribute = Attribute.empty
+    }
+    private struct DecodedPositionedPrefix {
+        let start: Int,end: Int
+        let attribute: Attribute
+        let lastCSI: FastCSI
+    }
+
+    /// A later fitting prefix can subsume an earlier prefix on the same row.
+    /// Shortening writes, queries, unsupported controls and complex rows end
+    /// the transaction before their cursor or attribute changes are consumed.
+    func coalesceColoredPositionedPrefixes(_ data: ArraySlice<UInt8>,from start: Int,firstRow: Int,
+                                          attribute: Attribute,lastCSI: FastCSI,columns: Int)
+        -> (end: Int,first: Int,last: Int,attribute: Attribute,lastCSI: FastCSI)? {
+        let cols = _cols,rows = _rows,base = _yBase
+        guard !insertMode,!marginMode,!hasAnyImages,cols == columns,rows > 0,rows <= 256,
+              firstRow >= 0,firstRow < rows,start >= data.startIndex,data.endIndex-start >= 512,
+              base >= 0,base+rows <= _lines.count else { return nil }
+        let firstLine = _lines[base+firstRow]
+        guard firstLine.renderMode == .single,firstLine.count >= cols else { return nil }
+        return data.withUnsafeBufferPointer { bytes in
+            func prefix(from start: Int,attribute: Attribute,lastCSI: FastCSI) -> DecodedPositionedPrefix? {
+                var position = start,attribute = attribute,metadata = lastCSI,commands = 0
+                while position < bytes.count,bytes[position] == 0x1b {
+                    guard commands < 8,let command = EscapeSequenceParser.decodeFastCSI(data,from:data.startIndex+position),
+                          let nextAttribute = command.applyingColor(to:attribute) else { return nil }
+                    attribute = nextAttribute
+                    position = command.end-data.startIndex;metadata = command;commands += 1
+                }
+                guard position < bytes.count else { return nil }
+                let bounded = UnsafeBufferPointer(start:bytes.baseAddress,count:position+min(cols,bytes.count-position))
+                let end = EscapeSequenceParser.printableASCIIEnd(bounded,from:position)
+                guard end > position,end-position < cols else { return nil }
+                return DecodedPositionedPrefix(start:position,end:end,attribute:attribute,lastCSI:metadata)
+            }
+            guard let first = prefix(from:start-data.startIndex,attribute:attribute,lastCSI:lastCSI) else { return nil }
+            return withUnsafeTemporaryAllocation(of:PendingPrefixRow.self,capacity:rows) { pending in
+                pending.baseAddress!.initialize(repeating:PendingPrefixRow(),count:rows)
+                defer { pending.baseAddress!.deinitialize(count:rows) }
+                var current = first,row = firstRow,updates = 0,low = row,high = row
+                while true {
+                    let previous = pending[row]
+                    pending[row] = PendingPrefixRow(start:current.start,end:current.end,writes:previous.writes &+ 1,attribute:current.attribute)
+                    updates += 1;low = min(low,row);high = max(high,row)
+                    var next = current.end,homed = false
+                    // A redundant home between repaint passes can be included
+                    // only when another complete positioned write follows it.
+                    if next+2 < bytes.count,bytes[next] == 0x1b,bytes[next+1] == 0x5b,bytes[next+2] == 0x48 {
+                        next += 3;homed = true
+                    }
+                    guard next < bytes.count,bytes[next] == 0x1b,
+                          let cup = EscapeSequenceParser.decodeFastCSI(data,from:data.startIndex+next),cup.kind == 72,
+                          max(1,cup.second) == 1 else { break }
+                    let nextRow = max(1,cup.first)-1
+                    guard nextRow < rows else { break }
+                    let line = _lines[base+nextRow]
+                    guard line.renderMode == .single,line.count >= cols,
+                          let candidate = prefix(from:cup.end-data.startIndex,attribute:current.attribute,lastCSI:cup) else { break }
+                    let old = pending[nextRow]
+                    guard old.writes == 0 || candidate.end-candidate.start >= old.end-old.start else { break }
+                    if homed { low = 0 }
+                    current = candidate;row = nextRow
+                }
+                guard updates >= 2 else { return nil }
+                for row in 0..<rows {
+                    let value = pending[row]
+                    if value.writes == 0 { continue }
+                    let line = _lines[base+row]
+                    line.writeASCII(data[(data.startIndex+value.start)..<(data.startIndex+value.end)],at:0,attribute:value.attribute)
+                    if value.writes > 1 { line.recordSkippedASCIIWrites(value.writes-1) }
+                }
+                _x = current.end-current.start;_y = row
+                lastBufferStorage = (base+row,_x-1,cols,rows)
+                return (data.startIndex+current.end,low,high,current.attribute,current.lastCSI)
+            }
+        }
+    }
+
+    func insertASCII(_ bytes: ArraySlice<UInt8>,attribute: Attribute) {
+        if insertFittingASCII(bytes,attribute:attribute) { return }
         var position = bytes.startIndex
         while position < bytes.endIndex {
             let line = _lines[_y+_yBase]

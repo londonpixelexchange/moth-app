@@ -103,7 +103,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             DispatchQueue.main.async { guard let self,self.config.theme == "system" || self.windows.contains(where: { $0.config.theme == "system" }) else { return }; self.applyAppearance(); self.buildMenu() }
         }
         let settingsSection = CommandLine.arguments.first(where: { $0.hasPrefix("--settings-section=") }).map { String($0.dropFirst("--settings-section=".count)) }
-        let reviewing = SiteScreenshots.enabled || MothBenchmark.enabled || CommandLine.arguments.contains("--external-benchmark") || settingsSection != nil || CommandLine.arguments.contains("--appearance") || CommandLine.arguments.contains("--customise-background") || CommandLine.arguments.contains("--self-test") || CommandLine.arguments.contains("--about") || CommandLine.arguments.contains("--settings") || CommandLine.arguments.contains("--keyboard-sounds")
+        let reviewing = SiteScreenshots.enabled || MothBenchmark.enabled || CommandLine.arguments.contains("--external-benchmark") || settingsSection != nil || CommandLine.arguments.contains("--appearance") || CommandLine.arguments.contains("--customise-background") || (CommandLine.arguments.contains("--self-test") && RecoveryHostFixture.root == nil) || CommandLine.arguments.contains("--about") || CommandLine.arguments.contains("--settings") || CommandLine.arguments.contains("--keyboard-sounds")
         if reviewing { SessionRecovery.runtimeEnabled = false }
         if !reviewing {
             do { try SessionRecovery.claimOwnership() } catch { SessionRecovery.runtimeEnabled = false; showError(error); NSApp.terminate(nil); return }

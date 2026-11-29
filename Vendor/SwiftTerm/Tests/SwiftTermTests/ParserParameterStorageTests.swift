@@ -5,6 +5,29 @@ import Testing
 struct ParserParameterStorageTests {
     private let esc = "\u{1b}"
 
+    @Test func semicolonGroupsMatchBytewiseParsingAcrossEmptyLongAndColonParameters() {
+        let fields = (0..<100).map { $0%7 == 0 ? "" : String($0*11) }
+        let bodies = ["38;2;11;22;33",fields.joined(separator:";"),
+                      "99;;"+String(repeating:"9",count:80)+";12;", "38;2;11;22;33;4:3;58:2::1:2:3"]
+        for body in bodies {
+            let bytes = Array((esc+"["+body+"z").utf8)
+            func capture(chunk: Int) -> (values:[[Int]],separators:[[UInt8]]) {
+                let parser = EscapeSequenceParser()
+                var values: [[Int]] = [],separators: [[UInt8]] = []
+                parser.csiHandlerFallback = { [weak parser] parameters,_,_ in
+                    values.append(parameters);separators.append(parser?._paramSeparators ?? [])
+                }
+                for offset in stride(from:0,to:bytes.count,by:chunk) { parser.parse(data:bytes[offset..<min(offset+chunk,bytes.count)]) }
+                return (values,separators)
+            }
+            let expected = capture(chunk:1)
+            for chunk in [2,3,7,64,65536] {
+                let actual = capture(chunk:chunk)
+                #expect(actual.values == expected.values && actual.separators == expected.separators)
+            }
+        }
+    }
+
     @Test func separatorMetadataIsLazyAndPreservesEmptyColonParametersAcrossEverySplit() {
         let bytes = Array("\(esc)[;4:3;38:2::19:29:39;9z".utf8)
         let expected = [0,4,3,38,2,0,19,29,39,9]

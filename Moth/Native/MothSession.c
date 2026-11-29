@@ -21,11 +21,12 @@
 #include <arpa/inet.h>
 #include <libkern/OSByteOrder.h>
 
-// The helper, not the GUI, owns the PTY. A GUI disconnect never signals the shell.
+// The helper owns the shell and PTY output. A GUI disconnect never signals the shell.
 // One authenticated local client at a time. All sockets and PTYs are close-on-exec.
 // The bounded journal stores complete output and resize packets, in order.
 #define JOURNAL_LIMIT (64u * 1024u * 1024u)
 #define PACKET_LIMIT (1024u * 1024u)
+#define OUTPUT_LIMIT (256u * 1024u)
 typedef struct Packet { struct Packet *next; size_t size; unsigned char bytes[]; } Packet;
 typedef struct { Packet *head, *tail; size_t size; int truncated; } Journal;
 static Packet *packet(uint8_t type, const void *data, uint32_t size) {
@@ -44,9 +45,88 @@ static void journal_add(Journal *j, Packet *p) {
         Packet *old = j->head; j->head = old->next; j->size -= sizeof(*old)+old->size; free(old); j->truncated = 1;
     }
 }
+// Terminal queries can stop their producer until the frontend replies.
+// A query-shaped suffix is therefore a useful packet boundary. False matches
+// only end gathering: every byte still reaches the parser and recovery journal.
+static int query_suffix(const unsigned char *bytes,size_t count) {
+    if (count>=2 && bytes[count-2]==0x1b && bytes[count-1]=='Z') return 1;
+    if (count>=2 && bytes[count-1]==7 && bytes[count-2]=='?') return 1;
+    if (count>=3 && bytes[count-3]=='?' && bytes[count-2]==0x1b && bytes[count-1]=='\\') return 1;
+    if (count<3) return 0;
+    unsigned char final=bytes[count-1];
+    if (final!='n' && final!='c' && final!='t' && final!='p') return 0;
+    size_t start=count>64 ? count-64:0;
+    for(size_t index=count-1;index>start;) {
+        unsigned char byte=bytes[--index];
+        if (byte==0x9b || (byte=='[' && index>0 && bytes[index-1]==0x1b)) return 1;
+        if (!((byte>='0' && byte<='9') || byte==';' || byte==':' || byte=='?' || byte=='>' || byte=='<' || byte=='$' || byte==' ' || byte=='!')) break;
+    }
+    return 0;
+}
+// Input handoffs are ordered barriers: the broker sends a PTY duplicate only
+// after all preceding framed input has reached the master. Output continues
+// through the broker and its recovery journal.
+static int write_all(int fd,const void *data,size_t count);
+int moth_session_send_input_handoff(int client,int master,uint64_t nonce) {
+    unsigned char bytes[13]={'F',0,0,0,8};memcpy(bytes+5,&nonce,8);
+    struct iovec data={.iov_base=bytes,.iov_len=sizeof(bytes)};
+    union {struct cmsghdr alignment;unsigned char bytes[CMSG_SPACE(sizeof(int))];} control;
+    memset(&control,0,sizeof(control));
+    struct msghdr message={0};message.msg_iov=&data;message.msg_iovlen=1;
+    message.msg_control=control.bytes;message.msg_controllen=sizeof(control.bytes);
+    struct cmsghdr *header=CMSG_FIRSTHDR(&message);
+    header->cmsg_level=SOL_SOCKET;header->cmsg_type=SCM_RIGHTS;header->cmsg_len=CMSG_LEN(sizeof(int));
+    memcpy(CMSG_DATA(header),&master,sizeof(master));
+    ssize_t sent;do {sent=sendmsg(client,&message,0);} while(sent<0 && errno==EINTR);
+    if(sent<=0)return -1;
+    return (size_t)sent==sizeof(bytes) ? 0:write_all(client,bytes+sent,sizeof(bytes)-(size_t)sent);
+}
+
+int moth_session_receive_header(int fd,uint8_t header[5],int *passed_fd,int wait_for_bytes) {
+    *passed_fd=-1;size_t offset=0;
+    while(offset<5) {
+        struct iovec data={.iov_base=header+offset,.iov_len=5-offset};
+        union {struct cmsghdr alignment;unsigned char bytes[CMSG_SPACE(8*sizeof(int))];} control;
+        memset(&control,0,sizeof(control));
+        struct msghdr message={0};message.msg_iov=&data;message.msg_iovlen=1;
+        message.msg_control=control.bytes;message.msg_controllen=sizeof(control.bytes);
+        ssize_t count=recvmsg(fd,&message,0);int invalid=0;
+        if(count>0) {
+            for(struct cmsghdr *item=CMSG_FIRSTHDR(&message);item;item=CMSG_NXTHDR(&message,item)) {
+                if(item->cmsg_level!=SOL_SOCKET || item->cmsg_type!=SCM_RIGHTS)continue;
+                size_t length=item->cmsg_len>=CMSG_LEN(0) ? item->cmsg_len-CMSG_LEN(0):0;
+                for(size_t index=0;index+sizeof(int)<=length;index+=sizeof(int)) {
+                    int received;memcpy(&received,(unsigned char *)CMSG_DATA(item)+index,sizeof(received));
+                    if(*passed_fd>=0 || invalid) {close(received);invalid=1;continue;}
+                    if(fcntl(received,F_SETFD,FD_CLOEXEC)<0) {close(received);invalid=1;continue;}
+                    *passed_fd=received;
+                }
+            }
+            if(message.msg_flags&MSG_CTRUNC)invalid=1;
+            if(invalid) {errno=EPROTO;break;}
+            offset+=(size_t)count;continue;
+        }
+        if(count<0 && errno==EINTR)continue;
+        if(count<0 && (errno==EAGAIN || errno==EWOULDBLOCK) && wait_for_bytes) {
+            struct pollfd event={fd,POLLIN,0};int ready;
+            do {ready=poll(&event,1,-1);} while(ready<0 && errno==EINTR);
+            if(ready>0)continue;
+        }
+        break;
+    }
+    if(offset==5)return 0;
+    if(*passed_fd>=0) {close(*passed_fd);*passed_fd=-1;}
+    return -1;
+}
 static void private_socket(int fd) {
     fcntl(fd, F_SETFD, FD_CLOEXEC);
     int one = 1; setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &one, sizeof(one));
+    // A maximum output frame includes thirteen bytes of sequence/framing.
+    // Fit whole frames and overlap delivery; protocol limits and the GUI's
+    // delivery slots still provide backpressure.
+    int capacity = 512 * 1024;
+    setsockopt(fd,SOL_SOCKET,SO_SNDBUF,&capacity,sizeof(capacity));
+    setsockopt(fd,SOL_SOCKET,SO_RCVBUF,&capacity,sizeof(capacity));
     struct timeval timeout = {2,0}; setsockopt(fd,SOL_SOCKET,SO_SNDTIMEO,&timeout,sizeof(timeout));
 }
 static int address(struct sockaddr_un *addr, const char *path) {
@@ -73,13 +153,42 @@ int moth_session_end(const char *path) {
 }
 static int write_all(int fd, const void *data, size_t count) {
     const unsigned char *bytes = data;
-    while (count) { ssize_t n = write(fd,bytes,count); if (n < 0 && errno == EINTR) continue; if (n <= 0) return -1; bytes += n; count -= n; }
+    while (count) {
+        ssize_t n = write(fd,bytes,count);
+        if (n < 0 && errno == EINTR) continue;
+        if (n < 0 && (errno==EAGAIN || errno==EWOULDBLOCK) && (fcntl(fd,F_GETFL)&O_NONBLOCK)) {
+            struct pollfd event={.fd=fd,.events=POLLOUT}; int ready;
+            do { ready=poll(&event,1,2000); } while (ready<0 && errno==EINTR);
+            if (ready>0 && !(event.revents&(POLLERR|POLLHUP|POLLNVAL))) continue;
+        }
+        if (n <= 0) return -1;
+        bytes += n; count -= n;
+    }
     return 0;
 }
 int moth_session_send(int fd, uint8_t type, const void *data, uint32_t count) {
+    return moth_session_send_from(fd,type,data,count,0);
+}
+int moth_session_send_from(int fd, uint8_t type, const void *data, uint32_t count, uint32_t offset) {
     if (count > PACKET_LIMIT) { errno = EMSGSIZE; return -1; }
     Packet *p = packet(type,data,count); if (!p) return -1;
-    int result = write_all(fd,p->bytes,p->size); free(p); return result;
+    if (offset > p->size) { free(p); errno=EINVAL; return -1; }
+    int result = write_all(fd,p->bytes+offset,p->size-offset); free(p); return result;
+}
+// One nonblocking send. The caller owns ordering and queues any suffix.
+int moth_session_try_send(int fd, uint8_t type, const void *data, uint32_t count) {
+    if (count > 4096) { errno=EMSGSIZE; return -1; }
+    // Darwin's MSG_DONTWAIT alone does not prevent waiting for send-buffer
+    // space. Only attempt this fast path on an explicitly nonblocking fd.
+    int flags=fcntl(fd,F_GETFL);
+    if (flags<0) return -1;
+    if (!(flags&O_NONBLOCK)) return 0;
+    unsigned char bytes[4096+5]; bytes[0]=type;
+    uint32_t size=htonl(count); memcpy(bytes+1,&size,4);
+    if (count) memcpy(bytes+5,data,count);
+    ssize_t sent=send(fd,bytes,count+5,MSG_DONTWAIT);
+    if (sent<0 && (errno==EAGAIN || errno==EWOULDBLOCK || errno==EINTR)) return 0;
+    return (int)sent;
 }
 static int send_status(int fd, uint8_t type, pid_t pid, pid_t foreground, int rows, int cols, int truncated) {
     uint32_t values[] = {htonl((uint32_t)pid),htonl((uint32_t)foreground),htonl(rows),htonl(cols),htonl(truncated)};
@@ -95,6 +204,26 @@ static void end_shell(int master, pid_t child) {
     pid_t foreground = tcgetpgrp(master);
     if (foreground > 0 && foreground != getpgrp()) kill(-foreground,SIGHUP);
     kill(-child,SIGHUP); kill(child,SIGHUP);
+}
+// ACKs may wait for the next bounded output batch; input, resize and close
+// packets interrupt gathering. Peek only a bounded prefix without consuming
+// any bytes from the ordinary framed input parser.
+static int control_waiting(int fd, size_t partial) {
+    unsigned char bytes[13*8+1];
+    ssize_t count=recv(fd,bytes,sizeof(bytes),MSG_PEEK|MSG_DONTWAIT);
+    if (count==0) return 1;
+    if (count<0) return errno!=EAGAIN && errno!=EWOULDBLOCK && errno!=EINTR;
+    if (partial) return 1;
+    size_t offset=0;
+    while (offset<(size_t)count) {
+        if (bytes[offset]!='A') return 1;
+        if ((size_t)count-offset<5) return 0;
+        uint32_t size; memcpy(&size,bytes+offset+1,4);
+        if (ntohl(size)!=8) return 1;
+        if ((size_t)count-offset<13) return 0;
+        offset+=13;
+    }
+    return 0;
 }
 int moth_session_broker(const char *path, int rows, int cols, const char *shell, char *const argv[]) {
     umask(0077); signal(SIGPIPE,SIG_IGN); signal(SIGHUP,SIG_IGN);
@@ -118,7 +247,8 @@ int moth_session_broker(const char *path, int rows, int cols, const char *shell,
     fcntl(master,F_SETFD,FD_CLOEXEC); fcntl(master,F_SETFL,O_NONBLOCK);
     int client = -1, reaped = 0, status = 0, eof = 0, explicit_close = 0, exit_sent = 0;
     time_t ended_at = 0;
-    Journal journal = {0}; uint64_t sequence = 0, acknowledged = 0;
+    Journal journal = {0}; uint64_t sequence = 0, acknowledged = 0,input_nonce=0;
+    int input_handoff=0;
     unsigned char *input = malloc(PACKET_LIMIT + 5); size_t input_count = 0;
     unsigned char *pending = malloc(PACKET_LIMIT); size_t pending_count = 0, pending_offset = 0;
     if (!input || !pending) { end_shell(master,child); close(master); close(listener); close(wake[0]); close(wake[1]); unlink(path); free(input); free(pending); return 6; }
@@ -148,7 +278,7 @@ int moth_session_broker(const char *path, int rows, int cols, const char *shell,
                     if (count==5 && hello[0]=='T' && !hello[1] && !hello[2] && !hello[3] && !hello[4]) { close(next); explicit_close=1; break; }
                     if (count!=5 || hello[0]!='B' || hello[1] || hello[2] || hello[3] || hello[4] || client>=0) { close(next); continue; }
                     timeout.tv_sec=0; setsockopt(next,SOL_SOCKET,SO_RCVTIMEO,&timeout,sizeof(timeout));
-                    client = next; input_count = 0;
+                    client = next; input_count = 0;input_handoff=0;
                     struct timeval replay_timeout={30,0}; setsockopt(client,SOL_SOCKET,SO_SNDTIMEO,&replay_timeout,sizeof(replay_timeout));
                     int ok = send_status(client,'H',child,tcgetpgrp(master),rows,cols,journal.truncated);
                     // Replay uses the original grid, then every recorded resize. Never reply to
@@ -181,6 +311,7 @@ int moth_session_broker(const char *path, int rows, int cols, const char *shell,
                             if (count==16) { size.ws_xpixel=(unsigned short)ntohl(values[2]); size.ws_ypixel=(unsigned short)ntohl(values[3]); }
                             ioctl(master,TIOCSWINSZ,&size); journal_add(&journal,packet('R',input+5,count)); }
                     } else if (input[0]=='A' && count==8) { uint64_t value; memcpy(&value,input+5,8); value=OSSwapBigToHostInt64(value); if (value<=sequence && value>acknowledged) acknowledged=value;
+                    } else if (input[0]=='F' && count==8) {memcpy(&input_nonce,input+5,8);input_handoff=1;
                     } else if (input[0]=='T' && count==0) { explicit_close=1; break; }
                     memmove(input,input+count+5,input_count-count-5); input_count-=count+5;
                 }
@@ -192,22 +323,36 @@ int moth_session_broker(const char *path, int rows, int cols, const char *shell,
             if (n>0) pending_offset+=n;
             if (pending_offset==pending_count) pending_offset=pending_count=0;
         }
+        if(client>=0 && input_handoff && pending_count==0 && !eof) {
+            input_handoff=0;
+            if(moth_session_send_input_handoff(client,master,input_nonce)) {close(client);client=-1;input_count=0;}
+        }
         if (!eof && (fds[1].revents & (POLLIN|POLLHUP|POLLERR))) {
-            unsigned char output[65536]; size_t count=0; unsigned int calls=0;
+            unsigned char output[OUTPUT_LIMIT]; size_t count=0; unsigned int calls=0; int empty_reads=0;
             // Gather only bytes available now. The byte cap returns control to
             // input/resize/ACK handling even if the shell continuously writes.
-            while (count < sizeof(output) && calls++ < 64) {
+            while (count < sizeof(output) && calls++ < 2048) {
+                if (client >= 0 && count > 0 && (calls & 15) == 0 && control_waiting(client,input_count)) break;
                 ssize_t n=read(master,output+count,sizeof(output)-count);
-                if (n>0) { count+=(size_t)n; continue; }
+                if (n>0) { count+=(size_t)n; empty_reads=0;if(query_suffix(output,count))break;continue; }
+                // Retry a bounded number of immediately nonblocking reads
+                // while a burst producer refills the queue. Tiny replies get
+                // a smaller retry budget; control probes and total call/byte
+                // caps keep input responsive without a scheduler hand-off.
+                if (n<0 && (errno==EAGAIN || errno==EWOULDBLOCK) && empty_reads < (count < 1024 ? 3 : count >= 4096 ? 64 : 16)) { empty_reads+=1; continue; }
                 if (n<0 && errno==EINTR) continue;
                 if (n==0 || (n<0 && errno!=EAGAIN && errno!=EWOULDBLOCK)) eof=1;
                 break;
             }
             if (count>0) {
-                unsigned char framed[65536+8]; uint64_t value=OSSwapHostToBigInt64(++sequence);
+                unsigned char framed[OUTPUT_LIMIT+8]; uint64_t value=OSSwapHostToBigInt64(++sequence);
                 memcpy(framed,&value,8); memcpy(framed+8,output,count);
-                journal_add(&journal,packet('O',framed,(uint32_t)count+8));
-                if (client>=0 && moth_session_send(client,'O',framed,(uint32_t)count+8)) { close(client); client=-1; }
+                Packet *record = packet('O',framed,(uint32_t)count+8);
+                journal_add(&journal,record);
+                // The journal already owns the exact wire frame. Sending it
+                // directly avoids allocating and copying a second packet.
+                int sent = client < 0 ? 0 : record ? write_all(client,record->bytes,record->size) : moth_session_send(client,'O',framed,(uint32_t)count+8);
+                if (sent) { close(client); client=-1; }
             }
         }
         if (!reaped && waitpid(child,&status,WNOHANG)==child) { reaped=1; ended_at=time(NULL); }

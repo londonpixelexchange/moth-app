@@ -8,6 +8,20 @@ enum MetalTextSnapshotResult {
     case rejected
 }
 
+/// Main-thread style reuse within a validated capture state. Published packets
+/// own their data; appearance, paint, font and geometry changes discard entries.
+final class MetalTextCaptureStyles<Key: Hashable> {
+    struct Entry {
+        let original: [NSAttributedString.Key:Any]
+        let frozen: [NSAttributedString.Key:Any]
+        let originalComparison: NSDictionary
+        let frozenComparison: NSDictionary
+    }
+    let maximumEntries: Int
+    var entries: [Key:Entry] = [:]
+    init(maximumEntries: Int = 1024) { self.maximumEntries = max(0,maximumEntries) }
+}
+
 /// A value-only row packet. Scalar cells never become Character/String on
 /// main. Compound strings are owned copies resolved while the model is main-
 /// confined; neither its grapheme table nor payload atoms cross this boundary.

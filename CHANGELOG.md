@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.30.1
+
+### Improved
+
+- Faster plain, ANSI-coloured and Unicode output through batched parsing, compact scrollback storage and fewer allocations.
+- Lower session transport overhead with a dedicated broker and ordered direct input, preserving persistent sessions and recovery.
+- More efficient Metal snapshots and text preparation, with output scheduling matched to the display refresh rate.
+
 ## 0.30.0
 
 ### Added

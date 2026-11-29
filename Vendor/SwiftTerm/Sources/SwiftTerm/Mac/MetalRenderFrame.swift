@@ -113,6 +113,7 @@ final class MetalRenderFrameCapture {
     private let maximumDraftBytes: Int
     private let maximumBitmapBytes: Int
     private let maximumTextBytes: Int
+    private let captureStyles: MetalTextCaptureStyles<TerminalView.CellRunKey>
     private var drafts: [DraftKey:Draft] = [:]
     private var order: [DraftKey] = []
     private var orderHead = 0
@@ -122,6 +123,7 @@ final class MetalRenderFrameCapture {
     private(set) var bitmapAllocations = 0
     private(set) var mainPreparedSegments = 0
     private(set) var retainedDraftBytes = 0
+    var retainedStyleCount: Int { captureStyles.entries.count }
 
     init(maximumDraftBytes: Int = 8*1024*1024,
          maximumBitmapBytes: Int = MetalRenderFrame.maximumBitmapBytes,
@@ -129,6 +131,7 @@ final class MetalRenderFrameCapture {
         self.maximumDraftBytes = max(0,maximumDraftBytes)
         self.maximumBitmapBytes = max(0,min(maximumBitmapBytes,MetalRenderFrame.maximumBitmapBytes))
         self.maximumTextBytes = max(0,min(maximumTextBytes,MetalRenderFrame.maximumTextBytes))
+        captureStyles = MetalTextCaptureStyles(maximumEntries:min(1024,max(0,maximumDraftBytes)/4096))
     }
 
     func invalidate() {
@@ -136,6 +139,7 @@ final class MetalRenderFrameCapture {
         precondition(cacheEpoch < UInt64.max)
         cacheEpoch += 1
         drafts.removeAll(keepingCapacity:true);order.removeAll(keepingCapacity:true)
+        captureStyles.entries.removeAll(keepingCapacity:true)
         orderHead = 0;retainedDraftBytes = 0;state = nil
     }
 
@@ -362,7 +366,7 @@ final class MetalRenderFrameCapture {
             if let cached = drafts[key] { draft = cached }
             else {
                 draftBuilds += 1
-                switch view.captureMetalTextRow(row:source,line:line,cols:buffer.cols,maximumBytes:maximumTextBytes-textBytes) {
+                switch view.captureMetalTextRow(row:source,line:line,cols:buffer.cols,maximumBytes:maximumTextBytes-textBytes,captureStyles:captureStyles) {
                 case .text(let snapshot):
                     if let uniform = snapshot.uniformBackground {
                         draft = Draft(content:.solid(uniform),textBytes:256,bitmapBytes:0)

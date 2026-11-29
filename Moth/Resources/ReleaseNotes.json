@@ -1,5 +1,20 @@
 [
   {
+    "version": "0.30.1",
+    "build": 77,
+    "status": "released",
+    "sections": [
+      {
+        "title": "Improved",
+        "items": [
+          "Faster plain, ANSI-coloured and Unicode output through batched parsing, compact scrollback storage and fewer allocations.",
+          "Lower session transport overhead with a dedicated broker and ordered direct input, preserving persistent sessions and recovery.",
+          "More efficient Metal snapshots and text preparation, with output scheduling matched to the display refresh rate."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.30.0",
     "build": 76,
     "status": "released",

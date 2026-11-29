@@ -39,6 +39,22 @@ interactively; synthetic window events do not exercise the window server.
 
 ## Performance comparisons
 
+For a short parser/model throughput check during development, run:
+
+```sh
+MOTH_CORE_BENCH=1 swift test -c release --package-path Vendor/SwiftTerm --filter OutputThroughputTests
+```
+
+This opt-in test reports plain, ANSI, Unicode, densely styled and cursor-update
+throughput without opening a GUI or creating persistent configuration. Run it
+without concurrent builds or tests. It excludes PTY transport and rendering;
+use the app comparisons below to verify improvements in the complete terminal.
+
+For windowless AppKit feed/callback diagnostics, use
+`MOTH_VIEW_BENCH=1 swift test -c release --package-path Vendor/SwiftTerm --filter ViewOutputThroughputTests`.
+This alternates callback coalescing off/on with the same output batches; it does
+not measure drawing or transport.
+
 Build the app, then run the historical and feature suites together:
 
 ```sh

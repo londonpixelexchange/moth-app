@@ -29,6 +29,36 @@ private final class PTYCollector: LocalProcessDelegate {
 
 @Suite(.serialized)
 struct LocalProcessIOTests {
+    @Test func failedExecExitsWithoutReturningIntoTheHost() throws {
+        for _ in 0..<20 {
+            let collector = PTYCollector(),queue = DispatchQueue(label:"test.pty.failed-exec")
+            let process = LocalProcess(delegate:collector,dispatchQueue:queue)
+            defer { process.terminate() }
+            process.startProcess(executable:"/moth-missing-executable-"+UUID().uuidString)
+            let delivered = collector.wait(seconds:2) { collector.exitNotifications > 0 }
+            try #require(delivered)
+            collector.condition.lock();defer { collector.condition.unlock() }
+            #expect(collector.exitCode == 127 && collector.exitNotifications == 1)
+            #expect(collector.bytes.isEmpty)
+        }
+    }
+
+    @Test func launchPreservesArgumentEnvironmentAndWorkingDirectory() throws {
+        let directory = URL(fileURLWithPath:"/private/tmp/moth-pty-"+UUID().uuidString,isDirectory:true)
+        try FileManager.default.createDirectory(at:directory,withIntermediateDirectories:false)
+        defer { try? FileManager.default.removeItem(at:directory) }
+        let collector = PTYCollector(),queue = DispatchQueue(label:"test.pty.arguments")
+        let process = LocalProcess(delegate:collector,dispatchQueue:queue)
+        defer { process.terminate() }
+        let argument = "quotes ' ; $dollar 🦋",value = "literal environment value"
+        process.startProcess(executable:"/bin/sh",args:["-c","printf '%s|%s|%s' \"$1\" \"$MOTH_PTY_FIXTURE\" \"$PWD\"","fixture",argument],
+                             environment:["MOTH_PTY_FIXTURE="+value],currentDirectory:directory.path)
+        #expect(collector.wait { collector.exitCode != nil })
+        collector.condition.lock();defer { collector.condition.unlock() }
+        #expect(collector.exitCode == 0 && collector.exitNotifications == 1)
+        #expect(String(decoding:collector.bytes,as:UTF8.self) == argument+"|"+value+"|"+directory.path)
+    }
+
     @Test func continuousPTYReadDeliversSmallBurstsAndDrainsExitInOrder() {
         let collector = PTYCollector(),queue = DispatchQueue(label:"test.pty.delivery")
         let process = LocalProcess(delegate:collector,dispatchQueue:queue)
