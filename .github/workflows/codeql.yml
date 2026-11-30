@@ -15,7 +15,7 @@ jobs:
   analyze:
     name: CodeQL compiled code
     runs-on: macos-26
-    timeout-minutes: 35
+    timeout-minutes: 45
     permissions:
       contents: read
       security-events: write
@@ -35,7 +35,8 @@ jobs:
             -destination 'generic/platform=macOS' -derivedDataPath Build/CodeQL \
             build ARCHS="$(uname -m)" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
             COMPILATION_CACHE_ENABLE_CACHING=NO SWIFT_ENABLE_COMPILE_CACHE=NO \
-            SWIFT_USE_INTEGRATED_DRIVER=NO
+            SWIFT_USE_INTEGRATED_DRIVER=NO \
+            SWIFT_COMPILATION_MODE=singlefile SWIFT_OPTIMIZATION_LEVEL=-Onone
       - uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4
   python:
     name: CodeQL Python

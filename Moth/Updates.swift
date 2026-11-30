@@ -137,7 +137,7 @@ final class UpdateChecker {
     var presenter: ((Result<UpdateOutcome,Error>)->Void)?
     private var legacyChecking=false
     private var installer: MothUpdateInstalling?
-    var isChecking: Bool { installer.map { !$0.canCheckForUpdates } ?? legacyChecking }
+    var isChecking: Bool { legacyChecking || (installer.map { !$0.canCheckForUpdates } ?? false) }
     var canInstallInApp: Bool { installer != nil }
     var automaticUpdatesEnabled: Bool {
         get { installer?.automaticUpdatesEnabled ?? false }
@@ -145,7 +145,7 @@ final class UpdateChecker {
     }
     func useInstaller(_ value: MothUpdateInstalling?) {
         installer?.onStateChange = nil; installer = value
-        value?.onStateChange = { [weak self,weak value] in guard let self,let value else { return }; self.status = value.status; self.onStateChange?() }
+        value?.onStateChange = { [weak self,weak value] in guard let self,let value else { return }; self.status = value.status; self.presentPendingInstallPrompt(); self.onStateChange?() }
         onStateChange?()
     }
     func enableInstallation() {
@@ -154,6 +154,13 @@ final class UpdateChecker {
     }
     private(set) var status=""
     private var manualRequested=false
+    private var pendingInstallPrompt=false
+    private var manualInstallCheckGeneration=0
+    private func presentPendingInstallPrompt() {
+        guard pendingInstallPrompt,let installer,installer.canCheckForUpdates else { return }
+        pendingInstallPrompt=false
+        installer.check(manual:true)
+    }
     init(version: String=Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? "0.0.0",build: Int=Int(Bundle.main.object(forInfoDictionaryKey:"CFBundleVersion") as? String ?? "0") ?? 0,systemVersion: OperatingSystemVersion=ProcessInfo.processInfo.operatingSystemVersion,loader: @escaping Loader=UpdateChecker.load) {
         currentVersion=version;currentBuild=build;self.systemVersion=systemVersion;self.loader=loader
     }
@@ -185,9 +192,16 @@ final class UpdateChecker {
         return .available(release)
     }
     func check(manual: Bool) {
-        if let installer { installer.check(manual:manual); return }
+        if manual,let installer {
+            manualInstallCheckGeneration += 1; pendingInstallPrompt=false
+            installer.check(manual:true); return
+        }
         manualRequested = manualRequested || manual
-        guard !isChecking else { return }
+        guard !legacyChecking else { return }
+        // A launch check must announce availability even when Sparkle is set
+        // to download scheduled updates silently. Installation still goes
+        // through Sparkle's signed feed and archive verification.
+        let generation=manualInstallCheckGeneration
         legacyChecking=true;status="Checking for updates…";onStateChange?()
         var request=URLRequest(url:Self.endpoint,cachePolicy:.reloadIgnoringLocalCacheData,timeoutInterval:12)
         request.setValue("application/json",forHTTPHeaderField:"Accept")
@@ -200,6 +214,7 @@ final class UpdateChecker {
                     return .success(value)
                 }
                 self.legacyChecking=false
+                guard self.installer == nil || generation == self.manualInstallCheckGeneration else { self.onStateChange?(); return }
                 switch outcome {
                 case .success(.noPublicRelease):self.status="No public release is available yet."
                 case .success(.upToDate):self.status="Moth is up to date."
@@ -210,7 +225,11 @@ final class UpdateChecker {
                 let announce: Bool
                 if case .success(.available)=outcome { announce=true } else { announce=self.manualRequested }
                 self.manualRequested=false;self.onStateChange?()
-                if announce { if let presenter=self.presenter { presenter(outcome) } else { self.present(outcome) } }
+                if announce {
+                    if self.installer != nil,case .success(.available)=outcome {
+                        self.pendingInstallPrompt=true;self.presentPendingInstallPrompt()
+                    } else if let presenter=self.presenter { presenter(outcome) } else { self.present(outcome) }
+                }
             }
         }
     }

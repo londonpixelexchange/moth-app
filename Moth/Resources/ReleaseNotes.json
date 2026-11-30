@@ -1,5 +1,20 @@
 [
   {
+    "version": "0.31.1",
+    "build": 79,
+    "status": "released",
+    "sections": [
+      {
+        "title": "Fixed",
+        "items": [
+          "Launch-time update checks now show the update window when a newer release is available, including when automatic downloads are enabled.",
+          "An available update waits for an update operation already in progress, and a manual check supersedes a pending launch result.",
+          "Launch checks remain quiet when Moth is current or offline, and preserve automatic-update preferences."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.31.0",
     "build": 78,
     "status": "released",
