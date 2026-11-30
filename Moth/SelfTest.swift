@@ -3603,11 +3603,14 @@ private enum UpdateAndPromptChecks {
             checks["requestContainsNoCookiesOrDeviceIdentifier"] = request.value(forHTTPHeaderField:"Cookie")==nil && request.url?.query==nil && request.value(forHTTPHeaderField:"User-Agent")=="Moth/1.2.3"
         }
         checker.presenter={ presentations+=1;lastResult=$0 }
+        var stateChanges=0
+        checker.onStateChange={ stateChanges+=1 }
         func reply(_ result:Result<Data,Error>) {
+            let before=stateChanges
             callback?(result)
             let deadline=Date().addingTimeInterval(2)
-            while checker.isChecking && Date()<deadline { RunLoop.current.run(until:Date().addingTimeInterval(0.01)) }
-            checks["asynchronousCheckCompletes"] = !checker.isChecking
+            while stateChanges==before && Date()<deadline { RunLoop.current.run(until:Date().addingTimeInterval(0.01)) }
+            checks["asynchronousCheckCompletes"] = stateChanges>before
         }
         checker.check(manual:false);checker.check(manual:true)
         checks["concurrentChecksShareOneRequest"] = requests==1
@@ -3621,6 +3624,28 @@ private enum UpdateAndPromptChecks {
         checks["manualOfflineFailureIsReported"] = presentations==2
         checker.check(manual:false);reply(.success(Data(newer.utf8)))
         if case .available? = try? lastResult?.get() { checks["automaticCheckAnnouncesNewRelease"] = presentations==3 }
+        let launchInstaller=UpdateInstallerFixture();launchInstaller.automaticUpdatesEnabled=true
+        checker.useInstaller(launchInstaller)
+        checker.check(manual:false)
+        checks["launchAvailabilityCheckDoesNotStartSilentInstallation"] = launchInstaller.checks.isEmpty && checker.isChecking
+        reply(.success(Data(newer.utf8)))
+        checks["launchCheckPresentsInstallerWithAutomaticDownloadsEnabled"] = launchInstaller.checks == [true] && launchInstaller.automaticUpdatesEnabled && presentations==3
+        launchInstaller.checks.removeAll()
+        checker.check(manual:false);reply(.success(Data("{}".utf8)))
+        checks["signedLaunchCheckStaysQuietWithoutRelease"] = launchInstaller.checks.isEmpty && presentations==3
+        checker.check(manual:false);reply(.success(Data(newer.replacingOccurrences(of:"1.3.0",with:"1.2.3").replacingOccurrences(of:"11",with:"10").utf8)))
+        checks["signedLaunchCheckStaysQuietWhenCurrent"] = launchInstaller.checks.isEmpty
+        checker.check(manual:false);reply(.failure(URLError(.notConnectedToInternet)))
+        checks["signedLaunchCheckStaysQuietWhenOffline"] = launchInstaller.checks.isEmpty
+        launchInstaller.canCheckForUpdates=false
+        checker.check(manual:false);reply(.success(Data(newer.utf8)))
+        checks["launchPromptWaitsForBusyInstaller"] = launchInstaller.checks.isEmpty
+        launchInstaller.canCheckForUpdates=true;launchInstaller.onStateChange?();launchInstaller.onStateChange?()
+        checks["launchPromptAppearsOnceWhenInstallerBecomesReady"] = launchInstaller.checks == [true]
+        launchInstaller.checks.removeAll()
+        checker.check(manual:false);checker.check(manual:true);reply(.success(Data(newer.utf8)))
+        checks["manualCheckSupersedesPendingLaunchResult"] = launchInstaller.checks == [true]
+        checker.useInstaller(nil)
         do {
             var config=Configuration();config.updates.checkAtLaunch=false
             let file=output.deletingLastPathComponent().appendingPathComponent("updates.toml");try Configuration.save(config,to:file)
@@ -3637,8 +3662,8 @@ private enum UpdateAndPromptChecks {
                 automatic.performClick(nil)
                 checks["automaticUpdateOptionCanBeDisabled"] = !installation.automaticUpdatesEnabled
             }
-            app.updateChecker.check(manual:true); app.updateChecker.check(manual:false)
-            checks["inAppChecksRouteToInstaller"] = installation.checks == [true,false] && app.updateChecker.status == installation.status
+            app.updateChecker.check(manual:true)
+            checks["inAppChecksRouteToInstaller"] = installation.checks == [true] && app.updateChecker.status == installation.status
             app.updateChecker.useInstaller(nil); panel.refreshUpdateStatus()
             if let box=panel.fields["updates.checkAtLaunch"] as? NSButton {
                 app.config.updates.checkAtLaunch=true;panel.refresh();box.performClick(nil)
