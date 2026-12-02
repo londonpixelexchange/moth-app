@@ -12,6 +12,8 @@ final class App: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     lazy var dropDownController = DropDownController(application:self)
     @objc func toggleDropDown(_ sender: Any?) { dropDownController.toggle() }
     var keepingSessions = false
+    var updateRelaunchPending = false
+    var updateRelaunchPrompt: (NSAlert)->NSApplication.ModalResponse = { $0.runModal() }
     var shuttingDown = false
     var paneControlServer: PaneControlServer?
     var recoveryTimer: Timer?
@@ -139,7 +141,11 @@ final class App: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             }
         }
         if SiteScreenshots.enabled { SiteScreenshots.run(self) }
-        if !reviewing { updateChecker.enableInstallation(); startRecoveryCheckpoints() }
+        if !reviewing {
+            updateChecker.enableInstallation(willRelaunch:{ [weak self] in self?.updateWillRelaunch() },
+                                             cycleFinished:{ [weak self] in self?.updateCycleDidFinish() })
+            startRecoveryCheckpoints()
+        }
         if !reviewing,RecoveryHostFixture.root == nil,config.updates.checkAtLaunch {
             DispatchQueue.main.asyncAfter(deadline:.now()+2) { [weak self] in
                 guard let self,!self.shuttingDown,self.config.updates.checkAtLaunch else { return }
@@ -155,11 +161,46 @@ final class App: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         if keepingSessions { shuttingDown = true; return .terminateNow }
+        if updateRelaunchPending {
+            guard confirmUpdateRelaunchSessions() else { return .terminateCancel }
+            if keepingSessions { shuttingDown = true; return .terminateNow }
+        }
         let programs = Array(Set(windows.flatMap(\.confirmationPrograms))).sorted()
-        if !programs.isEmpty && !confirm("Quit Moth?", detail: "Running programs: \(programs.joined(separator: ", ")). Closing will end their sessions.", button: "Quit") { return .terminateCancel }
+        if !updateRelaunchPending && !programs.isEmpty && !confirm("Quit Moth?", detail: "Running programs: \(programs.joined(separator: ", ")). Closing will end their sessions.", button: "Quit") { return .terminateCancel }
         shuttingDown = true; recoveryTimer?.invalidate(); windows.forEach { $0.stop() }
         if SessionRecovery.enabled { try? FileManager.default.removeItem(at:SessionRecovery.manifestURL) }
         return .terminateNow
+    }
+    func updateWillRelaunch() { updateRelaunchPending = true }
+    func updateCycleDidFinish() { updateRelaunchPending = false }
+    static func updateSessionAlert(canKeepSessions: Bool) -> NSAlert {
+        let alert = NSAlert()
+        alert.messageText = "Keep your sessions while updating?"
+        if canKeepSessions {
+            alert.informativeText = "Moth will install the update and relaunch. Keep Sessions preserves your windows, tabs, splits and running programs. End Sessions closes them before relaunching."
+            alert.addButton(withTitle:"Keep Sessions & Relaunch")
+            alert.addButton(withTitle:"End Sessions & Relaunch")
+            alert.addButton(withTitle:"Cancel").keyEquivalent = "\u{1b}"
+        } else {
+            alert.messageText = "Some sessions cannot be kept during this update"
+            alert.informativeText = "Some running panes cannot be preserved because session recovery is unavailable for them. Cancel to leave them running, or end all sessions to install the update and relaunch."
+            alert.addButton(withTitle:"Cancel").keyEquivalent = "\r"
+            alert.addButton(withTitle:"End Sessions & Relaunch")
+        }
+        alert.buttons[1].hasDestructiveAction = true
+        return alert
+    }
+    private func confirmUpdateRelaunchSessions() -> Bool {
+        let running = windows.flatMap(\.workspaces).flatMap(\.panes).filter { $0.terminal.process.running }
+        guard !running.isEmpty else { return true }
+        let canKeep = SessionRecovery.enabled && running.allSatisfy { $0.terminal.session != nil }
+        let response = updateRelaunchPrompt(Self.updateSessionAlert(canKeepSessions:canKeep))
+        // A modal prompt can process an updater failure/cancellation callback.
+        guard updateRelaunchPending else { return false }
+        if response == .alertSecondButtonReturn { return true }
+        guard canKeep,response == .alertFirstButtonReturn else { return false }
+        do { try prepareToKeepSessions(resumeAfterUpdate:true); return true }
+        catch { showError(error); return false }
     }
     func confirm(_ title: String, detail: String, button: String) -> Bool {
         let alert = NSAlert(); alert.messageText = title; alert.informativeText = detail

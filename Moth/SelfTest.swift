@@ -3576,6 +3576,29 @@ private enum UpdateAndPromptChecks {
         checks["automaticInstallationDefaultsOff"] = Bundle.main.object(forInfoDictionaryKey:"SUAutomaticallyUpdate") as? Bool == false
         checks["updateSystemProfilingDefaultsOff"] = Bundle.main.object(forInfoDictionaryKey:"SUEnableSystemProfiling") as? Bool == false
         checks["reviewBuildDoesNotStartAutomaticInstaller"] = !app.updateChecker.canInstallInApp
+        let keepAlert = App.updateSessionAlert(canKeepSessions:true)
+        checks["updateRelaunchOffersKeepEndAndCancel"] = keepAlert.buttons.map(\.title) == ["Keep Sessions & Relaunch","End Sessions & Relaunch","Cancel"] && keepAlert.buttons[2].keyEquivalent == "\u{1b}"
+        let unavailableAlert = App.updateSessionAlert(canKeepSessions:false)
+        checks["unrecoverableUpdateDefaultsToCancel"] = unavailableAlert.buttons.map(\.title) == ["Cancel","End Sessions & Relaunch"] && unavailableAlert.buttons[0].keyEquivalent == "\r"
+        let lifecycle = App(); lifecycle.updateWillRelaunch()
+        checks["updaterRelaunchMarksTerminationContext"] = lifecycle.updateRelaunchPending
+        lifecycle.updateCycleDidFinish()
+        checks["updaterCompletionClearsTerminationContext"] = !lifecycle.updateRelaunchPending
+        do {
+            let manifest = SessionRecovery.manifestURL
+            guard !FileManager.default.fileExists(atPath:manifest.path) else { throw Configuration.invalid("Recovery fixture path is already occupied.") }
+            try FileManager.default.createDirectory(at:manifest,withIntermediateDirectories:true)
+            defer { try? FileManager.default.removeItem(at:manifest) }
+            let blocked = App()
+            do { try blocked.prepareToKeepSessions(resumeAfterUpdate:true); checks["failedUpdateCheckpointDoesNotPrepareQuit"] = false }
+            catch { checks["failedUpdateCheckpointDoesNotPrepareQuit"] = !blocked.keepingSessions && !blocked.shuttingDown }
+        } catch { checks["failedUpdateCheckpointDoesNotPrepareQuit"] = false }
+        do {
+            let old = try JSONDecoder().decode(SessionRecovery.Document.self,from:Data(#"{"version":1,"windows":[]}"#.utf8))
+            let planned = SessionRecovery.Document(windows:[],resumeAfterUpdate:true)
+            let roundTrip = try JSONDecoder().decode(SessionRecovery.Document.self,from:JSONEncoder().encode(planned))
+            checks["updateRecoveryIntentIsBackwardCompatible"] = old.resumeAfterUpdate == nil && roundTrip.resumeAfterUpdate == true
+        } catch { checks["updateRecoveryIntentIsBackwardCompatible"] = false }
         for key in ["newerBuildOfSameVersionIsOffered","unsupportedMacOSDoesNotOfferInstall","automaticCheckAnnouncesNewRelease"] { checks[key]=false }
         let output=URL(fileURLWithPath:ProcessInfo.processInfo.environment["MOTH_TEST_RESULT"] ?? "/tmp/moth-updates.json")
         let system=OperatingSystemVersion(majorVersion:14,minorVersion:0,patchVersion:0)

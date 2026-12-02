@@ -12,6 +12,7 @@ import subprocess
 import tempfile
 import time
 
+UPDATING = os.environ.get('MOTH_RECOVERY_TEST_UPDATE') == '1'
 APP = Path(os.environ.get('MOTH_TEST_APP', Path(__file__).resolve().parents[1] / 'Build/Moth.app')).resolve()
 
 def wait(path, limit=20):
@@ -42,19 +43,26 @@ PS1 = 'moth-test$ '
     with (root/'config.toml').open('a') as f: f.write(f"ZDOTDIR = '{root}'\n")
     launches = []
     def launch():
-        process = subprocess.Popen(['/usr/bin/open','-n','-W',str(fixture),'--stdout',str(root/'stdout.log'),'--stderr',str(root/'stderr.log'),'--env',f'MOTH_CONFIG_PATH={root / "config.toml"}','--env',f'MOTH_RECOVERY_TEST_ROOT={root}','--env',f'MOTH_RECOVERY_TEST_PANES={os.environ.get("MOTH_RECOVERY_TEST_PANES","3")}','--env',f'MOTH_RECOVERY_TEST_MAXIMIZED={os.environ.get("MOTH_RECOVERY_TEST_MAXIMIZED","0")}','--args','--self-test','--recovery-test-host'])
+        process = subprocess.Popen(['/usr/bin/open','-n','-W',str(fixture),'--stdout',str(root/'stdout.log'),'--stderr',str(root/'stderr.log'),'--env',f'MOTH_CONFIG_PATH={root / "config.toml"}','--env',f'MOTH_RECOVERY_TEST_ROOT={root}','--env',f'MOTH_RECOVERY_TEST_PANES={os.environ.get("MOTH_RECOVERY_TEST_PANES","3")}','--env',f'MOTH_RECOVERY_TEST_UPDATE={int(UPDATING)}','--env',f'MOTH_RECOVERY_TEST_MAXIMIZED={os.environ.get("MOTH_RECOVERY_TEST_MAXIMIZED","0")}','--args','--self-test','--recovery-test-host'])
         launches.append(process)
     expected = None
     try:
         launch(); wait(root/'expected.json'); expected=json.loads((root/'expected.json').read_text())
-        os.kill(expected['app'],signal.SIGKILL)
-        launches[0].wait(timeout=8)
-        time.sleep(2.5)
-        (root/'keep-request').touch()
-        launch(); wait(root/'kept-results.json'); launches[-1].wait(timeout=8)
-        kept=json.loads((root/'kept-results.json').read_text()); assert all(kept.values()), kept
+        if UPDATING:
+            wait(root/'update-cancel-results.json')
+            cancelled=json.loads((root/'update-cancel-results.json').read_text())
+            assert all(cancelled.values()), cancelled
+            launches[-1].wait(timeout=8)
+            assert json.loads((root/'Sessions/recovery.json').read_text())['resumeAfterUpdate'] is True
+        else:
+            os.kill(expected['app'],signal.SIGKILL)
+            launches[0].wait(timeout=8)
+            time.sleep(2.5)
+            (root/'keep-request').touch()
+            launch(); wait(root/'kept-results.json'); launches[-1].wait(timeout=8)
+            kept=json.loads((root/'kept-results.json').read_text()); assert all(kept.values()), kept
         for pid in expected['shells']: os.kill(pid,0)
-        assert (root/'Sessions/recovery.json').exists(), 'Quit and Keep Sessions lost recovery state'
+        assert (root/'Sessions/recovery.json').exists(), 'Keeping sessions lost recovery state'
         launch(); wait(root/'results.json')
         result=json.loads((root/'results.json').read_text())
         launches[-1].wait(timeout=8)
@@ -70,7 +78,7 @@ PS1 = 'moth-test$ '
             if not alive: break
             time.sleep(.05)
         assert not alive, 'Normal quit left running shells behind' 
-        print(f'{len(result)}/{len(result)} full app crash/relaunch checks passed; Quit and Keep Sessions retained processes; normal quit cleared recovery state')
+        print(f'{len(result)}/{len(result)} full app relaunch checks passed; '+('update Cancel, Keep, automatic restore and End choices verified' if UPDATING else 'crash recovery and Quit and Keep Sessions verified'))
     except Exception:
         for name in ['stdout.log','stderr.log','diagnostics.txt']:
             if (root/name).exists(): print((root/name).read_text())

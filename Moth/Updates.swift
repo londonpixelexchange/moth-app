@@ -148,8 +148,8 @@ final class UpdateChecker {
         value?.onStateChange = { [weak self,weak value] in guard let self,let value else { return }; self.status = value.status; self.presentPendingInstallPrompt(); self.onStateChange?() }
         onStateChange?()
     }
-    func enableInstallation() {
-        guard installer == nil,MothBuild.identity?.dirty == false,SparkleUpdateInstaller.isOfficialSignedHost,let value = SparkleUpdateInstaller() else { return }
+    func enableInstallation(willRelaunch: @escaping ()->Void = {},cycleFinished: @escaping ()->Void = {}) {
+        guard installer == nil,MothBuild.identity?.dirty == false,SparkleUpdateInstaller.isOfficialSignedHost,let value = SparkleUpdateInstaller(willRelaunch:willRelaunch,cycleFinished:cycleFinished) else { return }
         useInstaller(value)
     }
     private(set) var status=""
@@ -305,6 +305,8 @@ final class SparkleUpdateInstaller: NSObject, MothUpdateInstalling, SPUUpdaterDe
     private(set) var status = ""
     private var controller: SPUStandardUpdaterController!
     private var observation: NSKeyValueObservation?
+    private let willRelaunch: ()->Void
+    private let cycleFinished: ()->Void
     var canCheckForUpdates: Bool { controller.updater.canCheckForUpdates }
     var automaticUpdatesEnabled: Bool {
         get { controller.updater.automaticallyDownloadsUpdates }
@@ -315,8 +317,9 @@ final class SparkleUpdateInstaller: NSObject, MothUpdateInstalling, SPUUpdaterDe
             onStateChange?()
         }
     }
-    init?(bundle: Bundle = .main) {
+    init?(bundle: Bundle = .main,willRelaunch: @escaping ()->Void = {},cycleFinished: @escaping ()->Void = {}) {
         guard Self.validConfiguration(bundle.infoDictionary ?? [:]) else { return nil }
+        self.willRelaunch = willRelaunch; self.cycleFinished = cycleFinished
         super.init()
         controller = SPUStandardUpdaterController(startingUpdater:false,updaterDelegate:self,userDriverDelegate:nil)
         do { try controller.updater.start() }
@@ -354,7 +357,11 @@ final class SparkleUpdateInstaller: NSObject, MothUpdateInstalling, SPUUpdaterDe
         // must not be interrupted by a background update.
         return false
     }
+    func updaterWillRelaunchApplication(_ updater: SPUUpdater) {
+        willRelaunch()
+    }
     func updater(_ updater: SPUUpdater,didFinishUpdateCycleFor updateCheck: SPUUpdateCheck,error: Error?) {
+        cycleFinished()
         if let error = error as NSError?,!(error.domain == SUSparkleErrorDomain && error.code == SUError.noUpdateError.rawValue) {
             status = "Couldn’t complete the update. Try Check for Updates again."
         }
