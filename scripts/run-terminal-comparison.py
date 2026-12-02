@@ -27,7 +27,7 @@ METRICS=ROOT/'Build/ComparisonTools/metrics.dylib'
 SCOPE='External PTY output-to-cursor-response completion; includes write backpressure and parser response, excludes payload generation and app startup. Does not measure presented frames, screen FPS or keyboard-to-display latency.'
 NO_ALT_HISTORY_ADAPTER='moth-recovery-no-alt-history'
 RECOVERY_NATIVE_ADAPTER='moth-recovery-native'
-RECOVERY_ADAPTERS=frozenset({'moth-recovery',NO_ALT_HISTORY_ADAPTER,RECOVERY_NATIVE_ADAPTER})
+RECOVERY_ADAPTERS=frozenset({'moth-recovery','moth-before',NO_ALT_HISTORY_ADAPTER,RECOVERY_NATIVE_ADAPTER})
 NATIVE_RENDERER_ADAPTERS=frozenset({'moth-native',RECOVERY_NATIVE_ADAPTER})
 HISTORY_LIMITATION='Normal-screen history is requested at 10,000 lines where supported; Apple Terminal retains its existing per-tab history policy. Moth also retains alternate-screen history by default, unlike some comparators, so alternate-screen workloads include different history bookkeeping. The separately labeled no-alt-history adapter is diagnostic only.'
 
@@ -69,12 +69,12 @@ def moth_adapter_settings(adapter):
             'diagnostic':history_diagnostic or renderer_diagnostic,
             'role':('diagnostic only; alternate-screen history disabled' if history_diagnostic else
                     'diagnostic only; native renderer with application-default broker/history policy' if renderer_diagnostic else
-                    'actual application-default broker/GPU/history policy' if adapter=='moth-recovery' else 'comparison transport/renderer control')}
+                    'actual application-default broker/GPU/history policy' if adapter in ('moth-recovery','moth-before') else 'comparison transport/renderer control')}
 
 
 def moth_manifest_fields(adapters):
     names=[name for name in adapters if name.startswith('moth')]
-    return {'mothTransport':{name:('session broker (default application transport)' if name=='moth-recovery' else
+    return {'mothTransport':{name:('session broker (default application transport)' if name in ('moth-recovery','moth-before') else
                                  'session broker (diagnostic renderer control; native renderer; default history)' if name==RECOVERY_NATIVE_ADAPTER else
                                  'session broker (diagnostic; alternate-screen history disabled)' if is_recovery_adapter(name) else
                                  'direct PTY; recovery disabled') for name in names},
@@ -114,6 +114,8 @@ gpuAcceleration = {'false' if adapter in NATIVE_RENDERER_ADAPTERS else 'true'}
 def identity(app):
     info=plistlib.loads((app/'Contents/Info.plist').read_bytes());exe=app/'Contents/MacOS'/info['CFBundleExecutable']
     result={'app':str(app),'version':info.get('CFBundleShortVersionString'),'build':info.get('CFBundleVersion'),'bundleID':info['CFBundleIdentifier'],'executableSHA256':hashlib.sha256(exe.read_bytes()).hexdigest()}
+    broker=exe.with_name('MothSessionBroker')
+    if broker.is_file():result['sessionBrokerSHA256']=hashlib.sha256(broker.read_bytes()).hexdigest()
     build=app/'Contents/Resources/BuildIdentity.json'
     if build.exists():result['sourceIdentity']=json.loads(build.read_text())
     return result
@@ -160,7 +162,7 @@ def launch(adapter,app,folder,round_number,lines):
         params=['/usr/bin/open','-n',str(app),'--stdout',str(folder/'app-stdout.log'),'--stderr',str(folder/'app-stderr.log')]
         if adapter.startswith('moth'):
             config=folder/'config.toml';config.write_text(moth_configuration(adapter,wrapper))
-            params+=['--env','MOTH_CONFIG_PATH='+str(config),'--args','--external-benchmark']
+            params+=['--env','MOTH_CONFIG_PATH='+str(config),'--args','--self-test','--external-benchmark']
             if is_recovery_adapter(adapter):params+=['--benchmark-session-recovery']
         elif adapter=='ghostty':
             config=folder/'config.ghostty';config.write_text(f'''font-family = Menlo
@@ -350,7 +352,7 @@ def install_iterm_profile(out):
 
 
 def main():
-    parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--output',type=Path,required=True);parser.add_argument('--runs',type=int,default=5);parser.add_argument('--lines',type=int,default=65536);parser.add_argument('--moth-app',type=Path,default=ROOT/'Build/Moth.app');parser.add_argument('--baseline-app',type=Path);parser.add_argument('--apps',nargs='+',default=['moth-metal']);parser.add_argument('--capture',action='store_true');parser.add_argument('--resume',action='store_true');parser.add_argument('--allow-dirty',action='store_true')
+    parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--output',type=Path,required=True);parser.add_argument('--runs',type=int,default=5);parser.add_argument('--lines',type=int,default=65536);parser.add_argument('--moth-app',type=Path,default=ROOT/'Build/Moth.app');parser.add_argument('--baseline-app',type=Path);parser.add_argument('--apps',nargs='+',default=['moth-recovery']);parser.add_argument('--capture',action='store_true');parser.add_argument('--resume',action='store_true');parser.add_argument('--allow-dirty',action='store_true')
     args=parser.parse_args();out=args.output.resolve();out.mkdir(parents=True,exist_ok=True)
     if any(out.iterdir()) and not args.resume:parser.error('Use an empty output directory or --resume')
     if args.runs<1 or args.lines<128:parser.error('Positive runs and at least 128 lines required')

@@ -29,11 +29,25 @@
 #define OUTPUT_LIMIT (256u * 1024u)
 typedef struct Packet { struct Packet *next; size_t size; unsigned char bytes[]; } Packet;
 typedef struct { Packet *head, *tail; size_t size; int truncated; } Journal;
+static void packet_header(unsigned char *bytes, uint8_t type, uint32_t size) {
+    bytes[0] = type;
+    uint32_t network_size = htonl(size);
+    memcpy(bytes + 1, &network_size, sizeof(network_size));
+}
+static Packet *journal_packet(const unsigned char *bytes, size_t size) {
+    Packet *p = malloc(sizeof(*p) + size);
+    if (!p) return NULL;
+    p->next = NULL;
+    p->size = size;
+    memcpy(p->bytes, bytes, size);
+    return p;
+}
 static Packet *packet(uint8_t type, const void *data, uint32_t size) {
     Packet *p = malloc(sizeof(*p) + size + 5);
     if (!p) return NULL;
-    p->next = NULL; p->size = size + 5; p->bytes[0] = type;
-    uint32_t n = htonl(size); memcpy(p->bytes + 1, &n, 4);
+    p->next = NULL;
+    p->size = size + 5;
+    packet_header(p->bytes, type, size);
     if (size) memcpy(p->bytes + 5, data, size);
     return p;
 }
@@ -247,6 +261,10 @@ int moth_session_broker(const char *path, int rows, int cols, const char *shell,
     fcntl(master,F_SETFD,FD_CLOEXEC); fcntl(master,F_SETFL,O_NONBLOCK);
     int client = -1, reaped = 0, status = 0, eof = 0, explicit_close = 0, exit_sent = 0;
     time_t ended_at = 0;
+    // Overlap short bursts with GUI parsing before using the larger sustained
+    // frame budget. A blocked poll starts a fresh, bounded burst window.
+    size_t output_limit = 64u * 1024u;
+    size_t output_burst_bytes = 0;
     Journal journal = {0}; uint64_t sequence = 0, acknowledged = 0,input_nonce=0;
     int input_handoff=0;
     unsigned char *input = malloc(PACKET_LIMIT + 5); size_t input_count = 0;
@@ -257,7 +275,12 @@ int moth_session_broker(const char *path, int rows, int cols, const char *shell,
         if (pending_count > pending_offset) fds[1].events |= POLLOUT;
         int timeout=-1;
         if (reaped) { long remaining=86400-(time(NULL)-ended_at); timeout=remaining>0 ? (int)(remaining*1000) : 0; }
+        uint64_t poll_started = clock_gettime_nsec_np(CLOCK_UPTIME_RAW);
         int ready = poll(fds,4,timeout);
+        if (ready >= 0 && clock_gettime_nsec_np(CLOCK_UPTIME_RAW)-poll_started >= 2000000u) {
+            output_limit = 64u * 1024u;
+            output_burst_bytes = 0;
+        }
         if (fds[3].revents & POLLIN) { unsigned char bytes[64]; while (read(wake[0],bytes,sizeof(bytes))>0) {} }
         if (ready < 0 && errno != EINTR) break;
         if (fds[0].revents & POLLIN) {
@@ -328,12 +351,15 @@ int moth_session_broker(const char *path, int rows, int cols, const char *shell,
             if(moth_session_send_input_handoff(client,master,input_nonce)) {close(client);client=-1;input_count=0;}
         }
         if (!eof && (fds[1].revents & (POLLIN|POLLHUP|POLLERR))) {
-            unsigned char output[OUTPUT_LIMIT]; size_t count=0; unsigned int calls=0; int empty_reads=0;
+            unsigned char frame[13 + OUTPUT_LIMIT];
+            unsigned char *output = frame + 13;
+            size_t count=0; unsigned int calls=0; int empty_reads=0;
             // Gather only bytes available now. The byte cap returns control to
             // input/resize/ACK handling even if the shell continuously writes.
-            while (count < sizeof(output) && calls++ < 2048) {
+            const size_t frame_limit = output_limit;
+            while (count < frame_limit && calls++ < 2048) {
                 if (client >= 0 && count > 0 && (calls & 15) == 0 && control_waiting(client,input_count)) break;
-                ssize_t n=read(master,output+count,sizeof(output)-count);
+                ssize_t n=read(master,output+count,frame_limit-count);
                 if (n>0) { count+=(size_t)n; empty_reads=0;if(query_suffix(output,count))break;continue; }
                 // Retry a bounded number of immediately nonblocking reads
                 // while a burst producer refills the queue. Tiny replies get
@@ -345,13 +371,14 @@ int moth_session_broker(const char *path, int rows, int cols, const char *shell,
                 break;
             }
             if (count>0) {
-                unsigned char framed[OUTPUT_LIMIT+8]; uint64_t value=OSSwapHostToBigInt64(++sequence);
-                memcpy(framed,&value,8); memcpy(framed+8,output,count);
-                Packet *record = packet('O',framed,(uint32_t)count+8);
-                journal_add(&journal,record);
-                // The journal already owns the exact wire frame. Sending it
-                // directly avoids allocating and copying a second packet.
-                int sent = client < 0 ? 0 : record ? write_all(client,record->bytes,record->size) : moth_session_send(client,'O',framed,(uint32_t)count+8);
+                if (output_burst_bytes < 512u * 1024u) output_burst_bytes += count;
+                output_limit = output_burst_bytes >= 512u * 1024u ? OUTPUT_LIMIT : 64u * 1024u;
+                uint64_t value=OSSwapHostToBigInt64(++sequence);
+                packet_header(frame, 'O', (uint32_t)count + 8);
+                memcpy(frame + 5, &value, sizeof(value));
+                size_t frame_size = 13 + count;
+                journal_add(&journal, journal_packet(frame, frame_size));
+                int sent = client < 0 ? 0 : write_all(client, frame, frame_size);
                 if (sent) { close(client); client=-1; }
             }
         }

@@ -1826,12 +1826,16 @@ open class TerminalView: NSView, NSTextInputClient, NSUserInterfaceValidations, 
     }
     
     open func showCursor(source: Terminal) {
+        // Presentation reconciles the final cursor state after the chunk.
+        // Intermediate toggles need not cycle the AppKit view hierarchy.
+        if coalesceOutputCallbacks && outputUpdateDepth > 0 { return }
         if caretView.superview == nil {
             addSubview(caretView)
         }
     }
 
     open func hideCursor(source: Terminal) {
+        if coalesceOutputCallbacks && outputUpdateDepth > 0 { return }
         caretView.removeFromSuperview()
     }
     

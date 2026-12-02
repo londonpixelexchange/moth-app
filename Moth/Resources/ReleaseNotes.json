@@ -1,5 +1,20 @@
 [
   {
+    "version": "0.32.0",
+    "build": 80,
+    "status": "released",
+    "sections": [
+      {
+        "title": "Improved",
+        "items": [
+          "Faster command output processing, including coloured text, multilingual text and full-screen editor updates.",
+          "More efficient screen updates avoid redundant work within a batch while preserving terminal contents, scrollback and command replies.",
+          "Reduced copying and allocation during output delivery, with persistent sessions and recovery retained."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.31.1",
     "build": 79,
     "status": "released",
