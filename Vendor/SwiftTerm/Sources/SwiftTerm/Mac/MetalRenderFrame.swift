@@ -241,9 +241,10 @@ final class MetalRenderFrameCapture {
                 // A decoration belongs to an attributed run, not all text in
                 // its shaping context. Long undecorated neighbours must not
                 // force a short underline (and its glyph overhang) to raster.
-                let first = input.utf16Columns[range.location]
-                let last = input.utf16Columns[range.location+range.length-1]
-                let width = CGFloat(last-first)*geometry.cellDimension.width*geometry.scale+ceil(geometry.cellDimension.width)*geometry.scale+2
+                let sources = range.location..<(range.location+range.length)
+                let first = sources.map { input.utf16Columns[$0] }.min() ?? 0
+                let last = sources.map { input.utf16Columns[$0]+input.utf16Widths[$0] }.max() ?? first
+                let width = ceil(CGFloat(last-first)*geometry.cellDimension.width*geometry.scale)+2
                 let height = max(4,geometry.cellDimension.height*geometry.scale)*2
                 if width > 2048 || height > 2048 { oversized = true;stop.pointee = true }
             }

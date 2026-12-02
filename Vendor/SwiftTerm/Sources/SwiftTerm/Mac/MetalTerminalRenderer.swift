@@ -11,6 +11,7 @@ private final class TerminalTextAtlas {
         let glyphs: [CGGlyph]
         let coordinates: [CGFloat]
         let decoration: Int
+        let decorationMetrics: [CGFloat]
         let scale: CGFloat
         let antialias: Bool
     }
@@ -40,12 +41,19 @@ private final class TerminalTextAtlas {
     enum Failure: Error { case allocation }
     func sprite(run: PreparedViewRun,baseline: CGFloat,scale: CGFloat,decoration: Bool,
                 metrics: TerminalDecorationMetrics,cellHeight: CGFloat,antialias: Bool) throws -> (Sprite,CGPoint)? {
-        guard let first = run.positions.first else { return nil }
+        guard let firstGlyph = run.positions.first else { return nil }
+        let left = CGFloat(run.startColumn)*metrics.cellWidth
+        let right = CGFloat(run.endColumn)*metrics.cellWidth
+        let first = decoration ? CGPoint(x:left,y:0):firstGlyph
         let origin = CGPoint(x:floor(first.x*scale),y:floor(baseline*scale))
         var coordinates: [CGFloat] = []; coordinates.reserveCapacity(run.positions.count*2)
         for p in run.positions { coordinates.append(p.x*scale-origin.x); coordinates.append((p.y+baseline)*scale-origin.y) }
         let style = decoration ? (run.attributes[NSAttributedString.Key("SwiftTermUnderlineStyle")] as? Int ?? -(run.attributes[.underlineStyle] as? Int ?? 1)) : 0
-        let key = Key(font:run.font,glyphs:run.glyphs,coordinates:coordinates,decoration:style,scale:scale,antialias:antialias)
+        if decoration {
+            coordinates = [left*scale-origin.x,baseline*scale-origin.y,right*scale-origin.x,baseline*scale-origin.y]
+        }
+        let key = Key(font:run.font,glyphs:decoration ? []:run.glyphs,coordinates:coordinates,decoration:style,
+                      decorationMetrics:decoration ? [left,metrics.cellWidth,metrics.underlinePosition,metrics.underlineThickness]:[],scale:scale,antialias:antialias)
         if let sprite = sprites[key] { return (sprite,origin) }
         let positions = stride(from:0,to:coordinates.count,by:2).map { CGPoint(x:coordinates[$0]/scale,y:coordinates[$0+1]/scale) }
         var ink = CGRect.null
@@ -54,7 +62,7 @@ private final class TerminalTextAtlas {
             let pad = max(4,cellHeight*scale)
             let left = coordinates.enumerated().filter { $0.offset%2 == 0 }.map(\.element).min() ?? 0
             let right = coordinates.enumerated().filter { $0.offset%2 == 0 }.map(\.element).max() ?? 0
-            ink = CGRect(x:floor(left)-1,y:-pad,width:ceil(right-left+ceil(metrics.cellWidth)*scale)+2,height:pad*2)
+            ink = CGRect(x:floor(left)-1,y:-pad,width:ceil(right-left)+2,height:pad*2)
         } else {
             var boxes = [CGRect](repeating:.zero,count:run.glyphs.count)
             run.glyphs.withUnsafeBufferPointer { glyphs in
@@ -75,7 +83,8 @@ private final class TerminalTextAtlas {
         context.setShouldSmoothFonts(false); context.setAllowsFontSmoothing(false)
         if decoration {
             var attrs = run.attributes; attrs.removeValue(forKey:.underlineColor)
-            drawTerminalRunDecoration(attrs,glyphPositions:positions,metrics:metrics,defaultColor:CGColor(gray:1,alpha:1),in:context)
+            drawTerminalRunDecoration(attrs,from:positions[0],toX:positions[1].x,patternOffset:left,
+                                      metrics:metrics,defaultColor:CGColor(gray:1,alpha:1),antialias:antialias,in:context)
         } else {
             context.setFillColor(CGColor(gray:1,alpha:1))
             run.glyphs.withUnsafeBufferPointer { glyphs in positions.withUnsafeBufferPointer { positions in

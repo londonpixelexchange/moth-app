@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.32.1
+
+### Fixed
+
+- Underlines cover every terminal cell in a ligature, including wide characters.
+- Dotted and dashed underlines keep even spacing across characters, font fallback and colour changes.
+- Native and Metal rendering use matching underline geometry, including when antialiasing is disabled.
+
 ## 0.32.0
 
 ### Improved

@@ -4524,6 +4524,22 @@ private final class FeatureIntegrationChecks {
                 terminal.getTerminal().resetFromHost()
                 terminal.feed(text:(1...5).map { "\u{1b}[4:\($0);58:2::10:180:240;38;2;220;80;40mStyle \($0) -> != 界 e\u{301}\u{1b}[0m\r\n" }.joined())
                 self.checks["terminalMetalAllUnderlineStylesMatchPixels"] = self.gpuMatchesReference(terminal,label:"styles")
+                let underlineFont = terminal.font
+                for fontName in ["WumpusMonoPro-Regular","JetBrainsMonoNFM-Regular"] {
+                    var underlineConfig = config
+                    underlineConfig.fontName = fontName
+                    underlineConfig.fontSize = 19
+                    underlineConfig.typography.ligatures = true
+                    terminal.font = FontTypography.font(underlineConfig)
+                    terminal.configureTypography(lineHeight:1,characterSpacing:0,ligatures:true,useBold:true,useItalic:true,antialias:true)
+                    terminal.getTerminal().resetFromHost()
+                    terminal.feed(text:(1...5).map { "\u{1b}[4:\($0)mffi -> != === 界 e\u{301} \u{1b}[31mffi -> != ===\u{1b}[0m\r\n" }.joined())
+                    self.checks["terminalMetalLigatureUnderlinesMatchPixels-\(fontName)"] = self.gpuMatchesReference(terminal,label:"ligature-underlines-\(fontName)")
+                }
+                terminal.font = underlineFont
+                terminal.configureTypography(lineHeight:config.typography.lineHeight,characterSpacing:config.typography.characterSpacing,
+                                             ligatures:config.typography.ligatures,useBold:config.typography.useBold,
+                                             useItalic:config.typography.useItalic,antialias:config.typography.antialias)
                 terminal.getTerminal().resetFromHost()
                 terminal.feed(text:"\u{1b}[31mReused -> != 界 e\u{301}")
                 _ = terminal.gpuFrameImage()
