@@ -117,7 +117,9 @@ struct ScreenUpdatePlanTests {
                     }
                 }
                 if chunk == 65536,variant == 1 {
+                    #if DEBUG
                     #expect(fast.screenUpdateElidedBytes > 0)
+                    #endif
                 }
             }
         }
@@ -217,7 +219,9 @@ struct ScreenUpdatePlanTests {
                     $0.code == $1.code && $0.width == $1.width && $0.attribute == $1.attribute && $0.payload.code == $1.payload.code && $0.unused == $1.unused
                 })
             }
+            #if DEBUG
             #expect(fast.screenUpdateElidedBytes > 0)
+            #endif
         }
     }
 }
