@@ -43,46 +43,51 @@ struct TerminalDecorationMetrics {
 
 /// Calls from native drawing and immutable GPU frames remain independent.
 /// Worker attributes contain concrete, main-resolved sRGB colors only.
-func drawTerminalRunDecoration(_ attributes: [NSAttributedString.Key:Any],glyphPositions positions: [CGPoint],
-                               metrics: TerminalDecorationMetrics,defaultColor: CGColor,in currentContext: CGContext) {
-    guard attributes[.underlineStyle] != nil else { return }
+func drawTerminalRunDecoration(_ attributes: [NSAttributedString.Key:Any],from start: CGPoint,toX end: CGFloat,
+                               patternOffset: CGFloat,metrics: TerminalDecorationMetrics,defaultColor: CGColor,antialias: Bool = true,in currentContext: CGContext) {
+    guard attributes[.underlineStyle] != nil,end > start.x else { return }
     currentContext.saveGState()
-
+    defer { currentContext.restoreGState() }
     let scale = metrics.scale
-
-    if attributes.keys.contains(.underlineStyle) {
-        let nativeStyle = NSUnderlineStyle(rawValue: attributes[.underlineStyle] as? Int ?? 1)
-        let requested = (attributes[NSAttributedString.Key("SwiftTermUnderlineStyle")] as? Int).flatMap(Attribute.UnderlineStyle.init(rawValue:))
-        let style = requested ?? (nativeStyle.contains(.patternDash) ? .dashed : .single)
-        let color = (attributes[.underlineColor] as? TTColor)?.cgColor ?? defaultColor
-        let thickness = max(round(scale * metrics.underlineThickness) / scale, 1 / scale)
-        currentContext.setStrokeColor(color)
-        currentContext.setLineWidth(thickness)
-        currentContext.setShouldAntialias(style == .curly)
-        for p in positions {
-            let width = ceil(metrics.cellWidth), y = p.y + metrics.underlinePosition
-            currentContext.beginPath()
-            switch style {
-            case .curly:
-                let amplitude = max(1 / scale, thickness)
-                // One complete wave per cell keeps adjoining glyphs continuous.
-                currentContext.move(to:CGPoint(x:p.x,y:y))
-                currentContext.addCurve(to:CGPoint(x:p.x+width/2,y:y),control1:CGPoint(x:p.x+width/6,y:y+amplitude*2),control2:CGPoint(x:p.x+width/3,y:y+amplitude*2))
-                currentContext.addCurve(to:CGPoint(x:p.x+width,y:y),control1:CGPoint(x:p.x+width*2/3,y:y-amplitude*2),control2:CGPoint(x:p.x+width*5/6,y:y-amplitude*2))
-            case .single, .double, .dotted, .dashed:
-                if style == .dotted { currentContext.setLineDash(phase:0,lengths:[thickness,thickness*2]) }
-                if style == .dashed { currentContext.setLineDash(phase:0,lengths:[thickness*3,thickness*2]) }
-                currentContext.move(to:CGPoint(x:p.x,y:y))
-                currentContext.addLine(to:CGPoint(x:p.x+width,y:y))
-                if style == .double {
-                    currentContext.move(to:CGPoint(x:p.x,y:y-thickness-1))
-                    currentContext.addLine(to:CGPoint(x:p.x+width,y:y-thickness-1))
-                }
-            }
-            currentContext.strokePath()
+    let nativeStyle = NSUnderlineStyle(rawValue: attributes[.underlineStyle] as? Int ?? 1)
+    let requested = (attributes[NSAttributedString.Key("SwiftTermUnderlineStyle")] as? Int).flatMap(Attribute.UnderlineStyle.init(rawValue:))
+    let style = requested ?? (nativeStyle.contains(.patternDash) ? .dashed : .single)
+    let color = (attributes[.underlineColor] as? TTColor)?.cgColor ?? defaultColor
+    let thickness = max(round(scale * metrics.underlineThickness) / scale, 1 / scale)
+    // Keep curve construction local in both native and atlas contexts. This
+    // avoids different rounding at distant row origins with antialiasing off.
+    currentContext.translateBy(x:start.x,y:start.y)
+    let spanWidth = end-start.x
+    let y = metrics.underlinePosition
+    currentContext.setStrokeColor(color)
+    currentContext.setLineWidth(thickness)
+    currentContext.setShouldAntialias(antialias && style == .curly)
+    currentContext.beginPath()
+    switch style {
+    case .curly:
+        let amplitude = max(1 / scale, thickness)
+        // Use exact cell boundaries so fractional cell widths do not overlap.
+        var x: CGFloat = 0
+        while x < spanWidth {
+            let width = min(metrics.cellWidth,spanWidth-x)
+            currentContext.move(to:CGPoint(x:x,y:y))
+            currentContext.addCurve(to:CGPoint(x:x+width/2,y:y),control1:CGPoint(x:x+width/6,y:y+amplitude*2),control2:CGPoint(x:x+width/3,y:y+amplitude*2))
+            currentContext.addCurve(to:CGPoint(x:x+width,y:y),control1:CGPoint(x:x+width*2/3,y:y-amplitude*2),control2:CGPoint(x:x+width*5/6,y:y-amplitude*2))
+            x += width
+        }
+    case .single, .double, .dotted, .dashed:
+        // One path for the entire cell span, independent of shaping. Anchor
+        // patterns to the row so font fallback and colour changes keep phase.
+        if style == .dotted { currentContext.setLineDash(phase:patternOffset,lengths:[thickness,thickness*2]) }
+        if style == .dashed { currentContext.setLineDash(phase:patternOffset,lengths:[thickness*3,thickness*2]) }
+        currentContext.move(to:CGPoint(x:0,y:y))
+        currentContext.addLine(to:CGPoint(x:spanWidth,y:y))
+        if style == .double {
+            currentContext.move(to:CGPoint(x:0,y:y-thickness-1))
+            currentContext.addLine(to:CGPoint(x:spanWidth,y:y-thickness-1))
         }
     }
-    currentContext.restoreGState()
+    currentContext.strokePath()
 }
 
 /// A rendered fragment that starts at a specific column and contains a run of
@@ -1254,10 +1259,17 @@ extension TerminalView {
         return selectionRange.lowerBound < endColumn && column < selectionRange.upperBound
     }
 
-    func drawRunAttributes(_ attributes: [NSAttributedString.Key : Any], glyphPositions positions: [CGPoint], in currentContext: CGContext) {
+    func drawRunAttributes(_ run: PreparedViewRun, in currentContext: CGContext) {
         let metrics = TerminalDecorationMetrics(scale:backingScaleFactor(),cellWidth:cellDimension.width,
                                                 underlinePosition:fontSet.underlinePosition(),underlineThickness:fontSet.underlineThickness())
-        drawTerminalRunDecoration(attributes,glyphPositions:positions,metrics:metrics,defaultColor:nativeForegroundColor.cgColor,in:currentContext)
+        let left = CGFloat(run.startColumn)*metrics.cellWidth
+        #if os(macOS)
+        let antialias = antialiasText
+        #else
+        let antialias = true
+        #endif
+        drawTerminalRunDecoration(run.attributes,from:CGPoint(x:left,y:0),toX:CGFloat(run.endColumn)*metrics.cellWidth,
+                                  patternOffset:left,metrics:metrics,defaultColor:nativeForegroundColor.cgColor,antialias:antialias,in:currentContext)
     }
 
     private func alignToPixel(_ value: CGFloat, scale: CGFloat, rule: FloatingPointRoundingRule) -> CGFloat {
@@ -1689,7 +1701,7 @@ extension TerminalView {
                             CTFontDrawGlyphs(run.font,glyphs.baseAddress!,positions.baseAddress!,glyphs.count,context)
                         } }
                     }
-                    drawRunAttributes(run.attributes,glyphPositions:run.positions,in:context)
+                    drawRunAttributes(run,in:context)
                     context.restoreGState()
                 }
             }
