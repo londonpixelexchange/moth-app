@@ -350,6 +350,10 @@ open class TerminalView: NSView, NSTextInputClient, NSUserInterfaceValidations, 
     private func setup()
     {
         wantsLayer = true
+        // Preserve the pixel size of a retained native/fallback frame while
+        // AppKit resizes the backing layer and schedules its replacement.
+        layerContentsPlacement = .topLeft
+        layerContentsRedrawPolicy = .duringViewResize
         isBigSur = ProcessInfo.processInfo.isOperatingSystemAtLeast(OperatingSystemVersion(majorVersion: 11, minorVersion: 0, patchVersion: 0))
         if isBigSur {
             disableFullRedrawOnAnyChanges = true

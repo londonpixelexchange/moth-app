@@ -280,6 +280,10 @@ final class MetalRenderController {
         layer.framebufferOnly = false;layer.maximumDrawableCount = 3
         layer.allowsNextDrawableTimeout = true
         layer.colorspace = CGColorSpace(name:CGColorSpace.sRGB)
+        // A completed drawable may outlive its viewport during asynchronous
+        // resize rendering. Clip it at its original size instead of stretching.
+        layer.contentsGravity = .topLeft
+        layer.masksToBounds = true
         layer.actions = ["bounds":NSNull(),"position":NSNull(),"contents":NSNull(),"hidden":NSNull()]
         let worker = DispatchQueue(label:"SwiftTerm.MetalRenderer",qos:.userInitiated)
         guard let engine = worker.sync(execute:{ MetalTerminalRenderer(device:device,layer:layer) }) else { return nil }

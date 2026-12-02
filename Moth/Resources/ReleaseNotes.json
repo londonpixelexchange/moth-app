@@ -1,5 +1,18 @@
 [
   {
+    "version": "0.32.2",
+    "build": 82,
+    "status": "released",
+    "sections": [
+      {
+        "title": "Fixed",
+        "items": [
+          "Terminal text keeps its size and proportions while resizing windows in both native and Metal rendering."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.32.1",
     "build": 81,
     "status": "released",

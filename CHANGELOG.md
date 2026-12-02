@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.32.2
+
+### Fixed
+
+- Terminal text keeps its size and proportions while resizing windows in both native and Metal rendering.
+
 ## 0.32.1
 
 ### Fixed
