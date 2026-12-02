@@ -796,6 +796,8 @@ public class EscapeSequenceParser {
         var asciiRowContext: Terminal.ASCIIRowContext?
         let fastCSIAllowed = printTarget?.allowsBatchedCSI ?? false
         var pendingCSI: FastCSI?
+        let screenCoalescing = printTarget?.allowsScreenUpdateCoalescing ?? false
+        var triedScreenUpdatePlan = false
         
         //dump (data)
             
@@ -805,6 +807,14 @@ public class EscapeSequenceParser {
         let end = data.endIndex
         while i < end {
             code = data[i]
+            if screenCoalescing,!triedScreenUpdatePlan,currentState == .ground,print < 0,
+               code == 0x1b,i+5 < end,data[i+1] == 0x5b,data[i+2] == 0x3f,
+               data[i+3] == 0x32,data[i+4] == 0x35,data[i+5] == 0x6c,
+               let target = printTarget,printHandlerVersion == printVersion,terminalAssociationVersion == executeVersion {
+                triedScreenUpdatePlan = true
+                let next = target.consumeScreenUpdatePrefix(data,from:i)
+                if next > i { asciiRowContext = nil;i = next;continue }
+            }
             // 1f..80 are printable ascii characters
             // c2..f3 are valid utf8 beginning of sequence elements, and most importantly,
             // does not cover 0x90 which is the DCS initiator in 8 bit mode.
@@ -923,18 +933,31 @@ public class EscapeSequenceParser {
                     i = batch.end;continue
                 }
                 if sgr.kind == 72,sgr.end < end,data[sgr.end] >= 32,data[sgr.end] < 127 {
-                    let next = target.consumePositionedASCIIAndErase(data,from:sgr.end,row:sgr.first,column:sgr.second)
-                    if next > sgr.end {
+                    if let written = target.consumePositionedASCII(data,from:sgr.end,row:sgr.first,column:sgr.second) {
                         asciiRowContext = nil
-                        // EL0 ends with parameter zero. As with complete SGR
-                        // and CUP, materialize it only before a generic action
-                        // or at feed completion, rather than mutating an array
-                        // for every ordinary positioned row update.
-                        pendingCSI = FastCSI(end:next,kind:0,first:0,second:0,third:0)
+                        // Keep CUP's parameters unless EL0 follows the text.
+                        // Materialize the final command before a generic action
+                        // or at feed completion.
+                        pendingCSI = written.erasedTail ? FastCSI(end:written.end,kind:0,first:0,second:0,third:0) : sgr
                         _paramSeparators = [];osc = [];apc = [];collect = [];dcs = -1
                         resetPrintState(on:printTarget,version:printVersion)
-                        i = next;continue
+                        i = written.end;continue
                     }
+                }
+                if sgr.kind == 72,sgr.end < end,data[sgr.end] >= 0xc2,data[sgr.end] <= 0xf4,
+                   let batch = target.consumePositionedOrdinaryRuns(data,firstCSI:sgr) {
+                    asciiRowContext = nil;pendingCSI = batch.lastCSI
+                    _paramSeparators = [];osc = [];apc = [];collect = [];dcs = -1
+                    resetPrintState(on:printTarget,version:printVersion)
+                    i = batch.end;continue
+                }
+                if sgr.kind == 72,sgr.end < end,data[sgr.end] >= 32,data[sgr.end] < 127,
+                   max(1,sgr.second) == 1,
+                   let row = target.consumeCompletePositionedRow(data,firstCSI:sgr) {
+                    asciiRowContext = nil;pendingCSI = row.lastCSI
+                    _paramSeparators = [];osc = [];apc = [];collect = [];dcs = -1
+                    resetPrintState(on:printTarget,version:printVersion)
+                    i = row.end;continue
                 }
                 if target.applyBatchedCSI(kind:sgr.kind,first:sgr.first,second:sgr.second,third:sgr.third) {
                     // No callback observes intermediate parameter storage during

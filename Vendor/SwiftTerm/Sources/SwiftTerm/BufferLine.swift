@@ -184,6 +184,17 @@ public final class BufferLine: CustomDebugStringConvertible {
         if index >= prefixLength,Self.isBlank(value),value.attribute == tailAttribute { return true }
         guard index <= prefixLength else { return false }
         if prefixLength == 0 || (index == 0 && prefixLength == 1) { prefixAttribute = value.attribute }
+        // A scalar at a wrap boundary need not promote the entire row from
+        // byte storage. Following ordinary ASCII runs can keep that storage.
+        if value.attribute == prefixAttribute,value.width == 1,value.code >= 0,value.code < 128,
+           !value.hasPayload,value.unused == 0,
+           usesASCIIStorage || (index == 0 && prefixLength <= 1) {
+            ensureASCIICells()
+            asciiCells[index] = UInt8(value.code)
+            if index == 0 && prefixLength <= 1 { continuationAttribute = nil }
+            prefixLength = max(prefixLength,index+1)
+            return true
+        }
         var glyph = CompactCell(value)
         if value.attribute != prefixAttribute {
             guard value.code == 0,value.width == 0,!value.hasPayload,value.unused == 0,
@@ -353,13 +364,27 @@ public final class BufferLine: CustomDebugStringConvertible {
     func writeASCII(_ bytes: ArraySlice<UInt8>,at column: Int,attribute: Attribute) {
         renderRevision &+= 1
         let end = column + bytes.count
-        if denseCells == nil,column <= prefixLength,
+        if denseCells == nil,(column <= prefixLength || (attribute == tailAttribute && (prefixLength == 0 || attribute == prefixAttribute))),
            prefixLength == 0 || attribute == prefixAttribute || (column == 0 && end >= prefixLength) {
             if prefixLength == 0 || attribute != prefixAttribute { prefixAttribute = attribute }
             if usesASCIIStorage || (column == 0 && end >= prefixLength) {
-                ensureASCIICells();storeASCIIBytes(bytes,at:column)
+                ensureASCIICells()
+                if column > prefixLength {
+                    // Erased tails can retain old backing bytes. A cursor jump
+                    // exposes blank cells, never the discarded old contents.
+                    asciiCells.withUnsafeMutableBufferPointer { cells in
+                        for index in prefixLength..<column { cells[index] = 0 }
+                    }
+                }
+                storeASCIIBytes(bytes,at:column)
             } else {
-                ensureCompactCells();storeCompactASCII(bytes,at:column)
+                ensureCompactCells()
+                if column > prefixLength {
+                    compactCells.withUnsafeMutableBufferPointer { cells in
+                        for index in prefixLength..<column { cells[index] = CompactCell(ascii:0) }
+                    }
+                }
+                storeCompactASCII(bytes,at:column)
             }
             if column == 0 && end >= prefixLength { continuationAttribute = nil }
             prefixLength = max(prefixLength,end)
@@ -378,6 +403,8 @@ public final class BufferLine: CustomDebugStringConvertible {
     /// The continuation keeps its original attribute, even when it differs.
     func writeCharacter(_ value: CharData,at column: Int,continuation: Attribute?) {
         renderRevision &+= 1
+        if continuation == nil,value.width == 1,value.code >= 0,value.code < 128,
+           !value.hasPayload,value.unused == 0,storeCompact(value,at:column) { return }
         let width = continuation == nil ? 1 : 2,end = column + (continuation == nil ? 1 : 2)
         precondition(column >= 0 && end <= dataSize && Int(value.width) == width)
         let replacesPrefix = column == 0 && end >= prefixLength
@@ -458,6 +485,17 @@ public final class BufferLine: CustomDebugStringConvertible {
         if separate && hasWide { continuationAttribute = continuation }
         prefixLength = max(prefixLength,column+result.columns)
         return .written(result)
+    }
+
+    /// Full coverage makes the old representation irrelevant. Preserve row
+    /// metadata, image references and the logical writers' revision count.
+    func replaceCompleteOrdinaryRun(_ scalars: UnsafeBufferPointer<OrdinaryScalar>,
+                                   columns: Int,attribute: Attribute,continuation: Attribute,writes: UInt64) {
+        precondition(columns == dataSize && writes > 0)
+        denseCells = nil;continuationAttribute = nil;prefixLength = 0
+        prefixAttribute = attribute
+        writeOrdinaryRun(scalars,at:0,columns:columns,attribute:attribute,continuation:continuation)
+        if writes > 1 { recordSkippedASCIIWrites(writes-1) }
     }
 
     /// The caller bounds the run to one row and excludes grapheme mutations.

@@ -351,6 +351,15 @@ open class Terminal {
     private var coalescingOutputCallbacks = false
     private var deferredScrollCallback = false
     private var deferredLineFeedCallback = false
+    /// Completed-chunk frontends may opt into obsolete screen-write elision
+    /// and final-state caret notifications. Other delegates retain every event.
+    public var coalescesScreenUpdates = false
+    private var coalescingCursorNotifications = false
+    private var deferredCursorVisibilityChange = false
+    #if DEBUG
+    private(set) var screenUpdateElidedBytes = 0
+    #endif
+    var allowsScreenUpdateCoalescing: Bool { coalescingOutputCallbacks && coalescingCursorNotifications }
     var allowsBatchedCSI: Bool { coalescingOutputCallbacks }
 
     func applyBatchedCSI(kind: Int,first: Int,second: Int,third: Int) -> Bool {
@@ -369,14 +378,21 @@ open class Terminal {
     func beginCoalescingOutputCallbacks() -> Bool {
         guard !coalescingOutputCallbacks else { return false }
         coalescingOutputCallbacks = true
+        coalescingCursorNotifications = coalescesScreenUpdates
+        deferredCursorVisibilityChange = false
         deferredScrollCallback = false;deferredLineFeedCallback = false
         return true
     }
 
     func endCoalescingOutputCallbacks() {
         let scrolled = deferredScrollCallback,lineFeed = deferredLineFeedCallback
+        let cursorChanged = deferredCursorVisibilityChange
         coalescingOutputCallbacks = false
+        coalescingCursorNotifications = false;deferredCursorVisibilityChange = false
         deferredScrollCallback = false;deferredLineFeedCallback = false
+        if cursorChanged {
+            if cursorHidden { tdel?.hideCursor(source:self) } else { tdel?.showCursor(source:self) }
+        }
         if scrolled { tdel?.scrolled(source:self,yDisp:buffer.yDisp) }
         if lineFeed { tdel?.linefeed(source:self) }
     }
@@ -1150,7 +1166,18 @@ open class Terminal {
         }
     }
     
-    private var readingBuffer = ReadingBuffer ()
+    // The terminal is the sole owner. Reader methods never expose this pointer
+    // or call client code, and byte slices retain their own array storage.
+    private let readingBuffer: UnsafeMutablePointer<ReadingBuffer> = {
+        let storage = UnsafeMutablePointer<ReadingBuffer>.allocate(capacity:1)
+        storage.initialize(to:ReadingBuffer())
+        return storage
+    }()
+
+    deinit {
+        readingBuffer.deinitialize(count:1)
+        readingBuffer.deallocate()
+    }
     private var scalarPrintCache = UnicodeScalarPrintCache()
 
     /// Internal differential-test hook; it does not affect ASCII batching.
@@ -1205,7 +1232,7 @@ open class Terminal {
 
     private func handleOrdinaryUnicodeRun(borrowing buffer: borrowing Buffer) -> Bool {
         guard ordinaryUnicodeRunsEnabled,charset == nil,
-              let unread = readingBuffer.contiguousUnread(),let first = unread.first,first >= 0xc2,
+              let unread = readingBuffer.pointee.contiguousUnread(),let first = unread.first,first >= 0xc2,
               let context = buffer.ordinaryRunContext() else { return false }
         // Only the first scalar can follow an existing ZWJ: accepted scalars
         // themselves are never ZWJ or grapheme continuations.
@@ -1222,7 +1249,7 @@ open class Terminal {
         }
         switch fused {
         case .written(let result):
-            readingBuffer.consumeContiguous(result.bytes)
+            readingBuffer.pointee.consumeContiguous(result.bytes)
             return true
         case .stopped:
             return false
@@ -1237,14 +1264,14 @@ open class Terminal {
             buffer.insertOrdinaryRun(UnsafeBufferPointer(start:output.baseAddress,count:decoded.scalars),
                                      columns:decoded.columns,lastLeadOffset:decoded.lastLeadOffset,
                                      attribute:curAttr,context:context)
-            readingBuffer.consumeContiguous(decoded.bytes)
+            readingBuffer.pointee.consumeContiguous(decoded.bytes)
             return true
         }
     }
     
     func printStateReset ()
     {
-        readingBuffer.reset ()
+        readingBuffer.pointee.reset ()
     }
     
     // TODO: was this unused
@@ -1260,7 +1287,7 @@ open class Terminal {
 
     func asciiRowContext() -> ASCIIRowContext? {
         let buffer = self.buffer
-        guard coalescingOutputCallbacks,charset == nil,readingBuffer.putbackBuffer.isEmpty,
+        guard coalescingOutputCallbacks,charset == nil,readingBuffer.pointee.putbackBuffer.isEmpty,
               !marginMode,!insertMode,!userScrolling,!buffer.hasAnyImages,
               buffer.marginLeft <= 0,buffer.marginRight >= 0,
               buffer.x == 0,buffer.y == rows-1,buffer.scrollTop == 0,
@@ -1311,7 +1338,7 @@ open class Terminal {
     /// its leading text. The established row writer owns decoding and all
     /// fallback boundaries; this transaction never wraps or calls a delegate.
     func consumeOrdinaryPrefix(_ data: ArraySlice<UInt8>,from start: Int,asciiEnd: Int) -> Int {
-        guard coalescingOutputCallbacks,ordinaryUnicodeRunsEnabled,charset == nil,readingBuffer.putbackBuffer.isEmpty else { return start }
+        guard coalescingOutputCallbacks,ordinaryUnicodeRunsEnabled,charset == nil,readingBuffer.pointee.putbackBuffer.isEmpty else { return start }
         let buffer = self.buffer
         guard let context = buffer.ordinaryRunContext() else { return start }
         let result = data.withUnsafeBufferPointer {
@@ -1330,7 +1357,7 @@ open class Terminal {
     func consumeOrdinaryRows(_ data: ArraySlice<UInt8>,from start: Int) -> Int {
         guard coalescingOutputCallbacks,ordinaryUnicodeRunsEnabled else { return start }
         let buffer = self.buffer,cols = self.cols,rows = self.rows
-        guard charset == nil,readingBuffer.putbackBuffer.isEmpty,!marginMode,!insertMode,
+        guard charset == nil,readingBuffer.pointee.putbackBuffer.isEmpty,!marginMode,!insertMode,
               !userScrolling,!buffer.hasAnyImages,buffer.x == 0,buffer.y == rows-1,
               buffer.scrollTop == 0,buffer.scrollBottom == rows-1,buffer.marginLeft <= 0,buffer.marginRight >= 0,buffer.hasScrollback,
               buffer.lines.isFull,buffer.yBase+rows == buffer.lines.count,buffer.yDisp == buffer.yBase else { return start }
@@ -1360,7 +1387,7 @@ open class Terminal {
 
     @inline(never)
     func consumeColoredPositionedPrefixes(_ data: ArraySlice<UInt8>,from start: Int,row: Int,column: Int,lastCSI: FastCSI) -> (end: Int,lastCSI: FastCSI)? {
-        guard coalescingOutputCallbacks,charset == nil,readingBuffer.putbackBuffer.isEmpty,
+        guard coalescingOutputCallbacks,charset == nil,readingBuffer.pointee.putbackBuffer.isEmpty,
               !originMode,!marginMode,!insertMode,max(1,column) == 1 else { return nil }
         let buffer = self.buffer,oldRow = buffer.y
         guard let batch = buffer.coalesceColoredPositionedPrefixes(data,from:start,firstRow:max(1,row)-1,
@@ -1371,38 +1398,121 @@ open class Terminal {
         return (batch.end,batch.lastCSI)
     }
 
-    func consumePositionedASCIIAndErase(_ data: ArraySlice<UInt8>,from start: Int,row: Int,column: Int) -> Int {
-        guard coalescingOutputCallbacks,charset == nil,readingBuffer.putbackBuffer.isEmpty,
-              !originMode,!marginMode,!insertMode else { return start }
+    func consumeCompletePositionedRow(_ data: ArraySlice<UInt8>,firstCSI: FastCSI)
+        -> (end: Int,lastCSI: FastCSI)? {
+        guard coalescingOutputCallbacks,ordinaryUnicodeRunsEnabled,charset == nil,
+              readingBuffer.pointee.putbackBuffer.isEmpty,!originMode,!marginMode,!insertMode else { return nil }
+        let asciiEnd = data.withUnsafeBufferPointer {
+            data.startIndex+EscapeSequenceParser.printableASCIIEnd($0,from:firstCSI.end-data.startIndex)
+        }
+        guard asciiEnd < data.endIndex,data[asciiEnd] >= 0xc2,data[asciiEnd] <= 0xf4 else { return nil }
+        let buffer = self.buffer,oldRow = buffer.y
+        guard !buffer.hasAnyImages,
+              let row = buffer.coalesceCompletePositionedRow(data,firstCSI:firstCSI,
+                  attribute:curAttr,cache:&scalarPrintCache) else { return nil }
+        refreshDamage.includeRows(oldRow,row.row,base:buffer._yDisp)
+        return (row.end,row.lastCSI)
+    }
+
+    func consumePositionedOrdinaryRuns(_ data: ArraySlice<UInt8>,firstCSI: FastCSI)
+        -> (end: Int,lastCSI: FastCSI)? {
+        guard coalescingOutputCallbacks,ordinaryUnicodeRunsEnabled,charset == nil,
+              readingBuffer.pointee.putbackBuffer.isEmpty,!originMode,!marginMode,!insertMode else { return nil }
+        let buffer = self.buffer,oldRow = buffer.y
+        guard !buffer.hasAnyImages else { return nil }
+        let last = buffer.lastBufferStorage
+        if last.cols == cols,last.rows == rows {
+            let previous = buffer.lines[last.y][last.x >= cols ? cols-1:last.x]
+            if previous.code == 0x200d || (previous.code > Int32(CharData.maxRune) && getCharacter(for:previous).unicodeScalars.last?.value == 0x200d) { return nil }
+        }
+        guard let batch = buffer.coalescePositionedOrdinaryRuns(data,firstCSI:firstCSI,
+            attribute:curAttr,cache:&scalarPrintCache) else { return nil }
+        refreshDamage.includeRows(oldRow,batch.firstRow,base:buffer._yDisp)
+        updateRange(borrowing:buffer,batch.lastRow)
+        return (batch.end,batch.lastCSI)
+    }
+
+    /// The plan is pure lookahead. No contents are skipped unless the retained
+    /// suffix replaces every changed cell and retains the surviving row objects.
+    func consumeScreenUpdatePrefix(_ data: ArraySlice<UInt8>,from start: Int) -> Int {
+        guard allowsScreenUpdateCoalescing,isCurrentBufferAlternate,!synchronizedOutputActive,
+              ordinaryUnicodeRunsEnabled,charset == nil,hyperLinkTracking == nil,
+              readingBuffer.pointee.putbackBuffer.isEmpty,!originMode,!marginMode,!insertMode,!userScrolling,wraparound,!lineFeedMode,
+              data.endIndex-start >= 1024 else { return start }
+        let buffer = self.buffer,cols = self.cols,rows = self.rows,base = buffer.yBase
+        guard cols > 0,cols <= 128,rows > 0,rows <= 64,!buffer.hasAnyImages,
+              buffer.cols == cols,buffer.rows == rows,buffer.yDisp == base else { return start }
+        let last = buffer.lastBufferStorage
+        if last.cols == cols,last.rows == rows,last.y >= 0,last.y < buffer.lines.count,last.x >= 0 {
+            let previous = buffer.lines[last.y][min(cols-1,last.x)]
+            if previous.code == 0x200d || (previous.code > Int32(CharData.maxRune) && getCharacter(for:previous).unicodeScalars.last?.value == 0x200d) { return start }
+        }
+        guard let plan = ScreenUpdatePlan.make(data,from:start,columns:cols,rows:rows,base:base,
+            initial:.init(x:buffer.x,y:buffer.y,top:buffer.scrollTop,bottom:buffer.scrollBottom,
+                          attribute:curAttr,hidden:cursorHidden,last:last),cache:&scalarPrintCache),
+              buffer.lines.hasUnaliasedOrdinaryRows(start:base,count:rows,columns:cols) else { return start }
+        for write in plan.preserved {
+            let line = buffer.lines[base+write.row]
+            if write.erase { line.replaceCells(start:write.column,end:cols,fillData:CharData(attribute:write.attribute)) }
+            else { line.writeASCII(data[write.start..<write.end],at:write.column,attribute:write.attribute) }
+        }
+        // Retained values are exact; a conservative viewport damage union also
+        // covers cursor movement and cells copied from the eligible prefix.
+        updateRange(borrowing:buffer,0);updateRange(borrowing:buffer,rows-1)
+        curAttr = plan.state.attribute
+        buffer.scrollBottom = plan.state.bottom;buffer.scrollTop = plan.state.top
+        buffer.x = plan.state.x;buffer.y = plan.state.y;buffer.lastBufferStorage = plan.state.last
+        if plan.state.visibilityChanged { deferredCursorVisibilityChange = true }
+        if plan.state.lineFeed { deferredLineFeedCallback = true }
+        cursorHidden = plan.state.hidden
+        printStateReset()
+        #if DEBUG
+        screenUpdateElidedBytes &+= plan.end-start
+        #endif
+        return plan.end
+    }
+
+    func consumePositionedASCII(_ data: ArraySlice<UInt8>,from start: Int,row: Int,column: Int) -> (end: Int,erasedTail: Bool)? {
+        guard coalescingOutputCallbacks,charset == nil,readingBuffer.pointee.putbackBuffer.isEmpty,
+              !originMode,!marginMode,!insertMode else { return nil }
         let buffer = self.buffer
-        guard !buffer.hasAnyImages else { return start }
+        guard !buffer.hasAnyImages else { return nil }
         let row = max(1,row)-1,column = max(1,column)-1
-        guard row < rows,column < cols else { return start }
+        guard row < rows,column < cols else { return nil }
         let textEnd = data.withUnsafeBufferPointer {
             data.startIndex+EscapeSequenceParser.printableASCIIEnd($0,from:start-data.startIndex)
         }
-        guard textEnd > start,textEnd+2 < data.endIndex,data[textEnd] == 0x1b,data[textEnd+1] == 0x5b else { return start }
-        let end: Int
-        if data[textEnd+2] == 0x4b { end = textEnd+3 }
-        else if data[textEnd+2] == 0x30,textEnd+3 < data.endIndex,data[textEnd+3] == 0x4b { end = textEnd+4 }
-        else { return start }
-        let oldRow = buffer.y
-        if column == 0,let batch = buffer.coalescePositionedASCIIRows(data,firstStart:start,firstTextEnd:textEnd,firstEnd:end,
-                                    firstRow:row,attribute:curAttr,eraseAttribute:eraseAttr(),columns:cols) {
-            refreshDamage.includeRows(oldRow,batch.first,base:buffer._yDisp)
-            updateRange(borrowing:buffer,batch.last)
-            return batch.end
+        guard textEnd > start else { return nil }
+        var eraseEnd: Int? = nil
+        if textEnd+2 < data.endIndex,data[textEnd] == 0x1b,data[textEnd+1] == 0x5b {
+            if data[textEnd+2] == 0x4b { eraseEnd = textEnd+3 }
+            else if data[textEnd+2] == 0x30,textEnd+3 < data.endIndex,data[textEnd+3] == 0x4b { eraseEnd = textEnd+4 }
         }
-        guard buffer.positionWriteASCIIAndEraseTail(data[start..<textEnd],column:column,row:row,
-                    attribute:curAttr,eraseAttribute:eraseAttr(),columns:cols) else { return start }
+        let oldRow = buffer.y
+        if let end = eraseEnd {
+            if column == 0,let batch = buffer.coalescePositionedASCIIRows(data,firstStart:start,firstTextEnd:textEnd,firstEnd:end,
+                                        firstRow:row,attribute:curAttr,eraseAttribute:eraseAttr(),columns:cols) {
+                refreshDamage.includeRows(oldRow,batch.first,base:buffer._yDisp)
+                updateRange(borrowing:buffer,batch.last)
+                return (batch.end,true)
+            }
+            guard buffer.positionWriteASCIIAndEraseTail(data[start..<textEnd],column:column,row:row,
+                        attribute:curAttr,eraseAttribute:eraseAttr(),columns:cols) else { return nil }
+            refreshDamage.includeRows(oldRow,row,base:buffer._yDisp)
+            return (end,true)
+        }
+        // Leave mixed-script spans with the existing fused UTF8 writer. A
+        // complete fitting ASCII prefix can share CUP's lookup and damage mark.
+        guard textEnd == data.endIndex || data[textEnd] < 128,
+              buffer.positionWriteASCII(data[start..<textEnd],column:column,row:row,attribute:curAttr) else { return nil }
         refreshDamage.includeRows(oldRow,row,base:buffer._yDisp)
-        return end
+        return (textEnd,false)
     }
 
     /// A fitting TUI write followed by ordinary EL0 shares the same row and
     /// damage mark. Complex modes keep their established command paths.
     func handleASCIIAndEraseTail(_ data: ArraySlice<UInt8>) -> Bool {
-        guard coalescingOutputCallbacks,charset == nil,readingBuffer.putbackBuffer.isEmpty,
+        guard coalescingOutputCallbacks,charset == nil,readingBuffer.pointee.putbackBuffer.isEmpty,
               !marginMode,!insertMode else { return false }
         let buffer = self.buffer
         guard !buffer.hasAnyImages,
@@ -1414,7 +1524,7 @@ open class Terminal {
     /// The parser has checked the entire span already. Keep the ordinary path
     /// whenever it must finish UTF-8 bytes or apply a designated character set.
     func handleASCII(_ data: ArraySlice<UInt8>) {
-        guard charset == nil,readingBuffer.putbackBuffer.isEmpty else {
+        guard charset == nil,readingBuffer.pointee.putbackBuffer.isEmpty else {
             handlePrint(data)
             return
         }
@@ -1433,11 +1543,11 @@ open class Terminal {
     func handlePrint (_ data: ArraySlice<UInt8>)
     {
         let buffer = self.buffer
-        readingBuffer.prepare(data)
+        readingBuffer.pointee.prepare(data)
 
         updateRange(borrowing: buffer, buffer.y)
-        while readingBuffer.hasNext() {
-            if charset == nil,let bytes = readingBuffer.takeASCII() {
+        while readingBuffer.pointee.hasNext() {
+            if charset == nil,let bytes = readingBuffer.pointee.takeASCII() {
                 buffer.insertASCII(bytes,attribute:curAttr)
                 continue
             }
@@ -1445,7 +1555,7 @@ open class Terminal {
             var printedScalar: UnicodeScalar?
             var intrinsicCombine = false
             var chWidth: Int = 0
-            let code = readingBuffer.getNext()
+            let code = readingBuffer.pointee.getNext()
             
             let n = UnicodeUtil.expectedSizeFromFirstByte(code)
 
@@ -1478,14 +1588,14 @@ open class Terminal {
                 	buffer.insertCharacter(charData)
 		}
                 continue
-            } else if readingBuffer.bytesLeft() >= (n-1) {
+            } else if readingBuffer.pointee.bytesLeft() >= (n-1) {
                 // Decode a scalar directly from the input slice. The old path
                 // created a temporary byte array, UTF8 iterator and Character
                 // for every non-ASCII scalar, even when no grapheme combines.
                 var value = UInt32(code & (0x7f >> n))
                 var valid = true
                 for _ in 1..<n {
-                    let byte = readingBuffer.getNext()
+                    let byte = readingBuffer.pointee.getNext()
                     valid = valid && byte & 0xc0 == 0x80
                     value = (value << 6) | UInt32(byte & 0x3f)
                 }
@@ -1505,7 +1615,7 @@ open class Terminal {
                 chWidth = Int(metadata.width)
                 intrinsicCombine = metadata.shouldTryCombine
             } else {
-                readingBuffer.putback (code)
+                readingBuffer.pointee.putback (code)
                 return
             }
 
@@ -1604,7 +1714,7 @@ open class Terminal {
             buffer.insertCharacter(charData)
         }
         updateRange(borrowing: buffer, buffer.y)
-        readingBuffer.done ()
+        readingBuffer.pointee.done ()
     }
 
     private func code (for char: Character) -> Int32
@@ -4957,13 +5067,25 @@ open class Terminal {
             }
         } else {
             if buffer.y >= buffer.scrollTop && buffer.y <= buffer.scrollBottom {
-                for _ in 0..<p {
-                    // test: echo -e '\e[44m\e[1M\e[0m'
-                    // blankLine(true) - xterm/linux behavior
-                    buffer.lines.splice (start: row, deleteCount: 1, items: [], change: { line in updateRange (line)})
-                    buffer.lines.splice (start: j, deleteCount: 0,
-                                         items: [buffer.getBlankLine (attribute: ea)],
-                                         change: { line in updateRange (line)})
+                if coalescingOutputCallbacks && p > 1 {
+                    // A completed-chunk frontend cannot observe the intermediate
+                    // shifts. Delete the requested region once, retaining rows
+                    // below the bottom margin and distinct blank row objects.
+                    let count = min(p,buffer.scrollBottom-buffer.y+1)
+                    let blanks = (0..<count).map { _ in buffer.getBlankLine(attribute:ea) }
+                    buffer.lines.deleteLinesMovingOwnership(start:row,bottom:j,blanks:blanks)
+                    // Match the damage union of both general splices, including
+                    // rows that were temporarily shifted below the margin.
+                    updateRange(startLine:row,endLine:buffer.lines.count-1)
+                } else {
+                    for _ in 0..<p {
+                        // test: echo -e '\e[44m\e[1M\e[0m'
+                        // blankLine(true) - xterm/linux behavior
+                        buffer.lines.splice (start: row, deleteCount: 1, items: [], change: { line in updateRange (line)})
+                        buffer.lines.splice (start: j, deleteCount: 0,
+                                             items: [buffer.getBlankLine (attribute: ea)],
+                                             change: { line in updateRange (line)})
+                    }
                 }
             }
         }
@@ -5726,7 +5848,8 @@ open class Terminal {
         }
         cursorHidden = false
         //refresh (startRow: buffer.y, endRow: buffer.y)
-        tdel?.showCursor (source: self)
+        if coalescingCursorNotifications { deferredCursorVisibilityChange = true }
+        else { tdel?.showCursor(source:self) }
     }
     
     public func hideCursor ()
@@ -5735,7 +5858,8 @@ open class Terminal {
             return
         }
         cursorHidden = true
-        tdel?.hideCursor(source: self)
+        if coalescingCursorNotifications { deferredCursorVisibilityChange = true }
+        else { tdel?.hideCursor(source:self) }
     }
 
     // Encode button and position to characters

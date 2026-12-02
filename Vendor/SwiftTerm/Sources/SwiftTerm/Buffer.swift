@@ -1281,6 +1281,106 @@ public final class Buffer {
         return true
     }
 
+    /// Collect a complete contiguous row before touching its old style/data.
+    /// A failed lookahead consumes nothing and mutates no terminal state.
+    func coalesceCompletePositionedRow(_ data: ArraySlice<UInt8>,firstCSI: FastCSI,
+                                      attribute: Attribute,cache: inout UnicodeScalarPrintCache)
+        -> (end: Int,row: Int,lastCSI: FastCSI)? {
+        let cols = _cols,rows = _rows,base = _yBase,row = max(1,firstCSI.first)-1
+        guard !insertMode,!marginMode,max(1,firstCSI.second) == 1,row < rows else { return nil }
+        let line = _lines[row+base]
+        guard line.renderMode == .single,line.count == cols else { return nil }
+        return withUnsafeTemporaryAllocation(of:OrdinaryScalar.self,capacity:cols) { output in
+            data.withUnsafeBufferPointer { bytes in
+                var index = firstCSI.end-data.startIndex,columns = 0,count = 0,lastLead = 0
+                var lastCSI = firstCSI,writes: UInt64 = 0
+                while columns < cols {
+                    let start = index,asciiEnd = EscapeSequenceParser.printableASCIIEnd(bytes,from:index)
+                    while index < bytes.count,bytes[index] >= 32,bytes[index] != 127,columns < cols {
+                        guard let scalar = OrdinaryUTF8Decoder.scalar(bytes,at:index,cache:&cache),
+                              Int(scalar.width) <= cols-columns else { return nil }
+                        output[count] = OrdinaryScalar(code:scalar.code,width:scalar.width)
+                        count += 1;lastLead = columns;columns += Int(scalar.width);index += scalar.bytes
+                    }
+                    guard index > start else { return nil }
+                    writes += 1
+                    if asciiEnd > start,index > asciiEnd { writes += 1 }
+                    if columns == cols { break }
+                    guard index+2 < bytes.count,bytes[index] == 0x1b,
+                          let next = EscapeSequenceParser.decodeFastCSI(data,from:data.startIndex+index),next.kind == 72,
+                          max(1,next.first)-1 == row,max(1,next.second)-1 == columns else { return nil }
+                    lastCSI = next;index = next.end-data.startIndex
+                }
+                line.replaceCompleteOrdinaryRun(UnsafeBufferPointer(start:output.baseAddress,count:count),
+                    columns:cols,attribute:attribute,continuation:curAttr,writes:writes)
+                _x = cols;_y = row;lastBufferStorage = (row+base,lastLead,cols,rows)
+                return (data.startIndex+index,row,lastCSI)
+            }
+        }
+    }
+
+    /// Complete fitting CUP/text transactions have no scroll or delegate boundary.
+    /// A rejected next command remains entirely unconsumed for ordinary parsing.
+    func coalescePositionedOrdinaryRuns(_ data: ArraySlice<UInt8>,firstCSI: FastCSI,
+                                       attribute: Attribute,cache: inout UnicodeScalarPrintCache)
+        -> (end: Int,firstRow: Int,lastRow: Int,lastCSI: FastCSI)? {
+        let cols = _cols,rows = _rows,base = _yBase,continuation = curAttr
+        guard !insertMode,!marginMode else { return nil }
+        var command = firstCSI,lastCSI = firstCSI,end = firstCSI.end,count = 0
+        var firstRow = rows,lastRow = 0
+        while true {
+            let row = max(1,command.first)-1,column = max(1,command.second)-1,start = command.end
+            guard row < rows,column < cols,start < data.endIndex else { break }
+            let line = _lines[row+base]
+            guard line.renderMode == .single,line.count >= cols else { break }
+            let asciiEnd = data.withUnsafeBufferPointer {
+                data.startIndex+EscapeSequenceParser.printableASCIIEnd($0,from:start-data.startIndex)
+            }
+            let writtenEnd: Int
+            if asciiEnd > start,(asciiEnd == data.endIndex || data[asciiEnd] < 128) {
+                guard asciiEnd-start <= cols-column else { break }
+                // Leave EL transactions with the existing combined row writer.
+                if asciiEnd+2 < data.endIndex,data[asciiEnd] == 0x1b,data[asciiEnd+1] == 0x5b,
+                   data[asciiEnd+2] == 0x4b || (data[asciiEnd+2] == 0x30 && asciiEnd+3 < data.endIndex && data[asciiEnd+3] == 0x4b) { break }
+                line.writeASCII(data[start..<asciiEnd],at:column,attribute:attribute)
+                _x = column+asciiEnd-start
+                lastBufferStorage = (row+base,_x-1,cols,rows)
+                writtenEnd = asciiEnd
+            } else {
+                guard data[start] >= 32 else { break }
+                let context = OrdinaryRunContext(line:line,column:column,lineIndex:row+base,
+                    cols:cols,rows:rows,continuation:continuation)
+                let result = data.withUnsafeBufferPointer {
+                    insertOrdinaryUTF8(UnsafeBufferPointer(rebasing:$0[(start-data.startIndex)...]),
+                        attribute:attribute,cache:&cache,context:context)
+                }
+                guard case .written(let written) = result else { break }
+                writtenEnd = start+written.bytes
+                if asciiEnd > start,writtenEnd > asciiEnd { line.recordSkippedASCIIWrites(1) }
+            }
+            _y = row;count += 1;end = writtenEnd;lastCSI = command
+            firstRow = min(firstRow,row);lastRow = max(lastRow,row)
+            guard end+2 < data.endIndex,data[end] == 0x1b,
+                  let next = EscapeSequenceParser.decodeFastCSI(data,from:end),next.kind == 72 else { break }
+            command = next
+        }
+        return count == 0 ? nil:(end,firstRow,lastRow,lastCSI)
+    }
+
+    /// Fitting positioned ASCII shares CUP's row lookup with the write.
+    func positionWriteASCII(_ bytes: ArraySlice<UInt8>,column: Int,row: Int,attribute: Attribute) -> Bool {
+        let cols = _cols,rows = _rows,base = _yBase
+        guard !bytes.isEmpty,!insertMode,!marginMode,column >= 0,column < cols,
+              bytes.count <= cols-column,row >= 0,row < rows else { return false }
+        let line = _lines[row+base]
+        guard line.renderMode == .single,line.count >= cols else { return false }
+        line.writeASCII(bytes,at:column,attribute:attribute)
+        let end = column+bytes.count
+        lastBufferStorage = (row+base,end-1,cols,rows)
+        _x = end;_y = row
+        return true
+    }
+
     /// A complete ordinary positioned update can validate its target once.
     func positionWriteASCIIAndEraseTail(_ bytes: ArraySlice<UInt8>,column: Int,row: Int,attribute: Attribute,eraseAttribute: Attribute,columns: Int) -> Bool {
         let cols = _cols,rows = _rows,base = _yBase

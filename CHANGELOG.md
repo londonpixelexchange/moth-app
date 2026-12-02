@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.32.0
+
+### Improved
+
+- Faster command output processing, including coloured text, multilingual text and full-screen editor updates.
+- More efficient screen updates avoid redundant work within a batch while preserving terminal contents, scrollback and command replies.
+- Reduced copying and allocation during output delivery, with persistent sessions and recovery retained.
+
 ## 0.30.1
 
 ### Improved

@@ -239,6 +239,7 @@ class ShellView: LocalProcessTerminalView {
     }
     override init(frame: CGRect) {
         super.init(frame: frame)
+        getTerminal().coalescesScreenUpdates = true
         // The inherited output scroll callback is empty in Moth.
         notifyScrollChanges = false
         coalesceOutputCallbacks = true
@@ -250,6 +251,7 @@ class ShellView: LocalProcessTerminalView {
     }
     required init?(coder: NSCoder) {
         super.init(coder: coder)
+        getTerminal().coalescesScreenUpdates = true
         notifyScrollChanges = false
         coalesceOutputCallbacks = true
         pressAndHoldShowsAccentMenu = true

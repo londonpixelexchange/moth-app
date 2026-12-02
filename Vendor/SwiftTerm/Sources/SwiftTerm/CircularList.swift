@@ -474,6 +474,51 @@ internal class CircularBufferLineList {
         return v
     }
     
+    /// Transfer row ownership within a bounded deletion region in one borrow.
+    /// Retired rows stay alive until all array slots are initialized again, so
+    /// image destruction cannot call client code during the storage mutation.
+    func hasUnaliasedOrdinaryRows(start: Int,count: Int,columns: Int) -> Bool {
+        guard start >= 0,count > 0,start <= _count,count <= _count-start else { return false }
+        let head = startIndex,capacity = array.count
+        // A mutable borrow first makes any externally retained array snapshot
+        // own its row references separately, exposing those aliases below.
+        return array.withUnsafeMutableBufferPointer { cells in
+            for row in start..<start+count {
+                let index = (head+row)%capacity
+                guard isKnownUniquelyReferenced(&cells[index]),let line = cells[index],
+                      line.count == columns,line.renderMode == .single,line.images == nil else { return false }
+            }
+            return true
+        }
+    }
+
+    func deleteLinesMovingOwnership(start: Int,bottom: Int,blanks: [BufferLine]) {
+        let capacity = array.count,n = blanks.count,head = startIndex
+        precondition(n > 0 && start >= 0 && bottom < _count && n <= bottom-start+1)
+        withUnsafeTemporaryAllocation(of:BufferLine?.self,capacity:n) { retired in
+            for offset in 0..<n {
+                retired.initializeElement(at:offset,to:array[(head+start+offset)%capacity])
+            }
+            defer { retired.baseAddress!.deinitialize(count:n) }
+            array.withUnsafeMutableBufferPointer { cells in
+                let storage = cells.baseAddress!
+                for offset in 0..<n {
+                    storage.advanced(by:(head+start+offset)%capacity).deinitialize(count:1)
+                }
+                var destination = (head+start)%capacity,source = (destination+n)%capacity
+                for _ in 0..<(bottom-start+1-n) {
+                    storage.advanced(by:destination).initialize(to:storage.advanced(by:source).move())
+                    destination += 1;if destination == capacity { destination = 0 }
+                    source += 1;if source == capacity { source = 0 }
+                }
+                for line in blanks {
+                    storage.advanced(by:destination).initialize(to:line)
+                    destination += 1;if destination == capacity { destination = 0 }
+                }
+            }
+        }
+    }
+
     func splice (start: Int, deleteCount: Int, items: [BufferLine], change: (Int) -> Void)
     {
         if deleteCount > 0 {
