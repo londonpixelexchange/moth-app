@@ -196,9 +196,12 @@ Reattachment connects to the original shell and replays recorded terminal output
 | Close a pane | Ends its attached session, with close confirmation when configured. |
 | Ordinary Quit | Ends attached sessions; explicitly detached sessions keep running. |
 | Quit and Keep Sessions | Keeps attached sessions for the recovery workflow; detached sessions stay in their own list. |
+| Install and relaunch an update | Offers Keep Sessions & Relaunch, End Sessions & Relaunch, or Cancel when sessions are running. Keeping sessions restores their windows, tabs and splits automatically after the update. |
 | App crash | Helper-backed attached sessions are recoverable; explicitly detached sessions remain detached. |
 | Mac restart | Ends the processes. Reattachment cannot recover them. |
 | End Session / `end-session` | Terminates the selected detached shell and its jobs and removes its entry. |
+
+Update preservation requires every running pane to have a session helper. Panes started with session recovery disabled cannot be preserved retroactively. In that case the update offers Cancel or End Sessions & Relaunch. Cancelling leaves the sessions connected; a failed recovery checkpoint also cancels the quit request.
 
 Replay history is bounded, so very old output can be missing after a session produces enough output. If a helper has ended or the Mac restarted, a detached entry may remain but reattachment will fail. Use **End Session…** or `end-session` to remove that unavailable entry.
 

@@ -376,7 +376,7 @@ enum SessionRecovery {
     static var manifestURL: URL { directory.appendingPathComponent("recovery.json") }
     struct Record: Codable { var id: String; var socket: String }
     struct Window: Codable { var layout: SavedWindowLayout; var x: Double; var y: Double }
-    struct Document: Codable { var version = 1; var windows: [Window] }
+    struct Document: Codable { var version = 1; var windows: [Window]; var resumeAfterUpdate: Bool? = nil }
     static func privateDirectory(_ url: URL) throws {
         try FileManager.default.createDirectory(at:url,withIntermediateDirectories:true,attributes:[.posixPermissions:0o700])
         let attrs = try FileManager.default.attributesOfItem(atPath:url.path)
@@ -446,7 +446,7 @@ enum SessionRecovery {
         }
         return document.windows.isEmpty ? nil : document
     }
-    static func save(_ windows: [TerminalWindowController]) throws {
+    static func save(_ windows: [TerminalWindowController],resumeAfterUpdate: Bool = false) throws {
         try privateDirectory(directory)
         var snapshots: [Window] = []
         for window in windows where !window.workspaces.isEmpty {
@@ -460,7 +460,7 @@ enum SessionRecovery {
             snapshots.append(Window(layout:layout,x:Double(window.window?.frame.origin.x ?? 0),y:Double(window.window?.frame.origin.y ?? 0)))
         }
         let encoder = JSONEncoder(); encoder.outputFormatting = [.sortedKeys]
-        let data = try encoder.encode(Document(windows:snapshots))
+        let data = try encoder.encode(Document(windows:snapshots,resumeAfterUpdate:resumeAfterUpdate ? true:nil))
         guard data != lastSavedData else { return }
         try data.write(to:manifestURL,options:.atomic)
         lastSavedData = data
@@ -551,20 +551,29 @@ extension App {
             let alert = NSAlert(); alert.messageText = "Recover your terminal sessions?"
             alert.informativeText = "Moth found sessions from a previous run. Recover reconnects to the original processes where they are still available. It does not rerun commands. End Sessions terminates those shells and jobs."
             alert.addButton(withTitle:"Recover Sessions"); alert.addButton(withTitle:"End Sessions")
-            if RecoveryHostFixture.root == nil && alert.runModal() != .alertFirstButtonReturn { SessionRecovery.discard(document); return false }
+            if document.resumeAfterUpdate != true && RecoveryHostFixture.root == nil && alert.runModal() != .alertFirstButtonReturn { SessionRecovery.discard(document); return false }
             for entry in document.windows {
                 let controller = TerminalWindowController(application:self,savedLayout:entry.layout)
                 windows.append(controller); controller.window?.setFrameOrigin(NSPoint(x:entry.x,y:entry.y)); if let window = controller.window { window.setFrame(window.constrainFrameRect(window.frame,to:nil),display:false) }
                 controller.presentAndFocus()
             }
+            if document.resumeAfterUpdate == true,!windows.isEmpty {
+                // Consume the planned-update intent so a later crash still
+                // uses the ordinary recovery confirmation.
+                do { try SessionRecovery.save(windows) } catch { recoveryError = error }
+            }
             return !windows.isEmpty
         } catch { showError(error); return false }
     }
-    @objc func quitKeepingSessions(_ sender: Any?) {
-        guard !windows.flatMap(\.workspaces).flatMap(\.panes).contains(where: { $0.terminal.process.running && $0.terminal.session == nil }) else { showError(Configuration.invalid("Some running panes were started with session recovery disabled. Close them before quitting with sessions kept.")); return }
-        do { try SessionRecovery.save(windows) } catch { showError(error); return }
+    func prepareToKeepSessions(resumeAfterUpdate: Bool = false) throws {
+        guard !windows.flatMap(\.workspaces).flatMap(\.panes).contains(where: { $0.terminal.process.running && $0.terminal.session == nil }) else { throw Configuration.invalid("Some running panes were started with session recovery disabled. Close them before quitting with sessions kept.") }
+        try SessionRecovery.save(windows,resumeAfterUpdate:resumeAfterUpdate)
         keepingSessions = true
+        recoveryTimer?.invalidate()
         windows.flatMap(\.workspaces).flatMap(\.panes).forEach { $0.terminal.session?.detach() }
+    }
+    @objc func quitKeepingSessions(_ sender: Any?) {
+        do { try prepareToKeepSessions() } catch { showError(error); return }
         NSApp.terminate(nil)
     }
     func startRecoveryCheckpoints() {
@@ -1234,6 +1243,29 @@ enum RecoveryHostFixture {
                         try SessionRecovery.save(app.windows)
                         let json: [String:Any] = ["app":getpid(),"splitPanes":first.workspace.panes.count,"shells":panes.map { $0.terminal.process.shellPid },"sessions":panes.compactMap { $0.terminal.session?.id },"paneIDs":panes.map { $0.id.uuidString }]
                         try JSONSerialization.data(withJSONObject:json,options:[.sortedKeys]).write(to:expectedURL,options:.atomic)
+                        if ProcessInfo.processInfo.environment["MOTH_RECOVERY_TEST_UPDATE"] == "1" {
+                            app.updateWillRelaunch()
+                            app.updateRelaunchPrompt = { _ in app.updateCycleDidFinish(); return .alertFirstButtonReturn }
+                            let abortedUpdateReply = app.applicationShouldTerminate(NSApp)
+                            app.updateWillRelaunch()
+                            var offeredKeep = false
+                            app.updateRelaunchPrompt = { alert in
+                                offeredKeep = alert.buttons.map(\.title) == ["Keep Sessions & Relaunch","End Sessions & Relaunch","Cancel"]
+                                return .alertThirdButtonReturn
+                            }
+                            let reply = app.applicationShouldTerminate(NSApp)
+                            let cancelled: [String:Bool] = [
+                                "updateOffersSessionPreservation":offeredKeep,
+                                "abortedUpdateDoesNotQuitOrDetach":abortedUpdateReply == .terminateCancel && !app.keepingSessions && !app.shuttingDown,
+                                "cancelUpdateLeavesAppOpen":reply == .terminateCancel && !app.keepingSessions && !app.shuttingDown,
+                                "cancelUpdateKeepsSessionsConnected":panes.allSatisfy { $0.terminal.process.running && $0.terminal.session != nil && !$0.terminal.readOnly },
+                                "cancelUpdateDoesNotSetAutomaticRecoveryIntent":try SessionRecovery.load()?.resumeAfterUpdate != true
+                            ]
+                            try JSONSerialization.data(withJSONObject:cancelled,options:[.sortedKeys]).write(to:root.appendingPathComponent("update-cancel-results.json"),options:.atomic)
+                            guard cancelled.values.allSatisfy({ $0 }) else { exit(8) }
+                            app.updateRelaunchPrompt = { _ in .alertFirstButtonReturn }
+                            NSApp.terminate(nil)
+                        }
                     } catch { print(error); exit(6) }
                 }
             }
@@ -1243,7 +1275,7 @@ enum RecoveryHostFixture {
                 do {
                     let expected = try JSONSerialization.jsonObject(with:Data(contentsOf:expectedURL)) as! [String:Any]
                     let pids = (expected["shells"] as! [NSNumber]).map(\.int32Value)
-                    let checks: [String:Bool] = [
+                    var checks: [String:Bool] = [
                         "fullAppRelaunchKeepsPaneControlIDs":panes.map { $0.id.uuidString } == expected["paneIDs"] as? [String],
                         "fullAppRelaunchKeepsOriginalShells":ready && panes.map { $0.terminal.process.shellPid } == pids,
                         "fullAppRelaunchKeepsTabsAndNestedSplits":app.windows.count == 2 && app.windows[0].workspaces.count == 2 && app.windows[0].workspaces[0].panes.count == (expected["splitPanes"] as? Int ?? 3) && app.windows[0].index == 0,
@@ -1252,6 +1284,11 @@ enum RecoveryHostFixture {
                         "fullAppRelaunchRevealsReadyPanes":ready && panes.allSatisfy { !$0.terminal.isHidden && $0.recoveryIndicator.isHidden && !$0.terminal.readOnly },
                         "fullAppRelaunchFocusesRecoveredPane":app.active.map { $0.window?.firstResponder === $0.workspace.active.terminal } ?? false
                     ]
+                    if ProcessInfo.processInfo.environment["MOTH_RECOVERY_TEST_UPDATE"] == "1" {
+                        checks["plannedUpdateRecoveryIntentIsConsumed"] = try SessionRecovery.load()?.resumeAfterUpdate != true
+                        app.updateWillRelaunch()
+                        app.updateRelaunchPrompt = { _ in .alertSecondButtonReturn }
+                    }
                     let keeping = FileManager.default.fileExists(atPath:root.appendingPathComponent("keep-request").path)
                     try JSONSerialization.data(withJSONObject:checks,options:[.prettyPrinted,.sortedKeys]).write(to:root.appendingPathComponent(keeping ? "kept-results.json" : "results.json"),options:.atomic)
                     if keeping { try FileManager.default.removeItem(at:root.appendingPathComponent("keep-request")); app.quitKeepingSessions(nil); return }

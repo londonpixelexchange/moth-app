@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.32.3
+
+### Added
+
+- Install and Relaunch offers to keep running sessions, end them, or cancel when terminal sessions are open.
+- Keeping sessions reconnects to the original processes and restores windows, tabs, splits and terminal history automatically after the update.
+- Cancelling or failing to save recovery state leaves sessions connected. Updates default to Cancel when a running pane cannot be preserved.
+
 ## 0.32.2
 
 ### Fixed
