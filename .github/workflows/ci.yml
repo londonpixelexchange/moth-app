@@ -10,8 +10,13 @@ concurrency:
   group: ci-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 jobs:
+  changes:
+    uses: ./.github/workflows/changes.yml
   build-and-test:
     name: Build and core tests
+    needs: changes
+    # Keep the required check present. Detection failures run full checks.
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.docs_only != 'true') }}
     runs-on: macos-26
     timeout-minutes: 25
     steps:
