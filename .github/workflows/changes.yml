@@ -1,0 +1,26 @@
+name: Detect documentation changes
+on:
+  workflow_call:
+    outputs:
+      docs_only:
+        description: Whether only documentation changed
+        value: ${{ jobs.changes.outputs.docs_only }}
+permissions:
+  contents: read
+jobs:
+  changes:
+    name: Detect documentation changes
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      docs_only: ${{ steps.detect.outputs.docs_only }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Check change detection
+        run: python3 -B -m unittest discover -s .github/scripts -p 'test_*.py'
+      - name: Detect documentation-only changes
+        id: detect
+        run: python3 -B .github/scripts/detect_docs_only.py

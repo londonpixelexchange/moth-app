@@ -12,8 +12,12 @@ concurrency:
   group: codeql-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 jobs:
+  changes:
+    uses: ./.github/workflows/changes.yml
   analyze:
     name: CodeQL compiled code
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.docs_only != 'true') }}
     runs-on: macos-26
     timeout-minutes: 45
     permissions:
@@ -40,6 +44,8 @@ jobs:
       - uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4
   python:
     name: CodeQL Python
+    # Always submit a lightweight analysis so the required CodeQL service
+    # check is reported even when compiled-code analysis is skipped.
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
