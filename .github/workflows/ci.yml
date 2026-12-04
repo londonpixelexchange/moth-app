@@ -39,4 +39,5 @@ jobs:
             -destination 'platform=macOS,arch=arm64' -derivedDataPath Build/CI \
             build ARCHS=arm64 CODE_SIGNING_ALLOWED=NO
       - name: Run terminal-core tests
-        run: swift test -c release --package-path Vendor/SwiftTerm --scratch-path Build/CoreTests
+        # Match test.sh: AppKit-backed suites must not run concurrently.
+        run: swift test -c release --package-path Vendor/SwiftTerm --scratch-path Build/CoreTests --no-parallel
