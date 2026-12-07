@@ -1,13 +1,15 @@
 #if os(macOS)
 import AppKit
 import Dispatch
+import Metal
 import Testing
 @testable import SwiftTerm
 
 @MainActor
 @Suite(.serialized)
 struct ScrollRenderQueueTests {
-    @Test func scrollingRejectsActiveAndPendingFramesFromPreviousViewport() throws {
+    @Test(.enabled(if: MTLCreateSystemDefaultDevice() != nil))
+    func scrollingRejectsActiveAndPendingFramesFromPreviousViewport() throws {
         let worker = DispatchQueue(label:"test.renderer.scroll-viewport")
         let controller = try #require(MetalRenderController(worker:worker))
         let view = TerminalView(frame:CGRect(x:0,y:0,width:640,height:240),font:NSFont(name:"Menlo",size:14))
