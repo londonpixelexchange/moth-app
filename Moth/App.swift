@@ -27,6 +27,8 @@ final class App: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     var layoutChooser: WindowLayoutChooser?
     var aboutWindow: AboutWindowController?
     var releaseNotesWindow: ReleaseNotesWindowController?
+    lazy var crashReporter = CrashReporter(stateURL: Configuration.url.deletingLastPathComponent().appendingPathComponent("crash-reports.json"))
+    @objc func reviewCrashReport(_ sender: Any?) { crashReporter.check(automatically: false) }
     private(set) var manualWindows: [ManualWindowController] = []
     let updateChecker = UpdateChecker()
     weak var lastTerminalWindow: TerminalWindowController?
@@ -107,6 +109,11 @@ final class App: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         let settingsSection = CommandLine.arguments.first(where: { $0.hasPrefix("--settings-section=") }).map { String($0.dropFirst("--settings-section=".count)) }
         let reviewing = SiteScreenshots.enabled || MothBenchmark.enabled || CommandLine.arguments.contains("--external-benchmark") || settingsSection != nil || CommandLine.arguments.contains("--appearance") || CommandLine.arguments.contains("--customise-background") || (CommandLine.arguments.contains("--self-test") && RecoveryHostFixture.root == nil) || CommandLine.arguments.contains("--about") || CommandLine.arguments.contains("--settings") || CommandLine.arguments.contains("--keyboard-sounds")
         if reviewing { SessionRecovery.runtimeEnabled = false }
+        if !reviewing, !CommandLine.arguments.contains("--self-test"), !CommandLine.arguments.contains("--recovery-test-host") {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self] in
+                self?.crashReporter.check(automatically: true)
+            }
+        }
         if !reviewing {
             do { try SessionRecovery.claimOwnership() } catch { SessionRecovery.runtimeEnabled = false; showError(error); NSApp.terminate(nil); return }
         }
@@ -505,6 +512,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         let help = menu("Help")
         item(help, "Documentation", #selector(showDocumentation(_:)))
         item(help, "What’s New?", #selector(showReleaseNotes(_:)))
+        item(help, "Review Crash Report…", #selector(reviewCrashReport(_:)))
         NSApp.mainMenu = main
     }
 }
