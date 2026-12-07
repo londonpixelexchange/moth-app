@@ -2092,6 +2092,11 @@ extension TerminalView {
         let displayBuffer = terminal.displayBuffer
         terminal.userScrolling = row < displayBuffer.yBase
         if row != displayBuffer.yDisp {
+            #if os(macOS)
+            // Reject pre-scroll work immediately, before AppKit schedules the
+            // replacement frame for this viewport on a later display pass.
+            metalRenderController?.invalidateViewport()
+            #endif
             terminal.setViewYDisp (row)
             
             // tell the terminal we want to refresh all the rows

@@ -1,5 +1,18 @@
 [
   {
+    "version": "0.32.4",
+    "build": 84,
+    "status": "released",
+    "sections": [
+      {
+        "title": "Fixed",
+        "items": [
+          "Scrolling discards queued Metal frames from the previous scroll position, preventing stale scrollback text from flashing during a redraw."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.32.3",
     "build": 83,
     "status": "released",
