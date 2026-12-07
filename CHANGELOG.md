@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.32.4
+
+### Fixed
+
+- Scrolling discards queued Metal frames from the previous scroll position, preventing stale scrollback text from flashing during a redraw.
+
 ## 0.32.3
 
 ### Added
