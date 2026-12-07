@@ -2,6 +2,14 @@
 SwiftTerm
 =========
 
+## Moth vendoring
+
+Moth builds the library and tests defined in `Package.swift`, with no external
+package dependencies. The upstream iOS SSH example and its Xcode project are
+omitted because Moth does not use them; their separate SwiftNIO dependency graph
+is not part of the vendored library. The sections below describe upstream
+SwiftTerm; iOS sample code is available in the upstream repository.
+
 SwiftTerm is a VT100/Xterm terminal emulator library for Swift applications that can be 
 embedded into macOS, iOS applications, text-based, headless applications or other 
 custom scenarios. It has been used in several commercially available SSH clients, including 
