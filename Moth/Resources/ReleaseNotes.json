@@ -1,5 +1,32 @@
 [
   {
+    "version": "0.32.5",
+    "build": 85,
+    "status": "released",
+    "sections": [
+      {
+        "title": "Fixed",
+        "items": [
+          "Fixed a crash when synchronized terminal output starts after a pane is resized."
+        ]
+      },
+      {
+        "title": "Added",
+        "items": [
+          "After a crash, review and edit a diagnostic report before preparing an email to support@getmoth.dev, or save the report to a file.",
+          "Crash reports omit terminal contents, settings, local paths and machine identifiers. Reports are never sent automatically.",
+          "Open Help → Review Crash Report to find a recent report again."
+        ]
+      },
+      {
+        "title": "Acknowledgements",
+        "items": [
+          "Added Scott Knauer to Thanks."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.32.4",
     "build": 84,
     "status": "released",

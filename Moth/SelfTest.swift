@@ -1657,7 +1657,7 @@ enum SelfTest {
         if !missing.isEmpty { print("Settings missing fields:",missing.sorted()) }
         checks["nativeFontAndTextColourPickersExist"] = picker.fields["fontName"] is NSButton && picker.fields["palette.foreground"] is NSColorWell && picker.fields["cursor.shape"] is NSPopUpButton
         let about = AboutWindowController()
-        checks["aboutWindowIncludesRequestedThanks"] = about.thanksText.stringValue == "Pedro Ortiz Suarez\nDevon Dugentas\nThijs Dalhuijsen\nMalte Ostendorff\nMike Abbey\nPaul Bernicchi\nFinn Roach" && about.versionText.stringValue.contains(Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? "Version")
+        checks["aboutWindowIncludesRequestedThanks"] = about.thanksText.stringValue == "Pedro Ortiz Suarez\nDevon Dugentas\nThijs Dalhuijsen\nMalte Ostendorff\nMike Abbey\nPaul Bernicchi\nFinn Roach\nScott Knauer" && about.versionText.stringValue.contains(Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? "Version")
         checks["openSourceNoticesAreBundled"] = Bundle.main.url(forResource:"THIRD-PARTY-NOTICES",withExtension:nil).flatMap { try? String(contentsOf:$0) }.map { $0.contains("Miguel de Icaza") && $0.contains("Jeff Lebrun") && $0.contains("Mark Gillard") } == true
         let saved = app.config
         app.config.background.style = "solid"; app.config.background.effectColors = ["112233","445566"]; app.config.background.speed = 2; app.config.background.intensity = 0.9

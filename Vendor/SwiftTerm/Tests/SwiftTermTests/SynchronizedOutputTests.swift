@@ -52,4 +52,37 @@ final class SynchronizedOutputTests {
         terminal.feed(text: "\(esc)[?2026l")
         #expect(topLineText(from: terminal.displayBuffer).hasPrefix("NEW"))
     }
+
+    @Test func synchronizedOutputAfterEmptyPaneShrinks() {
+        let terminal = Terminal(delegate: TestDelegate(),
+                                options: TerminalOptions(cols: 80, rows: 30, scrollback: 10000))
+        // An unused alternate screen retains its original backing capacity
+        // when a horizontal split reduces the terminal height.
+        terminal.resize(cols: 80, rows: 15)
+        terminal.feed(text: "\u{1b}[?1049hOLD\u{1b}[?2026h\u{1b}[HNEW")
+        #expect(topLineText(from: terminal.displayBuffer).hasPrefix("OLD"))
+        #expect(topLineText(from: terminal.buffer).hasPrefix("NEW"))
+        terminal.feed(text: "\u{1b}[?2026l")
+        #expect(topLineText(from: terminal.displayBuffer).hasPrefix("NEW"))
+    }
+
+    @Test func snapshotPreservesWrappedRingWithDifferentCapacity() {
+        let source = CircularBufferLineList(maxLength: 3)
+        for value in 0..<5 {
+            let line = BufferLine(cols: 1, fillData: CharData.Null)
+            line[0] = CharData(attribute: .empty, code: Int32(65 + value), size: 1)
+            source.push(line)
+        }
+        for capacity in [1, 6] {
+            let copy = CircularBufferLineList(maxLength: capacity)
+            copy.copySnapshot(from: source)
+            #expect(copy.maxLength == source.maxLength)
+            #expect(copy.count == 3)
+            #expect(copy.getStartIndex() == source.getStartIndex())
+            #expect((0..<3).map { copy[$0][0].code } == [67, 68, 69])
+            source[0][0] = CharData(attribute: .empty, code: 90, size: 1)
+            #expect(copy[0][0].code == 67)
+            source[0][0] = CharData(attribute: .empty, code: 67, size: 1)
+        }
+    }
 }

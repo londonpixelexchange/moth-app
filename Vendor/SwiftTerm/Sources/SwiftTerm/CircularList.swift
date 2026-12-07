@@ -221,7 +221,11 @@ internal class CircularBufferLineList {
     private var startIndex: Int
 
     func copySnapshot(from source: CircularBufferLineList) {
-        precondition(maxLength == source.maxLength)
+        // Empty buffers can retain their backing capacity after a resize.
+        // Match the actual ring before copying its physical indices.
+        if maxLength != source.maxLength {
+            maxLength = source.maxLength
+        }
         for offset in 0..<source._count {
             let index = source.getCyclicIndex(offset)
             array[index] = source.array[index]?.snapshot()
