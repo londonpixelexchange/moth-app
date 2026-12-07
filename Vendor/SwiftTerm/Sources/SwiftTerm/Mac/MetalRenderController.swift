@@ -272,7 +272,7 @@ final class MetalRenderController {
             }
         })
 
-    init?() {
+    init?(worker: DispatchQueue = DispatchQueue(label:"SwiftTerm.MetalRenderer",qos:.userInitiated)) {
         precondition(Thread.isMainThread)
         guard let device = MTLCreateSystemDefaultDevice() else { return nil }
         let layer = CAMetalLayer()
@@ -285,7 +285,6 @@ final class MetalRenderController {
         layer.contentsGravity = .topLeft
         layer.masksToBounds = true
         layer.actions = ["bounds":NSNull(),"position":NSNull(),"contents":NSNull(),"hidden":NSNull()]
-        let worker = DispatchQueue(label:"SwiftTerm.MetalRenderer",qos:.userInitiated)
         guard let engine = worker.sync(execute:{ MetalTerminalRenderer(device:device,layer:layer) }) else { return nil }
         self.layer = layer;self.worker = worker;self.engine = engine
         // Materialize the queue on main before a GPU completion can use it.
@@ -296,6 +295,13 @@ final class MetalRenderController {
         resultLock.lock();defer { resultLock.unlock() };return publishedStatistics
     }
     var queueStatistics: MetalRenderQueueStatistics { frames.statistics }
+
+    /// A scroll changes presentation eligibility without invalidating reusable
+    /// row drafts, glyphs or the completed image retained until its replacement.
+    func invalidateViewport() {
+        precondition(Thread.isMainThread)
+        frames.invalidate()
+    }
 
     func invalidate() {
         precondition(Thread.isMainThread)
