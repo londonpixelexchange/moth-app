@@ -18,6 +18,12 @@ enum SelfTest {
         // Benchmark controllers supply their own workloads and completion
         // checks; allow them to reuse the isolated self-test launch mode.
         if SiteScreenshots.enabled || MothBenchmark.enabled || CommandLine.arguments.contains("--external-benchmark") || RecoveryHostFixture.root != nil { return }
+        if CommandLine.arguments.contains("--file-drop-only") {
+            var checks: [String: Bool] = [:]; fileDropChecks(into: &checks)
+            let output = ProcessInfo.processInfo.environment["MOTH_TEST_RESULT"]!
+            try! JSONSerialization.data(withJSONObject: checks, options: [.prettyPrinted, .sortedKeys]).write(to: URL(fileURLWithPath: output))
+            print(checks); app.windows.forEach { $0.stop() }; exit(checks.values.allSatisfy { $0 } ? 0 : 1)
+        }
         if CommandLine.arguments.contains("--macro-persistence-only") {
             var checks: [String:Bool] = [:]; macroDeletionChecks(into:&checks)
             let output = ProcessInfo.processInfo.environment["MOTH_TEST_RESULT"]!
@@ -1657,7 +1663,7 @@ enum SelfTest {
         if !missing.isEmpty { print("Settings missing fields:",missing.sorted()) }
         checks["nativeFontAndTextColourPickersExist"] = picker.fields["fontName"] is NSButton && picker.fields["palette.foreground"] is NSColorWell && picker.fields["cursor.shape"] is NSPopUpButton
         let about = AboutWindowController()
-        checks["aboutWindowIncludesRequestedThanks"] = about.thanksText.stringValue == "Pedro Ortiz Suarez\nDevon Dugentas\nThijs Dalhuijsen\nMalte Ostendorff\nMike Abbey\nPaul Bernicchi\nFinn Roach" && about.versionText.stringValue.contains(Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? "Version")
+        checks["aboutWindowIncludesRequestedThanks"] = about.thanksText.stringValue == "Pedro Ortiz Suarez\nDevon Dugentas\nThijs Dalhuijsen\nMalte Ostendorff\nMike Abbey\nPaul Bernicchi\nFinn Roach\nScott Knauer" && about.versionText.stringValue.contains(Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? "Version")
         checks["openSourceNoticesAreBundled"] = Bundle.main.url(forResource:"THIRD-PARTY-NOTICES",withExtension:nil).flatMap { try? String(contentsOf:$0) }.map { $0.contains("Miguel de Icaza") && $0.contains("Jeff Lebrun") && $0.contains("Mark Gillard") } == true
         let saved = app.config
         app.config.background.style = "solid"; app.config.background.effectColors = ["112233","445566"]; app.config.background.speed = 2; app.config.background.intensity = 0.9
@@ -2483,6 +2489,40 @@ enum SelfTest {
         checks["fileDropUsesBracketedPaste"] = capture.insertFileDrop(from: board) && String(bytes: capture.sent, encoding: .utf8) == "\u{1b}[200~" + text + "\u{1b}[201~"
         board.clearContents(); board.setString("ordinary text", forType: .string)
         checks["fileDropRejectsNonFileText"] = ShellView.fileDropText(from: board) == nil
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("moth-clipping-" + UUID().uuidString)
+        do {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            defer { try? FileManager.default.removeItem(at: folder) }
+            let clipping = folder.appendingPathComponent("Sample.textClipping")
+            func writeClipping(_ representations: [String: Any]) throws {
+                let data = try PropertyListSerialization.data(fromPropertyList: ["UTI-Data": representations], format: .binary, options: 0)
+                try data.write(to: clipping)
+                board.clearContents(); board.writeObjects([clipping as NSURL])
+            }
+            let contents = "  café 日本語 👋\nsecond line\t'$value'  "
+            try writeClipping(["public.utf8-plain-text": contents, "public.rtf": "{\\rtf1 different}"])
+            checks["textClippingDropPreservesContents"] = ShellView.fileDropText(from: board) == contents
+            capture.sent.removeAll()
+            checks["textClippingDropUsesBracketedPaste"] = capture.insertFileDrop(from: board) && String(bytes: capture.sent, encoding: .utf8) == "\u{1b}[200~" + contents + "\u{1b}[201~"
+            capture.readOnly = true; capture.sent.removeAll()
+            checks["textClippingDropRespectsReadOnly"] = !capture.insertFileDrop(from: board) && capture.sent.isEmpty
+            capture.readOnly = false
+            board.clearContents(); board.writeObjects([clipping as NSURL, NSURL(fileURLWithPath: paths[0])])
+            checks["textClippingMixedDropPreservesOrder"] = ShellView.fileDropText(from: board) == contents + ShellView.quotePath(paths[0]) + " "
+            try writeClipping(["public.utf8-plain-text": Data(contents.utf8)])
+            checks["textClippingDropReadsUTF8Data"] = ShellView.fileDropText(from: board) == contents
+            try writeClipping(["public.utf16-external-plain-text": contents.data(using: .utf16)!])
+            checks["textClippingDropReadsUTF16"] = ShellView.fileDropText(from: board) == contents
+            try writeClipping(["public.utf16-plain-text": contents.data(using: .utf16BigEndian)!])
+            checks["textClippingDropReadsUTF16BigEndian"] = ShellView.fileDropText(from: board) == contents
+            try writeClipping(["public.rtf": "{\\rtf1\\ansi styled text}"])
+            checks["textClippingDropReadsRichText"] = ShellView.fileDropText(from: board) == "styled text"
+            try writeClipping(["public.utf8-plain-text": ""])
+            checks["textClippingDropPreservesEmptyText"] = ShellView.fileDropText(from: board) == ""
+            try Data("invalid clipping".utf8).write(to: clipping)
+            capture.sent.removeAll()
+            checks["textClippingDropRejectsUnreadableContents"] = !capture.insertFileDrop(from: board) && capture.sent.isEmpty
+        } catch { checks["textClippingFixturesCreated"] = false }
     }
 
     final class FullScreenChecks {

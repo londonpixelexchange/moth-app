@@ -282,7 +282,34 @@ class ShellView: LocalProcessTerminalView {
     static func fileDropText(from pasteboard: NSPasteboard) -> String? {
         let urls = fileURLs(from: pasteboard)
         guard !urls.isEmpty else { return nil }
-        return urls.map { quotePath($0.path) }.joined(separator: " ") + " "
+        var text = ""
+        for url in urls {
+            if url.pathExtension.lowercased() == "textclipping" {
+                guard let contents = textClippingContents(at: url) else { return nil }
+                text += contents
+            } else {
+                text += quotePath(url.path) + " "
+            }
+        }
+        return text
+    }
+    private static func textClippingContents(at url: URL) -> String? {
+        guard let data = try? Data(contentsOf: url),
+              let plist = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any],
+              let representations = plist["UTI-Data"] as? [String: Any] else { return nil }
+        let encodings: [(String, String.Encoding)] = [
+            ("public.utf8-plain-text", .utf8),
+            ("public.utf16-external-plain-text", .utf16),
+            ("public.utf16-plain-text", .utf16BigEndian),
+            ("com.apple.traditional-mac-plain-text", .macOSRoman)
+        ]
+        for (type, encoding) in encodings {
+            if let text = representations[type] as? String { return text }
+            if let data = representations[type] as? Data, let text = String(data: data, encoding: encoding) { return text }
+        }
+        let rtf = (representations["public.rtf"] as? Data) ?? (representations["public.rtf"] as? String)?.data(using: .utf8)
+        guard let rtf else { return nil }
+        return (try? NSAttributedString(data: rtf, options: [.documentType: NSAttributedString.DocumentType.rtf], documentAttributes: nil))?.string
     }
     @discardableResult
     func insertFileDrop(from pasteboard: NSPasteboard) -> Bool {
