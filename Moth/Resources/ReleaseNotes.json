@@ -7,7 +7,8 @@
       {
         "title": "Fixed",
         "items": [
-          "Fixed a crash when synchronized terminal output starts after a pane is resized."
+          "Fixed a crash when synchronized terminal output starts after a pane is resized.",
+          "Dropping a text clipping into a terminal inserts its text contents, preserving Unicode, whitespace and line breaks."
         ]
       },
       {
