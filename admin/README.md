@@ -145,7 +145,7 @@ Preserve the existing collector and webhook units. Install the reviewed
 `moth-admin-sync.timer`, using the statistics service identity. Each collector
 timestamp is imported once into the separate dashboard database. Syncs never
 trigger collection. New webhooks appear with the next collector snapshot.
-When the bounded health table is absent, the adapter falls back to accepted
+When the bounded health table is absent or empty, the adapter falls back to accepted
 delivery timestamps from the existing event table. Before rate headers are
 recorded, the dashboard reports rate limits as unavailable.
 

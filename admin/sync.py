@@ -19,8 +19,10 @@ def read_webhooks_and_attribution(path):
         deliveries = [{'at': row[0], 'status': 'accepted'} for row in connection.execute(
             'SELECT received_at FROM webhook_events ORDER BY seq DESC LIMIT 30')]
         if connection.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='admin_webhook_health'").fetchone():
-            deliveries = [{'at': row[0], 'status': row[1]} for row in connection.execute(
+            recent = [{'at': row[0], 'status': row[1]} for row in connection.execute(
                 'SELECT received_at, status FROM admin_webhook_health ORDER BY seq DESC LIMIT 30')]
+            if recent:
+                deliveries = recent
         tagged = dict(connection.execute("SELECT version, COUNT(*) FROM events WHERE kind='download' AND source='homebrew_tagged' GROUP BY version"))
         return deliveries, tagged
     finally:

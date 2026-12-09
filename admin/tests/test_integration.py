@@ -67,6 +67,7 @@ class AdapterTests(unittest.TestCase):
             source = root / 'collector.sqlite3'
             db = sqlite3.connect(source)
             db.executescript('CREATE TABLE events (version TEXT, kind TEXT, source TEXT); CREATE TABLE webhook_events (seq INTEGER, received_at TEXT, payload TEXT, delivery TEXT);')
+            db.execute('CREATE TABLE admin_webhook_health (seq INTEGER, received_at TEXT, status TEXT)')
             db.execute("INSERT INTO events VALUES ('0.1.0', 'download', 'homebrew_tagged')")
             db.execute("INSERT INTO webhook_events VALUES (1, '2026-12-01T12:00:00Z', 'private', 'private')")
             db.commit()
@@ -74,6 +75,7 @@ class AdapterTests(unittest.TestCase):
             before = source.read_bytes()
             deliveries, tagged = read_webhooks_and_attribution(source)
             self.assertEqual(tagged, {'0.1.0': 1})
+            self.assertEqual(deliveries, [{'at': '2026-12-01T12:00:00Z', 'status': 'accepted'}])
             self.assertNotIn('private', json.dumps(deliveries))
             report_path = root / 'report.json'
             report_path.write_text(json.dumps(legacy_report()))
