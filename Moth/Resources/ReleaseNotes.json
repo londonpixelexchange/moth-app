@@ -1,5 +1,18 @@
 [
   {
+    "version": "0.32.6",
+    "build": 86,
+    "status": "released",
+    "sections": [
+      {
+        "title": "Fixed",
+        "items": [
+          "Tab previews stay upright while dragging tabs."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.32.5",
     "build": 85,
     "status": "released",
