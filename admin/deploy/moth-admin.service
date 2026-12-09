@@ -1,0 +1,32 @@
+# Copyright (C) 2026 T E Vaughan and Moth contributors.
+# SPDX-License-Identifier: GPL-3.0-or-later
+[Unit]
+Description=Moth administration dashboard
+After=network.target
+
+[Service]
+Type=simple
+User=moth-stats
+Group=moth-stats
+StateDirectory=moth-admin
+StateDirectoryMode=0700
+WorkingDirectory=/opt/moth-admin/current
+ExecStart=/usr/bin/python3 -B /opt/moth-admin/current/server.py --database /var/lib/moth-admin/dashboard.sqlite3
+Restart=on-failure
+RestartSec=5
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+RestrictAddressFamilies=AF_UNIX AF_INET
+CapabilityBoundingSet=
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+
+[Install]
+WantedBy=multi-user.target

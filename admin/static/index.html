@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow,noarchive">
+  <meta name="color-scheme" content="light dark">
+  <title>Moth Admin</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" type="module"></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to dashboard</a>
+  <header>
+    <a class="brand" href="/">Moth <span>Admin</span></a>
+    <nav aria-label="Dashboard"><a href="#adoption">Adoption</a><a href="#releases">Releases</a><a href="#community">Community</a><a href="#infrastructure">Infrastructure</a></nav>
+    <label class="appearance">Appearance <select id="appearance"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
+  </header>
+  <main id="main">
+    <div class="page-title"><div><h1>Overview</h1><p>Downloads, community and collection health.</p></div><div class="actions"><a href="/export.csv" download>Export CSV</a><a href="/export.json" download>Export JSON</a><button id="refresh" type="button">Refresh</button></div></div>
+    <div class="freshness" role="status" aria-live="polite"><span id="status">Connecting to statistics…</span><span id="updated">Refreshes every 60 seconds</span></div>
+    <section id="adoption" aria-labelledby="adoption-heading">
+      <h2 id="adoption-heading">Adoption</h2>
+      <div class="metrics" id="adoption-metrics"></div>
+      <div class="panel chart-panel"><div class="panel-heading"><div><h3>Download activity</h3><p id="chart-description">Recorded download events across all channels.</p></div><div class="chart-controls"><label>Channel <select id="channel"><option value="total">All channels</option><option value="direct">Direct</option></select></label><label>Period <select id="period"><option value="7">7 days</option><option value="30" selected>30 days</option><option value="90">90 days</option><option value="all">All history</option></select></label><label>View <select id="chart-mode"><option value="daily">Daily</option><option value="cumulative">Cumulative</option></select></label></div></div><div id="downloads-chart" class="chart"></div><details><summary>Download chart data</summary><div id="chart-table" class="table-wrap"></div></details></div>
+      <p class="note">Downloads are recorded events, not unique people or installations. Tagged Homebrew downloads are included in direct downloads. Historical unattributed downloads stay unattributed. All-channel history begins with stored snapshots; direct history uses recorded UTC event dates.</p>
+    </section>
+    <section id="releases" aria-labelledby="releases-heading"><div class="section-heading"><h2 id="releases-heading">Releases</h2><p id="latest-release">Latest release unavailable</p></div><div class="panel table-wrap" id="release-table"></div></section>
+    <section id="community" aria-labelledby="community-heading"><h2 id="community-heading">Community</h2><div id="community-metrics" class="metrics community"></div><div class="panel"><div class="panel-heading"><div><h3>Stars and forks</h3><p>Stars (solid) and forks (dashed). Daily closing snapshots.</p></div></div><div id="community-chart" class="chart"></div><details><summary>Community chart data</summary><div id="community-table" class="table-wrap"></div></details></div></section>
+    <section id="infrastructure" aria-labelledby="infrastructure-heading"><h2 id="infrastructure-heading">Infrastructure</h2><div class="health-grid" id="health"></div><div class="infra-grid"><div class="panel"><h3>Update traffic</h3><dl id="traffic"></dl></div><div class="panel"><h3>GitHub API rate limit</h3><dl id="rate-limit"></dl></div><div class="panel"><h3>Recent webhook deliveries</h3><div id="deliveries" class="table-wrap"></div></div></div></section>
+    <footer><p>Moth Admin</p><p>Missing values display as “Unavailable”. Timestamps use local time; daily chart dates use UTC.</p></footer>
+  </main>
+</body>
+</html>

@@ -1,0 +1,10 @@
+# Copyright (C) 2026 T E Vaughan and Moth contributors.
+# SPDX-License-Identifier: GPL-3.0-or-later
+admin.getmoth.dev {
+    route {
+        basic_auth {
+            {$MOTH_ADMIN_USER} {$MOTH_ADMIN_PASSWORD_HASH}
+        }
+        reverse_proxy 127.0.0.1:8097
+    }
+}

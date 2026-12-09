@@ -1,0 +1,25 @@
+# Copyright (C) 2026 T E Vaughan and Moth contributors.
+# SPDX-License-Identifier: GPL-3.0-or-later
+[Unit]
+Description=Store Moth dashboard aggregate history
+After=moth-stats.service
+
+[Service]
+Type=oneshot
+User=moth-stats
+Group=moth-stats
+StateDirectory=moth-admin
+StateDirectoryMode=0700
+ExecStart=/usr/bin/python3 -B /opt/moth-admin/current/sync.py --database /var/lib/moth-admin/dashboard.sqlite3 --report /var/lib/moth-stats/report.json --release /srv/moth/current/api/mac-release --collector-database /var/lib/moth-stats/stats.sqlite3 --check-webhook-service
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+RestrictAddressFamilies=AF_UNIX
+CapabilityBoundingSet=
+TimeoutStartSec=30
