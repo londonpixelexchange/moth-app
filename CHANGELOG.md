@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.32.6
+
+### Fixed
+
+- Tab previews stay upright while dragging tabs.
+
 ## 0.32.4
 
 ### Fixed

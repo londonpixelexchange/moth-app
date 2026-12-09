@@ -68,7 +68,10 @@ final class TerminalTabButton: NSButton, NSDraggingSource {
         let item = NSPasteboardItem(); item.setString(workspaceID.uuidString, forType: .mothTab)
         let preview = NSDraggingItem(pasteboardWriter: item)
         let image = NSImage(size: bounds.size)
-        image.lockFocus(); draw(bounds); image.unlockFocus()
+        if let bitmap = bitmapImageRepForCachingDisplay(in: bounds) {
+            cacheDisplay(in: bounds, to: bitmap)
+            image.addRepresentation(bitmap)
+        }
         preview.setDraggingFrame(bounds, contents: image)
         beginDraggingSession(with: [preview], event: event, source: self).animatesToStartingPositionsOnCancelOrFail = false
     }
