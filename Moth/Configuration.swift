@@ -10,21 +10,66 @@ import TOMLKit
 struct Configuration: Codable {
     struct Typography: Codable, Equatable {
         var lineHeight: Double = 1
+        var opticalSizing = false
+        var fallbackFonts:[String] = []
+        var unicodeFonts = ""
+        var faintColour = "dim"
+        var brightenBold = true
+        var pixelAligned = false
+        var horizontalPadding:Double = 0
+        var verticalPadding:Double = 0
+        var baselineShift:Double = 0
+        var underlineWeight:Double = 0
+        var underlineShift:Double = 0
+        var curlAmplitude:Double = 0
+        var curlCycles:Double = 1
+        var strikeWeight:Double = 1
+        var strikeShift:Double = 0
         var characterSpacing: Double = 0
+        var proceduralGlyphs = true
+        var morphProfiles = false
         var ligatures = false
         var antialias = true
         var useBold = true
         var useItalic = true
         var features: [String:Int] = [:]
+        // PostScript name followed by a slash and a four-byte axis tag.
+        var variations: [String:Double] = [:]
+        private struct Coordinate: Decodable {
+            let value: Double
+            init(from decoder: Decoder) throws {
+                let number = try decoder.singleValueContainer()
+                if let integer = try? number.decode(Int.self) { value = Double(integer) }
+                else { value = try number.decode(Double.self) }
+            }
+        }
         init() {}
         init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy:CodingKeys.self)
             lineHeight = try c.number(forKey:.lineHeight,default:1)
+            opticalSizing = try c.decodeIfPresent(Bool.self,forKey:.opticalSizing) ?? false
+            pixelAligned = try c.decodeIfPresent(Bool.self,forKey:.pixelAligned) ?? false
+            faintColour = try c.decodeIfPresent(String.self,forKey:.faintColour) ?? "dim"
+            brightenBold = try c.decodeIfPresent(Bool.self,forKey:.brightenBold) ?? true
+            unicodeFonts = try c.decodeIfPresent(String.self,forKey:.unicodeFonts) ?? ""
+            fallbackFonts = try c.decodeIfPresent([String].self,forKey:.fallbackFonts) ?? []
+            horizontalPadding = try c.number(forKey:.horizontalPadding,default:0)
+            verticalPadding = try c.number(forKey:.verticalPadding,default:0)
+            baselineShift = try c.number(forKey:.baselineShift,default:0)
+            underlineWeight = try c.number(forKey:.underlineWeight,default:0)
+            underlineShift = try c.number(forKey:.underlineShift,default:0)
+            curlAmplitude = try c.number(forKey:.curlAmplitude,default:0)
+            curlCycles = try c.number(forKey:.curlCycles,default:1)
+            strikeWeight = try c.number(forKey:.strikeWeight,default:1)
+            strikeShift = try c.number(forKey:.strikeShift,default:0)
             characterSpacing = try c.number(forKey:.characterSpacing,default:0)
+            proceduralGlyphs = try c.decodeIfPresent(Bool.self,forKey:.proceduralGlyphs) ?? true
+            morphProfiles = try c.decodeIfPresent(Bool.self,forKey:.morphProfiles) ?? false
             ligatures = try c.decodeIfPresent(Bool.self,forKey:.ligatures) ?? false
             antialias = try c.decodeIfPresent(Bool.self,forKey:.antialias) ?? true
             useBold = try c.decodeIfPresent(Bool.self,forKey:.useBold) ?? true
             useItalic = try c.decodeIfPresent(Bool.self,forKey:.useItalic) ?? true
+            variations = try c.decodeIfPresent([String:Coordinate].self,forKey:.variations)?.mapValues(\.value) ?? [:]
             features = try c.decodeIfPresent([String:Int].self,forKey:.features) ?? [:]
         }
     }
@@ -173,6 +218,9 @@ struct Configuration: Codable {
         var paint = Paint()
         var shape = "block"
         var animation = "breathe"
+        var springMotion = false
+        var cornerRadius = 0.0
+        var thickness = 2.0
         var period: Double = 1.4
         init() {}
         init(from decoder: Decoder) throws {
@@ -181,6 +229,9 @@ struct Configuration: Codable {
             shape = try c.decodeIfPresent(String.self, forKey: .shape) ?? "block"
             animation = try c.decodeIfPresent(String.self, forKey: .animation) ?? "breathe"
             if animation == "steady" { animation = "noblink" }
+            springMotion = try c.decodeIfPresent(Bool.self,forKey:.springMotion) ?? false
+            cornerRadius = try c.number(forKey:.cornerRadius,default:0)
+            thickness = try c.number(forKey:.thickness,default:2)
             period = try c.number(forKey: .period, default: 1.4)
         }
     }
@@ -398,7 +449,7 @@ struct Configuration: Codable {
     var palette: Palette? = nil
     var theme = "system"
     static let defaultFontName = "WumpusMonoPro-Regular"
-    static let bundledFonts = [("Wumpus Mono Pro", "WumpusMonoPro-Regular"),("JetBrains Mono · Nerd Font", "JetBrainsMonoNFM-Regular"),("IBM Plex Mono", "IBMPlexMono")]
+    static let bundledFonts = [("Wumpus Mono Pro", "WumpusMonoPro-Regular"),("Wumpus Mono Pro Variable", "WumpusMonoProVF"),("JetBrains Mono · Nerd Font", "JetBrainsMonoNFM-Regular"),("IBM Plex Mono", "IBMPlexMono")]
     var fontName = Configuration.defaultFontName
     var fontSize: Double = 14
     var typography = Typography()
@@ -494,10 +545,22 @@ struct Configuration: Codable {
             if keybindings[action] == nil && !alreadyUsed { keybindings[action] = binding }
         }
     }
+    // The build determines the default storage and IPC namespace. Test bundles
+    // can change their bundle identifier without changing these defaults.
+    #if MOTH_DEVELOPMENT
+    static let storageName = "moth-dev"
+    #else
+    static let storageName = "moth"
+    #endif
+    static var defaultURL: URL {
+        FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".config/\(storageName)/config.toml")
+    }
     static func isLivePreferences(_ url: URL) -> Bool {
-        let live = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".config/moth",isDirectory:true).resolvingSymlinksInPath().standardizedFileURL.path
         let target = url.resolvingSymlinksInPath().standardizedFileURL.path
-        return target == live || target.hasPrefix(live+"/")
+        return ["moth","moth-dev"].contains { name in
+            let live = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".config/"+name,isDirectory:true).resolvingSymlinksInPath().standardizedFileURL.path
+            return target == live || target.hasPrefix(live+"/")
+        }
     }
     static var url: URL {
         #if MOTH_UPDATER_E2E
@@ -512,7 +575,7 @@ struct Configuration: Codable {
             }
             return FileManager.default.temporaryDirectory.appendingPathComponent("moth-selftest-\(getpid())/config.toml")
         }
-        return FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".config/moth/config.toml")
+        return defaultURL
         #endif
     }
     static func validHex(_ string: String) -> Bool { string.count == 6 && Int(string, radix: 16) != nil }
@@ -547,6 +610,17 @@ struct Configuration: Codable {
         }
         guard (ansiColors.isEmpty || ansiColors.count == 16), ansiColors.allSatisfy(Self.validHex) else { throw Self.invalid("ANSI colours must contain 16 six-digit colours (normal 0–7, then bright 8–15), or [] for defaults.") }
         guard window.borderPaint.valid, background.paint.valid, cursor.paint.valid else { throw Self.invalid("Paint type: solid or linear. Use 2–6 six-digit colours for gradients, or an empty list to inherit; angle: 0–360 degrees.") }
+        guard (0...6).contains(typography.horizontalPadding),
+              (0...8).contains(typography.verticalPadding),
+              (-8...8).contains(typography.baselineShift),
+              (0...4).contains(typography.underlineWeight),
+              (-5...5).contains(typography.underlineShift),
+              (0...4).contains(typography.curlAmplitude),
+              (1...4).contains(typography.curlCycles),
+              (0.5...4).contains(typography.strikeWeight),
+              (-6...6).contains(typography.strikeShift),typography.curlCycles.rounded() == typography.curlCycles else {
+            throw Self.invalid("Check the cell padding, baseline and decoration settings.")
+        }
         guard (1...2).contains(typography.lineHeight), (0...6).contains(typography.characterSpacing), typography.features.count <= 128,
               typography.features.allSatisfy({ $0.key.utf8.count == 4 && $0.key.utf8.allSatisfy { (32...126).contains($0) } && (0...99).contains($0.value) }) else {
             throw Self.invalid("Typography: line height 1–2, character spacing 0–6 pt, and four-character OpenType tags with values 0–99.")
@@ -557,6 +631,23 @@ struct Configuration: Codable {
         guard palette?.valid != false, (9...32).contains(fontSize), (0...100000).contains(scrollback), Self.themeNames.contains(theme), FileManager.default.isExecutableFile(atPath: shell), NSFont(name: fontName, size: fontSize) != nil else {
             throw Self.invalid("Check the theme, font, font size (9–32), history limit (0–100000), and executable shell path.")
         }
+        guard ["dim","opacity","unchanged"].contains(typography.faintColour) else {
+            throw Self.invalid("Choose dim, opacity or unchanged for faint text.")
+        }
+        _ = try FontTypography.rangeFonts(self)
+        guard typography.fallbackFonts.count <= 12,Set(typography.fallbackFonts).count == typography.fallbackFonts.count,
+              typography.fallbackFonts.allSatisfy({ !$0.isEmpty && $0.utf8.count <= 255 && NSFont(name:$0,size:fontSize) != nil }) else {
+            throw Self.invalid("Choose up to twelve installed fallback fonts by PostScript name without duplicates.")
+        }
+        if !typography.variations.isEmpty || typography.opticalSizing {
+            guard typography.variations.count <= 256, typography.variations.allSatisfy({ key,value in
+                let bytes = key.utf8
+                return value.isFinite && (6...260).contains(bytes.count) && bytes.suffix(5).first == 47
+                    && bytes.suffix(4).allSatisfy { (32...126).contains($0) }
+            }) else { throw Self.invalid("Use at most 256 finite font coordinates keyed by font name and axis tag.") }
+            _ = try FontTypography.resolvedFont(self)
+            _ = try FontTypography.styleFonts(self)
+        }
         guard window.padding.isFinite,(0...64).contains(window.padding) else { throw Self.invalid("Window padding must be between 0 and 64 points. Zero removes terminal padding.") }
         guard ["bottom","titlebar"].contains(window.chromePosition),Self.validHex(window.borderColor), (0...6).contains(window.borderWidth), (0...1).contains(window.opacity), (0...1).contains(window.frostIntensity), (0...1).contains(window.liquidGlassIntensity), (0...1).contains(window.glassTintStrength), Self.validHex(window.glassTintColor), Self.backgroundStyles.contains(background.style), (background.effectColors.isEmpty || (2...6).contains(background.effectColors.count)), background.effectColors.allSatisfy(Self.validHex), (2...6).contains(background.colors.count), background.colors.allSatisfy(Self.validHex), (0...1).contains(background.intensity), (0.05...3).contains(background.speed) else {
             throw Self.invalid("Check the window border and background settings. Window opacity must be 0–1. Colours need six hexadecimal digits, without #.")
@@ -565,6 +656,9 @@ struct Configuration: Codable {
             throw Self.invalid("Dynamic colour opacities must match the colour count and be between 0 and 1.")
         }
         guard ["fill","fit"].contains(background.imageScale),(0...1).contains(background.imageOpacity),background.imagePath.utf8.count <= 4096,!background.imagePath.contains("\0") else { throw Self.invalid("Background image: use fit or fill, strength 0–1 and a local file path.") }
+        guard (0...16).contains(cursor.cornerRadius), (0.5...8).contains(cursor.thickness) else {
+            throw Self.invalid("Cursor radius must be 0–16 points and thickness 0.5–8 points.")
+        }
         guard ["block", "underline", "bar"].contains(cursor.shape), ["blink", "breathe", "noblink"].contains(cursor.animation), (0.2...5).contains(cursor.period) else {
             throw Self.invalid("Cursor shape: block, underline, or bar. Animation: blink, breathe, or noblink. Period: 0.2–5 seconds.")
         }
@@ -794,14 +888,187 @@ enum FontTypography {
         if tag.hasPrefix("cv"),let n = Int(tag.suffix(2)) { return "Character variant \(n)" }
         return tag
     }
+    struct Axis {
+        let id: NSNumber
+        let tag: String
+        let name: String
+        let range: ClosedRange<Double>
+        let defaultValue: Double
+        let current: Double
+    }
+
+    static func axes(_ font: NSFont) -> [Axis] {
+        guard let records = CTFontCopyVariationAxes(font) as? [[String:Any]] else { return [] }
+        let current = CTFontCopyVariation(font) as? [NSNumber:NSNumber] ?? [:]
+        var seen = Set<UInt32>()
+        return records.compactMap { record in
+            guard let id = record[kCTFontVariationAxisIdentifierKey as String] as? NSNumber,
+                  let code = UInt32(exactly:id),
+                  let low = record[kCTFontVariationAxisMinimumValueKey as String] as? Double,
+                  let high = record[kCTFontVariationAxisMaximumValueKey as String] as? Double,
+                  let value = record[kCTFontVariationAxisDefaultValueKey as String] as? Double,
+                  low.isFinite, high.isFinite, low < high, low <= value, value <= high else { return nil }
+            let bytes = [24,16,8,0].map { UInt8(truncatingIfNeeded:code >> $0) }
+            guard bytes.allSatisfy({ (32...126).contains($0) }), seen.insert(code).inserted else { return nil }
+            let tag = String(decoding:bytes,as:UTF8.self)
+            let name = record[kCTFontVariationAxisNameKey as String] as? String ?? tag
+            let selected = current[id]?.doubleValue ?? value
+            return Axis(id:id,tag:tag,name:name,range:low...high,defaultValue:value,
+                        current:(low...high).contains(selected) ? selected : value)
+        }
+    }
+
+    struct Instance {
+        let name: String
+        let values: [String:Double]
+    }
+
+    // Query only when the inspector changes typeface. A collection can also
+    // contain unrelated faces, so match both family and variation metadata.
+    static func namedInstances(_ font: NSFont) -> [Instance] {
+        guard let url = CTFontCopyAttribute(font,kCTFontURLAttribute) as? URL, url.isFileURL,
+              let table = CTFontCopyTable(font,0x66766172,[]) as Data?,
+              let faces = CTFontManagerCreateFontDescriptorsFromURL(url as CFURL) as? [CTFontDescriptor] else { return [] }
+        let family = CTFontCopyFamilyName(font) as String
+        var names = Set<String>()
+        return faces.prefix(256).compactMap { face in
+            let candidate = CTFontCreateWithFontDescriptor(face,font.pointSize,nil)
+            guard CTFontCopyFamilyName(candidate) as String == family,
+                  CTFontCopyTable(candidate,0x66766172,[]) as Data? == table,
+                  let name = CTFontCopyName(candidate,kCTFontStyleNameKey) as String?,
+                  !name.isEmpty, names.insert(name).inserted else { return nil }
+            let coordinates = axes(candidate)
+            guard !coordinates.isEmpty else { return nil }
+            return Instance(name:name,values:Dictionary(uniqueKeysWithValues:coordinates.map { ($0.tag,$0.current) }))
+        }
+    }
+
+    private static let instances: NSCache<NSArray,NSFont> = {
+        let cache = NSCache<NSArray,NSFont>()
+        cache.countLimit = 64
+        return cache
+    }()
+
+    private static func preservesGrid(_ base: NSFont, _ candidate: NSFont) -> Bool {
+        func height(_ font: NSFont) -> CGFloat {
+            ceil(CTFontGetAscent(font) + CTFontGetDescent(font) + CTFontGetLeading(font))
+        }
+        guard height(base) == height(candidate),
+              base.advancement(forGlyph:base.glyph(withName:"W")).width ==
+              candidate.advancement(forGlyph:candidate.glyph(withName:"W")).width else { return false }
+        let chars = Array(UInt16(32)...UInt16(126))
+        func advances(_ font: NSFont) -> [CGSize] {
+            var glyphs = [CGGlyph](repeating:0,count:chars.count)
+            var sizes = [CGSize](repeating:.zero,count:chars.count)
+            CTFontGetGlyphsForCharacters(font,chars,&glyphs,chars.count)
+            CTFontGetAdvancesForGlyphs(font,.horizontal,glyphs,&sizes,chars.count)
+            return sizes
+        }
+        return advances(base) == advances(candidate)
+    }
+
+    static func rangeFonts(_ c:Configuration) throws -> [(ClosedRange<UInt32>,NSFont)] {
+        let input = c.typography.unicodeFonts.trimmingCharacters(in:.whitespacesAndNewlines)
+        guard !input.isEmpty else { return [] }
+        let invalid = Configuration.invalid("Use up to 32 non-overlapping Unicode ranges and installed PostScript names, for example U+2190-21FF=Menlo-Regular.")
+        guard input.utf8.count <= 8192 else { throw invalid }
+        var rules:[(ClosedRange<UInt32>,NSFont)] = []
+        for item in input.components(separatedBy:",") {
+            let pair = item.components(separatedBy:"=").map { $0.trimmingCharacters(in:.whitespaces) }
+            guard pair.count == 2,rules.count < 32,let font = NSFont(name:pair[1],size:c.fontSize) else { throw invalid }
+            let bounds = pair[0].uppercased().components(separatedBy:"-")
+            func number(_ text:String) -> UInt32? {
+                let hex = text.hasPrefix("U+") ? String(text.dropFirst(2)) : text
+                guard (1...6).contains(hex.count),hex.allSatisfy(\.isHexDigit) else { return nil }
+                return UInt32(hex,radix:16)
+            }
+            guard bounds.count <= 2,let a = number(bounds[0]),let b = number(bounds.last!),a <= b,b <= 0x10ffff,
+                  !(a...b).overlaps(0xd800...0xdfff),!rules.contains(where:{ $0.0.overlaps(a...b) }) else { throw invalid }
+            rules.append((a...b,font))
+        }
+        return rules
+    }
+
+    static let styles = ["bold","italic","boldItalic","faint","faintItalic"]
+    static func styleFonts(_ config:Configuration) throws -> [String:NSFont] {
+        guard !config.typography.variations.isEmpty else { return [:] }
+        let prefix = config.fontName+"/"
+        var stylesUsed = Set<String>()
+        for key in config.typography.variations.keys where key.hasPrefix(prefix) {
+            let path = String(key.dropFirst(prefix.count))
+            if path.utf8.count == 4 { continue }
+            guard let style = styles.first(where:{ path.hasPrefix($0+"/") && path.utf8.count == $0.utf8.count+5 }) else {
+                throw Configuration.invalid("Unknown typography style or variation axis.")
+            }
+            stylesUsed.insert(style)
+        }
+        var result:[String:NSFont] = [:]
+        for style in stylesUsed { result[style] = try resolvedFont(config,style:style) }
+        return result
+    }
+    static func resolvedFont(_ config: Configuration,style:String = "") throws -> NSFont {
+        let base = defaultFont(config)
+        let saved = config.typography.variations
+        guard !saved.isEmpty || config.typography.opticalSizing else { return base }
+        let prefix = config.fontName + "/" + (style.isEmpty ? "" : style+"/")
+        var selected = saved.filter { $0.key.hasPrefix(prefix) && $0.key.utf8.count == prefix.utf8.count+4 }
+        if config.typography.opticalSizing,selected[prefix+"opsz"] == nil,let axis = axes(base).first(where:{ $0.tag == "opsz" }) {
+            selected[prefix+"opsz"] = min(axis.range.upperBound,max(axis.range.lowerBound,config.fontSize))
+        }
+        guard !selected.isEmpty else { return base }
+        let key: NSArray = [base.fontDescriptor,base.pointSize,selected]
+        if let cached = instances.object(forKey:key) { return cached }
+        let axes = axes(base)
+        var coordinates = CTFontCopyVariation(base) as? [NSNumber:NSNumber] ?? [:]
+        for (name,value) in selected {
+            let tag = String(name.dropFirst(prefix.count))
+            guard let axis = axes.first(where:{ $0.tag == tag }), axis.range.contains(value) else {
+                throw Configuration.invalid("The selected font does not support \(tag) at \(value).")
+            }
+            coordinates[axis.id] = NSNumber(value:value)
+        }
+        let descriptor = base.fontDescriptor.addingAttributes([.variation:coordinates])
+        guard let font = NSFont(descriptor:descriptor,size:base.pointSize), preservesGrid(base,font) else {
+            throw Configuration.invalid("These font coordinates change the terminal grid. Choose a different value.")
+        }
+        instances.setObject(font,forKey:key)
+        return font
+    }
+
+    static func transition(from previous:Configuration,to target:Configuration) -> [NSFont] {
+        guard previous.fontName == target.fontName,previous.fontSize == target.fontSize,
+              previous.typography.variations != target.typography.variations else { return [] }
+        let before = axes(font(previous)), after = axes(font(target))
+        let pairs = after.compactMap { axis -> (String,Double,Double)? in
+            guard ["wght","slnt","ital"].contains(axis.tag),let old = before.first(where:{ $0.tag == axis.tag }),
+                  old.current != axis.current else { return nil }
+            return (axis.tag,old.current,axis.current)
+        }
+        guard !pairs.isEmpty else { return [] }
+        var result: [NSFont] = []
+        for i in 1...7 {
+            let t = (1-cos(Double(i)*Double.pi/8))/2
+            var intermediate = target
+            for (tag,a,b) in pairs { intermediate.typography.variations[target.fontName+"/"+tag] = a+(b-a)*t }
+            guard let face = try? resolvedFont(intermediate) else { return [] }
+            result.append(face)
+        }
+        return result
+    }
+
     static func font(_ config: Configuration) -> NSFont {
+        (try? resolvedFont(config)) ?? defaultFont(config)
+    }
+
+    private static func defaultFont(_ config: Configuration) -> NSFont {
         let base = NSFont(name:config.fontName,size:config.fontSize) ?? .monospacedSystemFont(ofSize:config.fontSize,weight:.regular)
         var features = config.typography.features
         if config.typography.ligatures {
             if features["liga"] == nil { features["liga"] = 1 }; if features["calt"] == nil { features["calt"] = 1 }
         } else { for tag in ["liga","calt","dlig","hlig"] { features[tag] = 0 } }
         let settings = features.sorted { $0.key < $1.key }.map { [kCTFontOpenTypeFeatureTag as String:$0.key,kCTFontOpenTypeFeatureValue as String:$0.value] as [String:Any] }
-        let descriptor = base.fontDescriptor.addingAttributes([.featureSettings:settings,.cascadeList:[NSFontDescriptor(name:"MothNerdSymbolsMono-Regular",size:config.fontSize)]])
+        let cascade = (config.typography.fallbackFonts+["MothNerdSymbolsMono-Regular"]).map { NSFontDescriptor(name:$0,size:config.fontSize) }
+        let descriptor = base.fontDescriptor.addingAttributes([.featureSettings:settings,.cascadeList:cascade])
         return NSFont(descriptor:descriptor,size:config.fontSize) ?? base
     }
 }

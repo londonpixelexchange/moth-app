@@ -20,6 +20,7 @@ touch "$MOTH_VALIDATION_ROOT/started"
 # Use the same macOS launch path as a user opening the app, including foreground activation.
 /usr/bin/open -n -W "$MOTH_VALIDATION_APP" --stdout "$MOTH_VALIDATION_ROOT/stdout.log" --stderr "$MOTH_VALIDATION_ROOT/stderr.log" --env "MOTH_TEST_RESULT=$MOTH_LAUNCHED_RESULT" --env "MOTH_CONFIG_PATH=$MOTH_VALIDATION_ROOT/config.toml" --env "MOTH_TEST_ANIMATION_COMMAND=${MOTH_TEST_ANIMATION_COMMAND:-}" --args --self-test "$@"
 cat "$MOTH_VALIDATION_ROOT/stdout.log" "$MOTH_VALIDATION_ROOT/stderr.log"
+if [[ "${1:-}" == "--manual-review" ]]; then exit 0; fi
 if [[ -s "$MOTH_LAUNCHED_RESULT" ]]; then
   cp "$MOTH_VALIDATION_ROOT/results/"* "$(dirname "$MOTH_VALIDATION_RESULT")/"
   if [[ "$MOTH_VALIDATION_RESULT" != "$(dirname "$MOTH_VALIDATION_RESULT")/TestResults.json" ]]; then cp "$MOTH_LAUNCHED_RESULT" "$MOTH_VALIDATION_RESULT"; fi

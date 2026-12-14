@@ -104,7 +104,7 @@ final class CrashReporter {
                 if automatically {
                     let alert = NSAlert()
                     alert.messageText = "Moth quit unexpectedly"
-                    alert.informativeText = "You can review a diagnostic report and prepare an email to support@getmoth.dev. Nothing is sent automatically."
+                    alert.informativeText = "A diagnostic report is available for review. Sharing it with Moth Support is optional."
                     alert.addButton(withTitle: "Review Report…")
                     alert.addButton(withTitle: "Not Now")
                     alert.addButton(withTitle: "Don’t Ask Again for This Crash")
@@ -131,44 +131,182 @@ final class CrashReporter {
     }
 
     private func review(_ report: CrashReport) {
-        let alert = NSAlert()
-        alert.messageText = "Review Crash Report"
-        alert.informativeText = "This report contains app and system versions, the crashed stack and the Moth binary identifier. Terminal output, settings and machine identifiers are omitted. Review or edit the text before preparing an email to support@getmoth.dev; you send it yourself."
-        let scroll = NSScrollView(frame: NSRect(x: 0, y: 0, width: 600, height: 320))
-        scroll.hasVerticalScroller = true
-        let text = NSTextView(frame: scroll.bounds)
-        text.isRichText = false
-        text.font = .monospacedSystemFont(ofSize: 11, weight: .regular)
-        text.string = report.text
-        text.isVerticallyResizable = true
-        text.autoresizingMask = [.width]
-        scroll.documentView = text
-        alert.accessoryView = scroll
-        alert.addButton(withTitle: "Prepare Email…")
-        alert.addButton(withTitle: "Cancel")
-        alert.addButton(withTitle: "Save Report…")
-        let response = alert.runModal()
-        if response == .alertThirdButtonReturn {
-            let panel = NSSavePanel()
-            panel.nameFieldStringValue = "Moth Crash Report.txt"
-            if panel.runModal() == .OK, let url = panel.url {
-                do { try text.string.write(to: url, atomically: true, encoding: .utf8); acknowledge(report) }
-                catch { NSAlert(error: error).runModal() }
-            }
-        } else if response == .alertFirstButtonReturn {
-            guard let service = NSSharingService(named: .composeEmail), service.canPerform(withItems: [text.string]) else {
-                let error = NSAlert()
-                error.messageText = "Email is unavailable"
-                error.informativeText = "Use Save Report to save a copy, then attach it to an email to support@getmoth.dev."
-                error.runModal()
+        let window = CrashReviewPanel(report: report)
+        window.center()
+        defer { window.orderOut(nil) }
+        while true {
+            switch NSApp.runModal(for: window) {
+            case .cancel:
+                return
+            case .OK:
+                if prepareEmail(window.reportText) {
+                    acknowledge(report)
+                    return
+                }
+            case .saveReport:
+                let panel = NSSavePanel()
+                panel.nameFieldStringValue = "Moth Crash Report.txt"
+                guard panel.runModal() == .OK, let url = panel.url else { continue }
+                do {
+                    try window.reportText.write(to: url, atomically: true, encoding: .utf8)
+                    acknowledge(report)
+                    return
+                } catch {
+                    NSAlert(error: error).runModal()
+                }
+            default:
                 return
             }
-            service.recipients = ["support@getmoth.dev"]
-            service.subject = "Moth crash report"
-            emailService = service
-            service.perform(withItems: [text.string])
-            // Preparing a draft does not confirm that an email was sent.
-            acknowledge(report)
         }
     }
+
+    private func prepareEmail(_ text: String) -> Bool {
+        guard let service = NSSharingService(named: .composeEmail), service.canPerform(withItems: [text]) else {
+            let error = NSAlert()
+            error.messageText = "Email is unavailable"
+            error.informativeText = "Use Save Report to save a copy, then attach it to an email to support@getmoth.dev."
+            error.runModal()
+            return false
+        }
+        service.recipients = ["support@getmoth.dev"]
+        service.subject = "Moth crash report"
+        emailService = service
+        service.perform(withItems: [text])
+        return true
+    }
+}
+
+private extension NSApplication.ModalResponse {
+    static let saveReport = NSApplication.ModalResponse(rawValue: 101)
+}
+
+final class CrashReviewPanel: NSPanel {
+    let comments = NSTextView(frame: NSRect(x: 0, y: 0, width: 590, height: 82))
+    var reportText: String {
+        let notes = comments.string.trimmingCharacters(in: .whitespacesAndNewlines)
+        return notes.isEmpty ? editor.string : notes + "\n\n" + editor.string
+    }
+
+    let editor = NSTextView(frame: NSRect(x: 0, y: 0, width: 590, height: 310))
+
+    init(report: CrashReport) {
+        super.init(contentRect: NSRect(x: 0, y: 0, width: 650, height: 620),
+                   styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
+        isReleasedWhenClosed = false
+        hidesOnDeactivate = false
+        title = "Crash Report"
+        titleVisibility = .hidden
+        titlebarAppearsTransparent = true
+        contentMinSize = NSSize(width: 560, height: 470)
+        guard let root = contentView else { return }
+
+        let icon = NSImageView()
+        icon.image = NSApp.applicationIconImage
+        icon.imageScaling = .scaleProportionallyUpOrDown
+        icon.setAccessibilityElement(false)
+        let heading = NSTextField(labelWithString: "Review Crash Report")
+        heading.font = .systemFont(ofSize: 21, weight: .semibold)
+        let subtitle = NSTextField(labelWithString: "Email drafts are addressed to support@getmoth.dev.")
+        subtitle.textColor = .secondaryLabelColor
+        let labels = NSStackView(views: [heading, subtitle])
+        labels.orientation = .vertical
+        labels.alignment = .leading
+        labels.spacing = 4
+        let header = NSStackView(views: [icon, labels])
+        header.spacing = 12
+        header.alignment = .centerY
+
+        let prompt = NSTextField(labelWithString: "What happened before the crash?")
+        prompt.font = .systemFont(ofSize: 13, weight: .semibold)
+        let optional = NSTextField(labelWithString: "Optional")
+        optional.font = .systemFont(ofSize: 12)
+        optional.textColor = .secondaryLabelColor
+        let question = NSStackView(views: [prompt, NSView(), optional])
+        question.alignment = .firstBaseline
+        let notes = NSScrollView()
+        notes.hasVerticalScroller = true
+        notes.autohidesScrollers = true
+        notes.wantsLayer = true
+        notes.layer?.cornerRadius = 10
+        notes.layer?.masksToBounds = true
+        comments.isRichText = false
+        comments.font = .systemFont(ofSize: 13)
+        comments.allowsUndo = true
+        comments.textContainerInset = NSSize(width: 10, height: 10)
+        comments.isVerticallyResizable = true
+        comments.isHorizontallyResizable = false
+        comments.autoresizingMask = [.width]
+        comments.textContainer?.widthTracksTextView = true
+        comments.setAccessibilityLabel("What happened before the crash? Optional")
+        notes.documentView = comments
+
+        let scroll = NSScrollView()
+        scroll.drawsBackground = false
+        scroll.hasVerticalScroller = true
+        scroll.autohidesScrollers = true
+        scroll.wantsLayer = true
+        scroll.layer?.cornerRadius = 12
+        scroll.layer?.masksToBounds = true
+        editor.isRichText = false
+        editor.allowsUndo = true
+        editor.isAutomaticQuoteSubstitutionEnabled = false
+        editor.isAutomaticDashSubstitutionEnabled = false
+        editor.isAutomaticTextReplacementEnabled = false
+        editor.isAutomaticSpellingCorrectionEnabled = false
+        editor.font = .monospacedSystemFont(ofSize: 12, weight: .regular)
+        editor.textContainerInset = NSSize(width: 12, height: 14)
+        editor.isVerticallyResizable = true
+        editor.isHorizontallyResizable = false
+        editor.autoresizingMask = [.width]
+        editor.textContainer?.widthTracksTextView = true
+        editor.setAccessibilityLabel("Crash report text")
+        editor.string = report.text
+        scroll.documentView = editor
+
+        let shield = NSImageView()
+        shield.image = NSImage(systemSymbolName: "lock", accessibilityDescription: nil)
+        shield.contentTintColor = .secondaryLabelColor
+        let note = NSTextField(wrappingLabelWithString:
+            "Diagnostics exclude terminal output, settings and machine identifiers.")
+        note.font = .systemFont(ofSize: 12)
+        note.textColor = .secondaryLabelColor
+        let privacy = NSStackView(views: [shield, note])
+        privacy.alignment = .top
+        privacy.spacing = 7
+
+        let save = NSButton(title: "Save Report…", target: self, action: #selector(saveReport))
+        let cancel = NSButton(title: "Cancel", target: self, action: #selector(cancelOperation(_:)))
+        cancel.keyEquivalent = "\u{1b}"
+        let draft = NSButton(title: "Prepare Email…", target: self, action: #selector(draftEmail))
+        draft.image = NSImage(systemSymbolName: "envelope", accessibilityDescription: nil)
+        draft.imagePosition = .imageLeading
+        draft.keyEquivalent = "\r"
+        draft.keyEquivalentModifierMask = .command
+        let actions = NSStackView(views: [save, NSView(), cancel, draft])
+        actions.spacing = 10
+        for view in [header, question, notes, scroll, privacy, actions] {
+            view.translatesAutoresizingMaskIntoConstraints = false
+            root.addSubview(view)
+            view.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: 24).isActive = true
+            view.trailingAnchor.constraint(equalTo: root.trailingAnchor, constant: -24).isActive = true
+        }
+        NSLayoutConstraint.activate([
+            icon.widthAnchor.constraint(equalToConstant: 54),
+            icon.heightAnchor.constraint(equalTo: icon.widthAnchor),
+            header.topAnchor.constraint(equalTo: root.topAnchor, constant: 4),
+            question.topAnchor.constraint(equalTo: header.bottomAnchor, constant: 18),
+            notes.topAnchor.constraint(equalTo: question.bottomAnchor, constant: 7),
+            notes.heightAnchor.constraint(equalToConstant: 82),
+            scroll.topAnchor.constraint(equalTo: notes.bottomAnchor, constant: 14),
+            privacy.topAnchor.constraint(equalTo: scroll.bottomAnchor, constant: 14),
+            actions.topAnchor.constraint(equalTo: privacy.bottomAnchor, constant: 18),
+            actions.bottomAnchor.constraint(equalTo: root.bottomAnchor, constant: -20)
+        ])
+        initialFirstResponder = comments
+    }
+
+    override func cancelOperation(_ sender: Any?) { NSApp.stopModal(withCode: .cancel) }
+    override func performClose(_ sender: Any?) { cancelOperation(sender) }
+    @objc private func saveReport() { NSApp.stopModal(withCode: .saveReport) }
+    @objc private func draftEmail() { NSApp.stopModal(withCode: .OK) }
 }

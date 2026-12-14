@@ -11,6 +11,17 @@ private final class SettingsAction: NSObject {
     @objc func invoke(_ sender: Any?) { run(sender) }
 }
 
+/// Preview continuously while dragging and persist once on release.
+private final class AxisSlider: NSSlider {
+    private(set) var dragging = false
+    override func mouseDown(with event: NSEvent) {
+        dragging = true
+        super.mouseDown(with:event)
+        dragging = false
+        _ = sendAction(action,to:target)
+    }
+}
+
 /// Capture shortcuts before menu equivalents consume the event.
 final class ShortcutCaptureField: NSTextField {
     var onCapture: (() -> Void)?
@@ -37,6 +48,10 @@ final class AppearancePanel: NSWindowController, NSTextFieldDelegate, NSTableVie
     let livePreview = TerminalPreviewView(frame: .zero)
     let tabs = NSTabView()
     let navigation = NSTableView()
+    let search = SettingsSearch()
+    private var buildingSection = ""
+    private var searchOptions: [String:String] = [:]
+    private var fieldSections: [String:String] = [:]
     private(set) var editingProfileID: String?
     private let profileSelector = NSPopUpButton()
     private let defaultProfileSelector = NSPopUpButton()
@@ -54,7 +69,15 @@ final class AppearancePanel: NSWindowController, NSTextFieldDelegate, NSTableVie
     private var editingFile: URL { editingProfileID.map { ProfileStore.url($0,in:application.profileDirectory) } ?? Configuration.url }
     func selectProfile(_ id: String?) {
         let next = application.profile(id)?.id
-        guard next != editingProfileID else { return }; flushAudioEdits(); editingProfileID = next; featureSignature = ""; refresh()
+        guard next != editingProfileID else { return }
+        flushAudioEdits()
+        let previous = settingsConfig
+        editingProfileID = next
+        featureSignature = ""
+        if !livePreview.isHidden {
+            livePreview.terminalPane.prepareProfileTransition(from:previous,to:settingsConfig)
+        }
+        refresh()
     }
     private func refreshProfileSelectors() {
         if editingProfileID != nil && application.profile(editingProfileID) == nil { editingProfileID = nil }
@@ -120,6 +143,11 @@ final class AppearancePanel: NSWindowController, NSTextFieldDelegate, NSTableVie
     private var selectedMacro = ""
     private let encodingSelector = NSPopUpButton()
     private let fontFeatures = NSStackView()
+    private let axisStack = NSStackView()
+    private var axisActions: [SettingsAction] = []
+    private var axisUpdates: [(Configuration) -> Void] = []
+    private var axisFont: NSFont?
+    private var axisStyle = ""
     private var featureSignature = ""
     private var featureActions: [SettingsAction] = []
     private var fontDescription = NSTextField(labelWithString: "")
@@ -128,7 +156,8 @@ final class AppearancePanel: NSWindowController, NSTextFieldDelegate, NSTableVie
         self.application = application
         let window = NSWindow(contentRect: NSRect(x: 0,y: 0,width: 980,height: 800), styleMask: [.titled,.closable,.miniaturizable,.resizable], backing: .buffered, defer: false)
         super.init(window: window)
-        shortcutMonitor = NSEvent.addLocalMonitorForEvents(matching:.keyDown) { [weak self] event in
+        shortcutMonitor = NSEvent.addLocalMonitorForEvents(matching:[.keyDown,.leftMouseDown,.rightMouseDown]) { [weak self] event in
+            if event.type != .keyDown { self?.search.outsideClick(event); return event }
             return self?.captureShortcutEvent(event) == true ? nil : event
         }
         window.delegate = self; window.title = "Settings"; window.isReleasedWhenClosed = false; window.minSize = NSSize(width: 940,height: 700); window.center()
@@ -146,11 +175,14 @@ final class AppearancePanel: NSWindowController, NSTextFieldDelegate, NSTableVie
         navigation.style = .sourceList
         let column = NSTableColumn(identifier:NSUserInterfaceItemIdentifier("section")); column.resizingMask = .autoresizingMask; navigation.addTableColumn(column)
         navigation.dataSource = self; navigation.delegate = self; navigation.setAccessibilityLabel("Settings sections"); navigationScroll.documentView = navigation
-        for view in [sidebar,sidebarTitle,navigationScroll] { view.translatesAutoresizingMaskIntoConstraints = false; root.addSubview(view) }
+        for view in [sidebar,sidebarTitle,search.bar,navigationScroll] { view.translatesAutoresizingMaskIntoConstraints = false; root.addSubview(view) }
         NSLayoutConstraint.activate([
             sidebar.leadingAnchor.constraint(equalTo:root.leadingAnchor),sidebar.topAnchor.constraint(equalTo:root.topAnchor),sidebar.bottomAnchor.constraint(equalTo:root.bottomAnchor),sidebar.widthAnchor.constraint(equalToConstant:210),
             sidebarTitle.leadingAnchor.constraint(equalTo:sidebar.leadingAnchor,constant:20),sidebarTitle.topAnchor.constraint(equalTo:sidebar.topAnchor,constant:25),
-            navigationScroll.leadingAnchor.constraint(equalTo:sidebar.leadingAnchor,constant:8),navigationScroll.trailingAnchor.constraint(equalTo:sidebar.trailingAnchor,constant:-8),navigationScroll.topAnchor.constraint(equalTo:sidebarTitle.bottomAnchor,constant:20),navigationScroll.bottomAnchor.constraint(equalTo:sidebar.bottomAnchor,constant:-16)
+            search.bar.leadingAnchor.constraint(equalTo:sidebar.leadingAnchor,constant:14),
+            search.bar.trailingAnchor.constraint(equalTo:sidebar.trailingAnchor,constant:-14),
+            search.bar.topAnchor.constraint(equalTo:sidebarTitle.bottomAnchor,constant:14),
+            navigationScroll.leadingAnchor.constraint(equalTo:sidebar.leadingAnchor,constant:8),navigationScroll.trailingAnchor.constraint(equalTo:sidebar.trailingAnchor,constant:-8),navigationScroll.topAnchor.constraint(equalTo:search.bar.bottomAnchor,constant:12),navigationScroll.bottomAnchor.constraint(equalTo:sidebar.bottomAnchor,constant:-16)
         ])
         tabs.tabViewType = .noTabsNoBorder; tabs.delegate = self
         let footer = NSStackView(); footer.orientation = .vertical; footer.alignment = .leading; footer.spacing = 5
@@ -173,6 +205,9 @@ final class AppearancePanel: NSWindowController, NSTextFieldDelegate, NSTableVie
             footer.leadingAnchor.constraint(equalTo: sidebar.trailingAnchor,constant: 24),footer.trailingAnchor.constraint(equalTo: root.trailingAnchor,constant: -24),footer.bottomAnchor.constraint(equalTo: root.bottomAnchor,constant: -16),fileRow.widthAnchor.constraint(equalTo: footer.widthAnchor)
         ])
         buildTheme(); buildText(); buildColours(); buildCursor(); buildWindow(); buildShell(); buildBell(); buildKeyboardSounds(); buildProfiles(); buildMacros(); buildShortcuts(); buildLookup(); buildClosing(); buildUpdates(); buildAdvanced()
+        search.destinations = { [weak self] in self?.searchDestinations() ?? [] }
+        search.reveal = { [weak self] match in self?.showSetting(match) }
+        search.install(in:root)
         navigation.reloadData(); navigation.selectRowIndexes(IndexSet(integer:0),byExtendingSelection:false)
         refresh()
     }
@@ -188,7 +223,9 @@ final class AppearancePanel: NSWindowController, NSTextFieldDelegate, NSTableVie
         let config = settingsConfig
         for card in paletteButtons { card.state = card.identifier?.rawValue == config.theme ? .on : .off }
         fontDescription.stringValue = "\(NSFont(name: config.fontName,size: config.fontSize)?.displayName ?? config.fontName) · \(Int(config.fontSize)) pt"
+        refreshAxes(config)
         refreshFontFeatures()
+        search.invalidate()
         let plain = config.background.style == "solid"
         backgroundEnabled.state = config.background.style == "flow" ? .on : .off; animatedControls.isHidden = config.background.style != "flow"; plainBackgroundControls.isHidden = !plain
         imageControls.isHidden = config.background.style != "image"
@@ -199,8 +236,8 @@ final class AppearancePanel: NSWindowController, NSTextFieldDelegate, NSTableVie
         if let error = application.configError ?? application.profileError { showingFileError = true; showError(error.localizedDescription) }
         else if showingFileError { showingFileError = false; errorLabel.isHidden = true; errorLabel.stringValue = "" }
     }
-    private func refreshPreview() {
-        var sample = settingsConfig
+    private func refreshPreview(_ candidate: Configuration? = nil) {
+        var sample = candidate ?? settingsConfig
         sample.window.frosted = false
         let editingGlass = tabs.selectedTabViewItem?.identifier as? String == "Window" && windowSections.selectedSegment == 1
         if !editingGlass { sample.window.opacity = 1; sample.window.liquidGlass = false; sample.window.glassTintStrength = 0 }
@@ -231,8 +268,13 @@ final class AppearancePanel: NSWindowController, NSTextFieldDelegate, NSTableVie
         return field.capture(event)
     }
     deinit { if let shortcutMonitor { NSEvent.removeMonitor(shortcutMonitor) } }
-    private func register(_ id: String, _ view: NSView) { fields[id] = view; view.identifier = NSUserInterfaceItemIdentifier(id) }
+    private func register(_ id: String, _ view: NSView) {
+        fields[id] = view
+        view.identifier = NSUserInterfaceItemIdentifier(id)
+        fieldSections[id] = id.hasPrefix("axis.") || id.hasPrefix("opentype.") ? "Font" : buildingSection
+    }
     private func page(_ name: String, grouped: Bool = true) -> NSStackView {
+        buildingSection = name
         let item = NSTabViewItem(identifier: name); item.label = name
         let scroll = NSScrollView(); scroll.hasVerticalScroller = true; scroll.drawsBackground = false; item.view = scroll
         let document = AppearanceDocumentView(); document.translatesAutoresizingMaskIntoConstraints = false; scroll.documentView = document
@@ -256,7 +298,7 @@ final class AppearancePanel: NSWindowController, NSTextFieldDelegate, NSTableVie
         }
         let card = NSBox(); card.boxType = .custom; card.titlePosition = .noTitle; card.cornerRadius = 10; card.borderWidth = 0.5; card.borderColor = .separatorColor; card.fillColor = .controlBackgroundColor; card.contentViewMargins = .zero
         let body = NSView(); card.contentView = body
-        let content = NSStackView(); content.orientation = .vertical; content.alignment = .leading; content.spacing = 12; content.translatesAutoresizingMaskIntoConstraints = false; body.addSubview(content)
+        let content = SettingsGroup(); content.label = title ?? ""; content.orientation = .vertical; content.alignment = .leading; content.spacing = 12; content.translatesAutoresizingMaskIntoConstraints = false; body.addSubview(content)
         page.addArrangedSubview(card); card.widthAnchor.constraint(equalTo:page.widthAnchor).isActive = true
         NSLayoutConstraint.activate([content.leadingAnchor.constraint(equalTo:body.leadingAnchor,constant:16),content.trailingAnchor.constraint(equalTo:body.trailingAnchor,constant:-16),content.topAnchor.constraint(equalTo:body.topAnchor,constant:14),content.bottomAnchor.constraint(equalTo:body.bottomAnchor,constant:-14)])
         return content
@@ -269,7 +311,8 @@ final class AppearancePanel: NSWindowController, NSTextFieldDelegate, NSTableVie
         if visual { pageTopWithoutPreview.isActive = false; pageTop.isActive = true }
         else { pageTop.isActive = false; pageTopWithoutPreview.isActive = true }
     }
-    func windowWillClose(_ notification: Notification) { flushAudioEdits(); KeyboardSoundPlayer.shared.stopAudition() }
+    func windowDidResignKey(_ notification: Notification) { search.dismiss() }
+    func windowWillClose(_ notification: Notification) { search.dismiss(); flushAudioEdits(); KeyboardSoundPlayer.shared.stopAudition() }
     static func terminalCursorIcon() -> NSImage {
         let image = NSImage(size:NSSize(width:18,height:18),flipped:false) { _ in
             ("A" as NSString).draw(at:NSPoint(x:0,y:1),withAttributes:[.font:NSFont.systemFont(ofSize:13,weight:.medium),.foregroundColor:NSColor.black])
@@ -296,6 +339,7 @@ final class AppearancePanel: NSWindowController, NSTextFieldDelegate, NSTableVie
         if navigation.selectedRow != index { navigation.selectRowIndexes(IndexSet(integer:index),byExtendingSelection:false) }
         if previewHeight != nil { updatePreviewVisibility() }
         if name != "Keyboard Sounds" { KeyboardSoundPlayer.shared.stopAudition() }
+        search.dismiss()
     }
     private func section(_ title: String, in page: NSStackView) {
         let separator = NSBox(); separator.boxType = .separator
@@ -306,19 +350,21 @@ final class AppearancePanel: NSWindowController, NSTextFieldDelegate, NSTableVie
         let label = NSTextField(wrappingLabelWithString: text); label.textColor = .secondaryLabelColor; label.font = .systemFont(ofSize: 12)
         page.addArrangedSubview(label); label.widthAnchor.constraint(equalTo: page.widthAnchor).isActive = true
     }
-    private func row(_ title: String, _ control: NSView, in page: NSStackView) {
-        let line: NSStackView
-        if title.isEmpty { line = NSStackView(views:[control,NSView()]) }
+    @discardableResult private func row(_ title: String, _ control: NSView, in page: NSStackView) -> SettingsRow {
+        let line: SettingsRow
+        if title.isEmpty { line = SettingsRow(views:[control,NSView()]) }
         else {
             let label = NSTextField(labelWithString:title); label.font = .systemFont(ofSize:13)
             let spacer = NSView(); spacer.setContentHuggingPriority(.defaultLow,for:.horizontal)
-            line = NSStackView(views:[label,spacer,control])
+            line = SettingsRow(views:[label,spacer,control])
             label.setContentCompressionResistancePriority(.required,for:.horizontal)
             control.widthAnchor.constraint(equalToConstant:300).isActive = true
         }
+        line.label = title
         line.orientation = .horizontal; line.alignment = .centerY; line.spacing = 16
         line.heightAnchor.constraint(greaterThanOrEqualToConstant:30).isActive = true
         page.addArrangedSubview(line); line.widthAnchor.constraint(equalTo:page.widthAnchor).isActive = true
+        return line
     }
     @discardableResult private func check(_ id: String, _ title: String, _ key: WritableKeyPath<Configuration,Bool>, in page: NSStackView) -> NSButton {
         let box = NSButton(checkboxWithTitle: title,target: nil,action: nil); register(id,box)
@@ -328,6 +374,7 @@ final class AppearancePanel: NSWindowController, NSTextFieldDelegate, NSTableVie
     }
     private func choice(_ id: String, _ title: String, _ key: WritableKeyPath<Configuration,String>, _ values: [(String,String)], in page: NSStackView) {
         let popup = NSPopUpButton(); popup.addItems(withTitles: values.map(\.0)); register(id,popup); popup.setAccessibilityLabel(title)
+        searchOptions[id] = values.map(\.0).joined(separator:" ")
         action(popup) { [weak self,weak popup] _ in guard let self,let popup else { return }; self.commit { $0[keyPath:key] = values[popup.indexOfSelectedItem].1 } }
         refreshers.append { [weak self,weak popup] in guard let self else { return }; popup?.selectItem(at: values.firstIndex(where: { $0.1 == self.settingsConfig[keyPath:key] }) ?? 0) }
         row(title,popup,in:page)
@@ -350,9 +397,9 @@ final class AppearancePanel: NSWindowController, NSTextFieldDelegate, NSTableVie
         }
         return false
     }
-    private func number(_ id: String, _ title: String, range: ClosedRange<Double>, get: @escaping (Configuration)->Double, set: @escaping (inout Configuration,Double)->Void, in page: NSStackView) {
+    private func number(_ id: String, _ title: String, range: ClosedRange<Double>, get: @escaping (Configuration)->Double, set: @escaping (inout Configuration,Double)->Void, enabled: ((Configuration)->Bool)? = nil, in page: NSStackView) {
         let field = NSTextField(); field.delegate = self; register(id,field); field.setAccessibilityLabel(title); field.widthAnchor.constraint(equalToConstant:100).isActive = true
-        let step: Double = id == "typography.lineHeight" ? 0.05 : id == "typography.characterSpacing" ? 0.25 : id == "bell.duration" ? 0.01 : id == "cursor.period" ? 0.1 : id == "window.borderWidth" ? 0.25 : 1
+        let step: Double = id == "typography.lineHeight" ? 0.05 : id.hasPrefix("typography.") && id != "typography.curlCycles" ? 0.25 : id == "bell.duration" ? 0.01 : id == "cursor.period" ? 0.1 : ["window.borderWidth","cursor.cornerRadius","cursor.thickness"].contains(id) ? 0.25 : 1
         let formatter = NumberFormatter(); formatter.numberStyle = .decimal; formatter.maximumFractionDigits = 3; formatter.usesGroupingSeparator = false
         let save: () -> Void = { [weak self,weak field] in
             guard let self,let field else { return }
@@ -372,7 +419,18 @@ final class AppearancePanel: NSWindowController, NSTextFieldDelegate, NSTableVie
         numericAdjusters[ObjectIdentifier(field)] = adjust
         action(stepper) { [weak field,weak stepper] _ in guard let field,let stepper else { return }; field.stringValue = formatter.string(from:NSNumber(value:stepper.doubleValue)) ?? ""; save() }
         refreshers.append { [weak self,weak field,weak stepper] in guard let self,let field,field.currentEditor() == nil else { return }; let value = get(self.settingsConfig); field.stringValue = formatter.string(from:NSNumber(value:value)) ?? ""; stepper?.doubleValue = value }
-        let wrap = NSStackView(views:[field,stepper,NSView()]); wrap.spacing = 6; row(title,wrap,in:page)
+        let wrap = NSStackView(views:[field,stepper,NSView()]); wrap.spacing = 6
+        let line = row(title,wrap,in:page)
+        if let enabled {
+            let label = line.arrangedSubviews.first as? NSTextField
+            refreshers.append { [weak self,weak label,weak field,weak stepper] in
+                guard let self else { return }
+                let active = enabled(self.settingsConfig)
+                field?.isEnabled = active
+                stepper?.isEnabled = active
+                label?.textColor = active ? .labelColor : .disabledControlTextColor
+            }
+        }
     }
     private func slider(_ id: String, _ title: String, _ key: WritableKeyPath<Configuration,Double>, range: ClosedRange<Double>, in page: NSStackView) {
         let slider = NSSlider(value: range.lowerBound,minValue: range.lowerBound,maxValue: range.upperBound,target: nil,action: nil); slider.isContinuous = id.hasPrefix("window.") || id.hasPrefix("background.") || id == "keyboardSound.volume" || id == "keyboardSound.reverb"; register(id,slider); slider.setAccessibilityLabel(title)
@@ -532,29 +590,188 @@ final class AppearancePanel: NSWindowController, NSTextFieldDelegate, NSTableVie
         for font in Configuration.bundledFonts { bundled.addItem(withTitle:font.0) }
         action(bundled) { [weak self,weak bundled] _ in guard let self,let bundled,bundled.indexOfSelectedItem > 0 else { return }; self.commit { $0.fontName = Configuration.bundledFonts[bundled.indexOfSelectedItem-1].1 } }
         refreshers.append { [weak self,weak bundled] in guard let self else { return }; bundled?.selectItem(at:Configuration.bundledFonts.firstIndex { $0.1 == self.settingsConfig.fontName }.map { $0+1 } ?? 0) }
+        register("bundledFonts",bundled)
         row("Bundled fonts",bundled,in:face)
         number("fontSize","Font size (pt)",range:9...32,get:{$0.fontSize},set:{$0.fontSize = $1},in:face)
-        note("Monospaced fonts keep the terminal grid aligned. Nerd Fonts include prompt symbols and icons.",in:face)
-        let spacing = group("Spacing",in:page)
+        check("typography.proceduralGlyphs","Draw box, block and Powerline glyphs procedurally",\.typography.proceduralGlyphs,in:face)
+        check("typography.morphProfiles","Animate variable font changes between profiles",\.typography.morphProfiles,in:face)
+        axisStack.orientation = .vertical
+        axisStack.alignment = .leading
+        axisStack.spacing = 8
+        face.addArrangedSubview(axisStack)
+        axisStack.widthAnchor.constraint(equalTo:face.widthAnchor).isActive = true
+        let spacing = group("Cell geometry",in:page)
         number("typography.lineHeight","Line height (×)",range:1...2,get:{$0.typography.lineHeight},set:{$0.typography.lineHeight = $1},in:spacing)
+        number("typography.horizontalPadding","Horizontal cell padding (pt)",range:0...6,get:{$0.typography.horizontalPadding},set:{$0.typography.horizontalPadding = $1},in:spacing)
+        number("typography.verticalPadding","Vertical cell padding (pt)",range:0...8,get:{$0.typography.verticalPadding},set:{$0.typography.verticalPadding = $1},in:spacing)
+        number("typography.baselineShift","Baseline offset (pt)",range:-8...8,get:{$0.typography.baselineShift},set:{$0.typography.baselineShift = $1},in:spacing)
         number("typography.characterSpacing","Character spacing (pt)",range:0...6,get:{$0.typography.characterSpacing},set:{$0.typography.characterSpacing = $1},in:spacing)
-        note("Extra space applies to the terminal grid, including the cursor and selection. Text stays centred vertically.",in:spacing)
+        note("Baseline movement is limited by the available vertical space. Increase vertical padding for more travel.",in:spacing)
+        let decorations = group("Text decorations",in:page)
+        number("typography.underlineWeight","Underline thickness (pt, 0 automatic)",range:0...4,get:{$0.typography.underlineWeight},set:{$0.typography.underlineWeight = $1},in:decorations)
+        number("typography.underlineShift","Underline offset (pt)",range:-5...5,get:{$0.typography.underlineShift},set:{$0.typography.underlineShift = $1},in:decorations)
+        number("typography.curlAmplitude","Curly amplitude (pt, 0 automatic)",range:0...4,get:{$0.typography.curlAmplitude},set:{$0.typography.curlAmplitude = $1},in:decorations)
+        number("typography.curlCycles","Waves per cell",range:1...4,get:{$0.typography.curlCycles},set:{$0.typography.curlCycles = $1},in:decorations)
+        number("typography.strikeWeight","Strikethrough thickness (pt)",range:0.5...4,get:{$0.typography.strikeWeight},set:{$0.typography.strikeWeight = $1},in:decorations)
+        number("typography.strikeShift","Strikethrough offset (pt)",range:-6...6,get:{$0.typography.strikeShift},set:{$0.typography.strikeShift = $1},in:decorations)
         let shaping = group("Shaping & styles",in:page)
+        check("typography.pixelAligned","Align glyph origins to pixels",\.typography.pixelAligned,in:shaping)
+        check("typography.opticalSizing","Match optical size to font size when available",\.typography.opticalSizing,in:shaping)
+        let fallbacks = text("typography.fallbackFonts","Fallback fonts",get:{$0.typography.fallbackFonts.joined(separator:", ")},set:{ c,value in
+            c.typography.fallbackFonts = value.components(separatedBy:",").map { $0.trimmingCharacters(in:.whitespaces) }.filter { !$0.isEmpty }
+        },in:shaping)
+        fallbacks.placeholderString = "PostScript names, in order"
+        let ranges = text("typography.unicodeFonts","Unicode font ranges",get:{$0.typography.unicodeFonts},set:{$0.typography.unicodeFonts = $1},in:shaping)
+        ranges.placeholderString = "U+2190-21FF=Menlo-Regular"
+        ranges.toolTip = "Separate ranges with commas. The first scalar selects the face for the whole character."
         check("typography.antialias","Anti-alias text",\.typography.antialias,in:shaping)
         check("typography.ligatures","Enable ligatures",\.typography.ligatures,in:shaping)
         note("Join supported sequences such as ->, != and === while preserving terminal cells. The chosen font must supply the ligatures.",in:shaping)
+        choice("typography.faintColour","ANSI faint colour",\.typography.faintColour,[("Dim brightness","dim"),("Half opacity","opacity"),("Unchanged","unchanged")],in:shaping)
+        check("typography.brightenBold","Brighten standard ANSI colours for bold text",\.typography.brightenBold,in:shaping)
         check("typography.useBold","Use bold fonts for bold text",\.typography.useBold,in:shaping)
         check("typography.useItalic","Use italic fonts for italic text",\.typography.useItalic,in:shaping)
         let features = group("OpenType features",in:page)
         note("Options come from the chosen font. Font Default leaves a feature unchanged; Off and On override it. Some features change character widths; Moth keeps its fixed grid.",in:features)
         fontFeatures.orientation = .vertical; fontFeatures.alignment = .leading; fontFeatures.spacing = 12
         features.addArrangedSubview(fontFeatures); fontFeatures.widthAnchor.constraint(equalTo:features.widthAnchor).isActive = true
-        features.addArrangedSubview(button("Reset Typography") { [weak self] in self?.commit { $0.typography = Configuration.Typography() } })
+        let reset = button("Reset Typography") { [weak self] in self?.commit { $0.typography = Configuration.Typography() } }
+        register("resetTypography",reset)
+        features.addArrangedSubview(reset)
 
     }
+    private func refreshAxes(_ config: Configuration) {
+        guard let font = NSFont(name:config.fontName,size:config.fontSize) else { return }
+        if axisFont != font || axisFont?.fontName != config.fontName {
+            axisFont = font
+            axisActions.removeAll()
+            axisUpdates.removeAll()
+            fields = fields.filter { !$0.key.hasPrefix("axis.") }
+            for view in axisStack.arrangedSubviews { view.removeFromSuperview() }
+            let axes = FontTypography.axes(font)
+            axisStack.isHidden = axes.isEmpty
+            guard !axes.isEmpty else { return }
+            let style = axisStyle
+            let prefix = config.fontName + "/" + (style.isEmpty ? "" : style+"/")
+            func bind(_ control: NSControl, _ run: @escaping () -> Void) {
+                let handler = SettingsAction { _ in run() }
+                axisActions.append(handler)
+                control.target = handler
+                control.action = #selector(SettingsAction.invoke(_:))
+            }
+            let styles = [""] + FontTypography.styles
+            let target = NSPopUpButton()
+            target.addItems(withTitles:["Regular","Bold","Italic","Bold Italic","Faint","Faint Italic"])
+            target.selectItem(at:styles.firstIndex(of:style) ?? 0)
+            target.setAccessibilityLabel("ANSI style")
+            register("axis.style",target)
+            bind(target) { [weak self,weak target] in
+                guard let self,let target else { return }
+                self.axisStyle = styles[target.indexOfSelectedItem]
+                self.axisFont = nil
+                self.refresh()
+            }
+            row("ANSI style",target,in:axisStack)
+            if !style.isEmpty { note("Editing an axis replaces the automatic face for this style. Reset all axes to restore it.",in:axisStack) }
+            let instances = FontTypography.namedInstances(font)
+            if !instances.isEmpty {
+                let picker = NSPopUpButton()
+                picker.addItem(withTitle:"Custom")
+                picker.lastItem?.isEnabled = false
+                picker.autoenablesItems = false
+                for instance in instances { picker.menu?.addItem(withTitle:instance.name,action:nil,keyEquivalent:"") }
+                picker.setAccessibilityLabel("Named instance")
+                register("axis.instance",picker)
+                let select: (Configuration) -> Void = { [weak picker] current in
+                    let index = instances.firstIndex { instance in
+                        axes.allSatisfy { axis in
+                            instance.values[axis.tag] == (current.typography.variations[prefix+axis.tag] ?? axis.current)
+                        }
+                    }
+                    picker?.selectItem(at:index.map { $0+1 } ?? 0)
+                }
+                axisUpdates.append(select)
+                bind(picker) { [weak self,weak picker] in
+                    guard let self,let picker else { return }
+                    let index = picker.indexOfSelectedItem - 1
+                    guard instances.indices.contains(index) else { return }
+                    let saved = self.commit { candidate in
+                        for (tag,value) in instances[index].values {
+                            candidate.typography.variations[prefix+tag] = value
+                        }
+                    }
+                    if !saved { select(self.settingsConfig) }
+                }
+                row("Named instance",picker,in:axisStack)
+            }
+            for axis in axes {
+                let key = prefix + axis.tag
+                let title = "\(axis.name) · \(axis.tag)"
+                let slider = AxisSlider(value:axis.current,minValue:axis.range.lowerBound,
+                                        maxValue:axis.range.upperBound,target:nil,action:nil)
+                slider.isContinuous = true
+                slider.setAccessibilityLabel(title)
+                let field = NSTextField()
+                field.widthAnchor.constraint(equalToConstant:76).isActive = true
+                field.setAccessibilityLabel(title)
+                let formatter = NumberFormatter()
+                formatter.numberStyle = .decimal
+                formatter.usesGroupingSeparator = false
+                formatter.maximumFractionDigits = 5
+                field.formatter = formatter
+                field.cell?.sendsActionOnEndEditing = true
+                let reset = NSButton(title:"Reset",target:nil,action:nil)
+                reset.setAccessibilityLabel("Reset " + title)
+                let update: (Configuration) -> Void = { [weak slider,weak field,weak reset] current in
+                    let value = current.typography.variations[key] ?? axis.current
+                    slider?.doubleValue = value
+                    field?.doubleValue = value
+                    reset?.isEnabled = current.typography.variations[key] != nil
+                }
+                axisUpdates.append(update)
+                let save: (Double?) -> Void = { [weak self] value in
+                    guard let self else { return }
+                    if !self.commit({ $0.typography.variations[key] = value }) {
+                        update(self.settingsConfig)
+                        self.refreshPreview()
+                    }
+                }
+                bind(slider) { [weak self,weak field,weak slider] in
+                    guard let self,let slider else { return }
+                    let value = (slider.doubleValue * 100000).rounded() / 100000
+                    guard slider.dragging else { save(value); return }
+                    field?.doubleValue = value
+                    var sample = self.settingsConfig
+                    sample.typography.variations[key] = value
+                    do {
+                        _ = try FontTypography.resolvedFont(sample,style:style)
+                        self.refreshPreview(sample)
+                        self.errorLabel.isHidden = true
+                    } catch { self.showError(error.localizedDescription) }
+                }
+                bind(field) { [weak field] in
+                    guard let number = field?.objectValue as? NSNumber else { return }
+                    save(number.doubleValue)
+                }
+                bind(reset) { save(nil) }
+                register("axis."+axis.tag,slider)
+                register("axis.value."+axis.tag,field)
+                register("axis.reset."+axis.tag,reset)
+                row(title,NSStackView(views:[slider,field,reset]),in:axisStack)
+            }
+            let reset = NSButton(title:"Reset All Axes",target:nil,action:nil)
+            bind(reset) { [weak self] in
+                self?.commit { $0.typography.variations = $0.typography.variations.filter { !$0.key.hasPrefix(prefix) || $0.key.utf8.count != prefix.utf8.count+4 } }
+            }
+            register("axis.resetAll",reset)
+            axisStack.addArrangedSubview(reset)
+        }
+        for update in axisUpdates { update(config) }
+    }
+
     private func refreshFontFeatures() {
         let config = settingsConfig
-        let signature = config.fontName+String(describing:config.typography.features.sorted { $0.key < $1.key })+String(config.typography.ligatures)
+        let signature = config.fontName+String(config.fontSize)+String(describing:config.typography.features.sorted { $0.key < $1.key })+String(config.typography.ligatures)+String(describing:config.typography.variations.sorted { $0.key < $1.key })
         guard signature != featureSignature else { return }; featureSignature = signature
         featureActions.removeAll(); fields = fields.filter { !$0.key.hasPrefix("opentype.") }
         for view in fontFeatures.arrangedSubviews { fontFeatures.removeArrangedSubview(view); view.removeFromSuperview() }
@@ -575,8 +792,59 @@ final class AppearancePanel: NSWindowController, NSTextFieldDelegate, NSTableVie
                 self.commit { if index == 0 { $0.typography.features.removeValue(forKey:tag) } else if index < 3 { $0.typography.features[tag] = index-1 } }
             }
             featureActions.append(handler); popup.target = handler; popup.action = #selector(SettingsAction.invoke(_:)); register("opentype."+tag,popup)
-            row("\(FontTypography.label(tag)) · \(tag)",popup,in:fontFeatures)
+            let compare = NSButton(title:"Compare…",target:nil,action:nil)
+            compare.isEnabled = tag != "kern"
+            let show = SettingsAction { [weak self] _ in self?.compareFeature(tag) }
+            featureActions.append(show)
+            compare.target = show
+            compare.action = #selector(SettingsAction.invoke(_:))
+            row("\(FontTypography.label(tag)) · \(tag)",NSStackView(views:[popup,compare]),in:fontFeatures)
         }
+    }
+
+    func compareFeature(_ tag:String,present:(NSAlert)->Void = { _ = $0.runModal() }) {
+        let alert = NSAlert()
+        alert.messageText = FontTypography.label(tag)+" · "+tag
+        let stack = NSStackView()
+        stack.orientation = .vertical
+        stack.alignment = .leading
+        let text = NSTextField(string:"0O 1lI  => != === ->  {a@g}  fi fl ffi")
+        text.widthAnchor.constraint(equalToConstant:440).isActive = true
+        stack.addArrangedSubview(text)
+        var panes:[Pane] = []
+        for value in [0,1] {
+            var c = settingsConfig
+            c.advanced.logDirectory = ""
+            c.advanced.gpuAcceleration = false
+            c.window.padding = 4
+            c.typography.verticalPadding = 0
+            c.typography.lineHeight = 1
+            if ["liga","calt","hlig","dlig"].contains(tag) { c.typography.ligatures = true }
+            c.typography.features[tag] = value
+            let pane = Pane(config:c,start:false)
+            pane.terminal.readOnly = true
+            pane.dragHandle.isHidden = true
+            panes.append(pane)
+            stack.addArrangedSubview(NSTextField(labelWithString:value == 0 ? "Off" : "On"))
+            pane.widthAnchor.constraint(equalToConstant:440).isActive = true
+            pane.heightAnchor.constraint(equalToConstant:132).isActive = true
+            stack.addArrangedSubview(pane)
+        }
+        stack.frame.size = stack.fittingSize
+        stack.layoutSubtreeIfNeeded()
+        alert.accessoryView = stack
+        alert.addButton(withTitle:"Done")
+        func refresh() {
+            for pane in panes {
+                pane.layoutSubtreeIfNeeded()
+                pane.terminal.getTerminal().resetFromHost()
+                pane.terminal.feed(text:String(String.UnicodeScalarView(text.stringValue.unicodeScalars.filter { $0.value >= 32 && !(127...159).contains($0.value) }.prefix(512))))
+            }
+        }
+        let observer = NotificationCenter.default.addObserver(forName:NSControl.textDidChangeNotification,object:text,queue:.main) { _ in refresh() }
+        defer { NotificationCenter.default.removeObserver(observer) }
+        refresh()
+        present(alert)
     }
 
     private func buildColours() {
@@ -590,7 +858,21 @@ final class AppearancePanel: NSWindowController, NSTextFieldDelegate, NSTableVie
         action(preset) { [weak self,weak preset] _ in guard let self,let preset,preset.indexOfSelectedItem > 0 else { return }; let colors = Configuration.ansiPresets[preset.indexOfSelectedItem-1].1; self.commit { $0.ansiColors = colors } }
         refreshers.append { [weak self,weak preset] in guard let self else { return }; let colors = self.settingsConfig.resolvedANSIColors; preset?.selectItem(at:Configuration.ansiPresets.firstIndex(where: { $0.1 == colors }).map { $0+1 } ?? 0) }
         row("ANSI palette",preset,in:page)
-        note("Eight normal and eight bright colours, used by colourised terminal output. Applications using true colour choose their own RGB colours.",in:page)
+        let analysis = PaletteLab()
+        let vision = NSPopUpButton()
+        vision.addItems(withTitles:PaletteLab.modes)
+        vision.setAccessibilityLabel("Colour vision simulation")
+        register("palette.simulation",vision)
+        searchOptions["palette.simulation"] = "contrast analysis colour blindness "+PaletteLab.modes.joined(separator:" ")
+        action(vision) { [weak vision,weak analysis] _ in analysis?.mode = vision?.indexOfSelectedItem ?? 0 }
+        row("Colour vision simulation",vision,in:page)
+        analysis.setAccessibilityElement(true)
+        analysis.setAccessibilityRole(.group)
+        page.addArrangedSubview(analysis)
+        analysis.widthAnchor.constraint(equalTo:page.widthAnchor).isActive = true
+        analysis.heightAnchor.constraint(equalToConstant:100).isActive = true
+        refreshers.append { [weak self,weak analysis] in if let self { analysis?.refresh(self.settingsConfig) } }
+        note("Contrast against the base background. Bold ratios fall below 4.5:1. Simulation affects this preview only.",in:page)
         let grid = NSStackView(); grid.orientation = .vertical; grid.alignment = .leading; grid.spacing = 8
         register("ansiColors",grid); page.addArrangedSubview(grid); grid.widthAnchor.constraint(equalTo:page.widthAnchor).isActive = true
         let heading = NSStackView(); heading.spacing = 12
@@ -628,6 +910,9 @@ final class AppearancePanel: NSWindowController, NSTextFieldDelegate, NSTableVie
     private func buildCursor() {
         let page = page("Cursor")
         choice("cursor.shape","Shape",\.cursor.shape,[("Block","block"),("Underline","underline"),("Bar","bar")],in:page)
+        number("cursor.cornerRadius","Corner radius (pt)",range:0...16,get:{$0.cursor.cornerRadius},set:{$0.cursor.cornerRadius = $1},enabled:{$0.cursor.shape == "block"},in:page)
+        number("cursor.thickness","Bar and underline thickness (pt)",range:0.5...8,get:{$0.cursor.thickness},set:{$0.cursor.thickness = $1},enabled:{$0.cursor.shape != "block"},in:page)
+        check("cursor.springMotion","Spring movement",\.cursor.springMotion,in:page)
         choice("cursor.animation","Animation",\.cursor.animation,[("Breathe","breathe"),("Blink","blink"),("Steady","noblink")],in:page)
         number("cursor.period","Cycle (seconds)",range:0.2...5,get:{$0.cursor.period},set:{$0.cursor.period = $1},in:page)
         _ = paint("cursor.paint","Cursor colour",\.cursor.paint,fallback:{$0.colors.2},in:page)
@@ -804,6 +1089,7 @@ final class AppearancePanel: NSWindowController, NSTextFieldDelegate, NSTableVie
             else { self.commit { $0.keyboardSound.style = custom.state == .on ? "custom" : "drip" } }
         }
         customRow.addArrangedSubview(custom); customRow.addArrangedSubview(NSView()); customRow.addArrangedSubview(button("Choose Files…") { [weak self] in self?.chooseKeyboardSoundFiles() })
+        register("keyboardSound.custom",customRow)
         sound.addArrangedSubview(customRow); customRow.widthAnchor.constraint(equalTo:sound.widthAnchor).isActive = true
         let files = NSTextField(wrappingLabelWithString:""); files.font = .systemFont(ofSize:11); files.textColor = .secondaryLabelColor; files.isSelectable = true
         let clear = button("Remove Files") { [weak self] in self?.commit { $0.keyboardSound.files = []; if $0.keyboardSound.style == "custom" { $0.keyboardSound.style = "drip" } } }
@@ -859,6 +1145,7 @@ final class AppearancePanel: NSWindowController, NSTextFieldDelegate, NSTableVie
         let remove = button("Delete…") { [weak self] in self?.deleteProfile() }
         let open = button("Open Window") { [weak self] in guard let self else { return }; self.application.openWindow(profileID:self.editingProfileID) }
         let actions = NSStackView(views:[create,rename,remove,open]); actions.spacing = 8; manage.addArrangedSubview(actions)
+        register("profiles.manage",actions)
         profileButtons = [rename,remove]
         note("New Profile copies the profile currently selected above. Each named profile has its own editable TOML file. Deleting a profile backs up its file; existing windows keep their current settings until you choose another profile for them.",in:manage)
         let launch = group("New windows",in:page)
@@ -927,6 +1214,7 @@ final class AppearancePanel: NSWindowController, NSTextFieldDelegate, NSTableVie
         }
         list.addArrangedSubview(apply)
         let record = group("Record and replay",in:page)
+        register("macros.record",record)
         let actions = NSStackView(views:[button("Start / Stop Recording…") { [weak self] in self?.application.toggleMacroRecording(nil) },button("Run Selected") { [weak self] in guard let self else { return }; let item = NSMenuItem(); item.representedObject = self.selectedMacro; self.application.runMacro(item) },button("Stop Playback") { [weak self] in self?.application.stopMacro(nil) }]); actions.spacing = 8; record.addArrangedSubview(actions)
         note("Return to the terminal to record. Stop from the Macros menu, then name the recording. Playback keeps recorded delays, including Enter and control keys. Stop Playback cancels pending keys.",in:record)
         refreshers.append { [weak self] in self?.refreshMacroEditor() }
@@ -1007,6 +1295,7 @@ final class AppearancePanel: NSWindowController, NSTextFieldDelegate, NSTableVie
         }
         let compatibility = group("Terminal compatibility",in:page)
         check("advanced.gpuAcceleration","Render terminal output with Metal",\.advanced.gpuAcceleration,in:compatibility)
+        note("Write or load a custom shader in View → Metal Effects.",in:compatibility)
         check("advanced.allowDoubleSizeLines","Allow VT100 double-width and double-height lines",\.advanced.allowDoubleSizeLines,in:compatibility)
         note("Allows terminal programs to enlarge individual lines. Turning this off returns existing double-size lines to normal and ignores new size requests. Applies to all profiles without restarting their shells.",in:compatibility)
         let dropdown = group("Drop-down terminal",in:page)
@@ -1043,7 +1332,7 @@ final class AppearancePanel: NSWindowController, NSTextFieldDelegate, NSTableVie
         check("advanced.allowRemoteClipboard","Allow terminal programs to write to the clipboard (OSC 52)",\.advanced.allowRemoteClipboard,in:clipboard)
         let reset = group("Reset",in:page)
         note("Restore the default preferences. A backup of the current configuration is saved first.",in:reset)
-        let resetButton = button("Reset All Preferences…") { [weak self] in self?.resetPreferences() }; resetButton.contentTintColor = .systemRed; reset.addArrangedSubview(resetButton)
+        let resetButton = button("Reset All Preferences…") { [weak self] in self?.resetPreferences() }; resetButton.contentTintColor = .systemRed; register("resetPreferences",resetButton); reset.addArrangedSubview(resetButton)
     }
     private func buildLookup() {
         let page = page("Look Up & Manuals")
@@ -1090,12 +1379,123 @@ final class AppearancePanel: NSWindowController, NSTextFieldDelegate, NSTableVie
     }
 }
 
+private extension AppearancePanel {
+    func searchDestinations() -> [SettingsDestination] {
+        let config = settingsConfig
+        let titles = [
+            "background.paint.colors":"Background colour and gradient", "cursor.paint.colors":"Cursor colour and gradient",
+            "window.borderPaint.colors":"Border colour and gradient", "background.effectColors":"Dynamic background colours",
+            "background.intensity":"Background strength", "background.speed":"Background speed",
+            "background.imagePath":"Choose background picture", "keyboardSound.custom":"Custom sound files",
+            "keyboardSound.style":"Keyboard sound style", "macros":"Saved macros", "macros.record":"Record and replay macros",
+            "profiles.manage":"Manage profiles", "enabledEncodings":"Text encodings", "ansiColors":"ANSI palette",
+            "closeConfirmation.ignorePrograms":"Programs exempt from confirmation", "advanced.environment":"Environment variables",
+            "fontName":"Choose font", "bundledFonts":"Bundled fonts", "axis.instance":"Named font instance",
+            "textEncoding":"Session text encoding", "bell.sound":"Bell sound", "keyboardSound.pattern":"Note pattern"
+        ]
+        let aliases = [
+            "window.opacity":"transparency transparent see through alpha", "window.glassMode":"blur vibrancy",
+            "window.chromePosition":"tab bar location titlebar footer position", "window.padding":"margin inset spacing",
+            "advanced.gpuAcceleration":"gpu acceleration graphics rendering hardware custom shader editor effects", "advanced.allowRemoteClipboard":"pasteboard copy osc52",
+            "advanced.copyOnSelect":"clipboard copy on selection", "advanced.sessionRecovery":"restore reopen resume persist crash",
+            "advanced.workingDirectory":"startup folder cwd pwd", "optionAsMeta":"alt key escape",
+            "scrollback":"history buffer length limit", "alternateScreenScrollback":"alternate screen history tmux",
+            "alwaysRepeatHeldKeys":"accents key repeat", "background.imagePath":"wallpaper image photo",
+            "typography.morphProfiles":"morph weight slant interpolate", "cursor.springMotion":"smooth motion animation",
+            "cursor.shape":"caret beam ibeam", "cursor.animation":"blink blinking caret steady",
+            "closeConfirmation.enabled":"warn quit prompt running jobs", "closeConfirmation.ignorePrograms":"ignore exceptions whitelist",
+            "typography.lineHeight":"line spacing leading", "typography.characterSpacing":"tracking letter spacing",
+            "typography.ligatures":"programming liga calt", "typography.antialias":"smoothing anti aliasing",
+            "bundledFonts":Configuration.bundledFonts.map(\.0).joined(separator:" ")+" typeface axes variations wght ital weight italic",
+            "keyboardSound.style":Configuration.keyboardSoundOptions.map(\.title).joined(separator:" "),
+            "keyboardSound.enabled":"typing audio mute", "keyboardSound.pattern":"ascending descending random arpeggiating",
+            "dropDown.enabled":"quake hotkey visor", "macros":"snippets text expansion", "profiles.manage":"new rename delete duplicate",
+            "lookup.forceClickAction":"dictionary definition force touch", "advanced.logDirectory":"logging diagnostics log files",
+            "resetPreferences":"restore defaults configuration", "ansiColors":"colors palette presets"
+        ]
+        var results = sections.enumerated().map { index,name in
+            SettingsDestination(id:"section."+name,title:name,section:name,symbol:symbols[index])
+        }
+        for card in paletteButtons {
+            guard let name = card.identifier?.rawValue else { continue }
+            results.append(SettingsDestination(id:"theme."+name,title:card.title,section:"Theme",symbol:symbols[0]))
+        }
+        for (id,view) in fields {
+            guard let section = fieldSections[id],let index = sections.firstIndex(of:section),
+                  !["window.section","theme","keyboardSound.files"].contains(id),
+                  !id.hasPrefix("axis.value."),!id.hasPrefix("axis.reset."),
+                  !id.hasSuffix(".type"),!id.hasSuffix(".angle") else { continue }
+            let ancestors = sequence(first:view,next:{ $0.superview })
+            let row = ancestors.compactMap { $0 as? SettingsRow }.first
+            var group = ancestors.compactMap { $0 as? SettingsGroup }.first?.label ?? ""
+            var segment: Int?
+            if section == "Window" {
+                let part = id.hasPrefix("background.") ? 0 :
+                    (id == "window.opacity" || id.hasPrefix("window.glass") ? 1 : 2)
+                segment = part
+                group = windowSections.label(forSegment:part) ?? ""
+            }
+            var title = titles[id] ?? row?.label ?? ""
+            if title.isEmpty {
+                if let button = view as? NSButton, !(view is NSPopUpButton) { title = button.title }
+                else { title = view.accessibilityLabel() ?? "" }
+            }
+            guard !title.isEmpty else { continue }
+            var prerequisite: (String,String)?
+            switch id {
+            case "background.speed","background.intensity","background.animated","background.effectColors":
+                if config.background.style != "flow" { prerequisite = ("background.style","Enable Dynamic background") }
+            case "background.paint.colors":
+                if config.background.style != "solid" {
+                    prerequisite = config.background.style == "image" ? ("background.removeImage","Remove picture first") : ("background.style","Turn off Dynamic background")
+                }
+            case "background.imageScale","background.imageOpacity","background.removeImage":
+                if config.background.style != "image" { prerequisite = ("background.imagePath","Choose a picture first") }
+            case "window.glassIntensity":
+                if config.window.glassMode == "clear" { prerequisite = ("window.glassMode","Choose a glass style") }
+            case "keyboardSound.mode","keyboardSound.key","keyboardSound.pattern":
+                if !config.keyboardSound.musical { prerequisite = ("keyboardSound.musical","Enable musical behaviour") }
+            default: break
+            }
+            if id.hasPrefix("axis.") { group = "Variable font" }
+            if id.hasPrefix("opentype."), !config.typography.ligatures, ["liga","dlig","hlig","calt"].contains(String(id.suffix(4))) {
+                prerequisite = ("typography.ligatures","Enable ligatures")
+            }
+            let keywords = [aliases[id],searchOptions[id]].compactMap { $0 }.joined(separator:" ")
+            results.append(SettingsDestination(id:id,title:title,section:section,symbol:symbols[index],segment:segment,
+                                               group:group,keywords:keywords,prerequisite:prerequisite))
+        }
+        return results
+    }
+
+    func showSetting(_ match: SettingsDestination) {
+        tabs.selectTabViewItem(withIdentifier:match.section)
+        if let segment = match.segment { selectWindowSection(segment) }
+        window?.contentView?.layoutSubtreeIfNeeded()
+        navigation.scrollRowToVisible(navigation.selectedRow)
+        guard let scroll = scrollViews[match.section] else { return }
+        if match.id.hasPrefix("section.") {
+            scroll.contentView.scroll(to:.zero)
+            scroll.reflectScrolledClipView(scroll.contentView)
+            return
+        }
+        let card = paletteButtons.first { "theme."+($0.identifier?.rawValue ?? "") == match.target }
+        guard let view = fields[match.target] ?? card else { return }
+        let row = sequence(first:view,next:{ $0.superview }).first { $0 is SettingsRow }
+        let target = row ?? (view as? NSTextView)?.enclosingScrollView ?? view
+        search.mark(target,in:scroll)
+    }
+}
+
 private extension NSColor {
     var rgbHex: String {
         let c = usingColorSpace(.sRGB)!
         return String(format:"%02X%02X%02X",Int((c.redComponent*255).rounded()),Int((c.greenComponent*255).rounded()),Int((c.blueComponent*255).rounded()))
     }
 }
+
+private final class SettingsRow: NSStackView { var label = "" }
+private final class SettingsGroup: NSStackView { var label = "" }
 
 private final class SettingsRootView: NSView {
     override func draw(_ dirtyRect: NSRect) { NSColor.windowBackgroundColor.setFill(); dirtyRect.fill() }

@@ -235,7 +235,17 @@ extension App {
         controller.presentAndFocus()
     }
     @objc func assignWindowProfile(_ sender: NSMenuItem) {
-        guard let window = active else { return }; window.profileID = profile(sender.representedObject as? String)?.id; window.profileSnapshot = profile(window.profileID); window.zoomFontSize = nil; window.applyAppearance(); buildMenu()
+        guard let window = active else { return }
+        let previous = window.config
+        window.profileID = profile(sender.representedObject as? String)?.id
+        window.profileSnapshot = profile(window.profileID)
+        window.zoomFontSize = nil
+        let destination = window.config
+        for pane in window.workspace.panes {
+            pane.prepareProfileTransition(from:previous,to:destination)
+        }
+        window.applyAppearance()
+        buildMenu()
     }
     @objc func changeTextEncoding(_ sender: NSMenuItem) { changeActiveSettings { $0.textEncoding = sender.representedObject as! String } }
     @objc func showProfiles(_ sender: Any?) { showSettings(nil); appearancePanel?.tabs.selectTabViewItem(withIdentifier:"Profiles") }

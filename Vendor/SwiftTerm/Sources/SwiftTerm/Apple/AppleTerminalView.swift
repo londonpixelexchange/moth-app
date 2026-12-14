@@ -39,13 +39,26 @@ struct TerminalDecorationMetrics {
     let cellWidth: CGFloat
     let underlinePosition: CGFloat
     let underlineThickness: CGFloat
+    var amplitude:CGFloat = 0
+    var cycles:CGFloat = 1
+    var strike:CGFloat = 4
+    var strikeWidth:CGFloat = 1
+    var bottom:CGFloat = -128
+    var top:CGFloat = 128
 }
 
 /// Calls from native drawing and immutable GPU frames remain independent.
 /// Worker attributes contain concrete, main-resolved sRGB colors only.
 func drawTerminalRunDecoration(_ attributes: [NSAttributedString.Key:Any],from start: CGPoint,toX end: CGFloat,
                                patternOffset: CGFloat,metrics: TerminalDecorationMetrics,defaultColor: CGColor,antialias: Bool = true,in currentContext: CGContext) {
-    guard attributes[.underlineStyle] != nil,end > start.x else { return }
+    guard end > start.x else { return }
+    if attributes[.strikethroughStyle] != nil {
+        currentContext.saveGState()
+        currentContext.setFillColor(defaultColor)
+        currentContext.fill(CGRect(x:start.x,y:start.y+metrics.strike-metrics.strikeWidth/2,width:end-start.x,height:metrics.strikeWidth))
+        currentContext.restoreGState()
+    }
+    guard attributes[.underlineStyle] != nil else { return }
     currentContext.saveGState()
     defer { currentContext.restoreGState() }
     let scale = metrics.scale
@@ -58,18 +71,20 @@ func drawTerminalRunDecoration(_ attributes: [NSAttributedString.Key:Any],from s
     // avoids different rounding at distant row origins with antialiasing off.
     currentContext.translateBy(x:start.x,y:start.y)
     let spanWidth = end-start.x
+    // Set this before clipping so fractional run boundaries do not fade straight strokes.
+    currentContext.setShouldAntialias(antialias && style == .curly)
+    currentContext.clip(to:CGRect(x:0,y:metrics.bottom,width:spanWidth,height:metrics.top-metrics.bottom))
     let y = metrics.underlinePosition
     currentContext.setStrokeColor(color)
     currentContext.setLineWidth(thickness)
-    currentContext.setShouldAntialias(antialias && style == .curly)
     currentContext.beginPath()
     switch style {
     case .curly:
-        let amplitude = max(1 / scale, thickness)
+        let amplitude = metrics.amplitude > 0 ? metrics.amplitude : max(1 / scale, thickness)
         // Use exact cell boundaries so fractional cell widths do not overlap.
         var x: CGFloat = 0
         while x < spanWidth {
-            let width = min(metrics.cellWidth,spanWidth-x)
+            let width = min(metrics.cellWidth/max(1,metrics.cycles),spanWidth-x)
             currentContext.move(to:CGPoint(x:x,y:y))
             currentContext.addCurve(to:CGPoint(x:x+width/2,y:y),control1:CGPoint(x:x+width/6,y:y+amplitude*2),control2:CGPoint(x:x+width/3,y:y+amplitude*2))
             currentContext.addCurve(to:CGPoint(x:x+width,y:y),control1:CGPoint(x:x+width*2/3,y:y-amplitude*2),control2:CGPoint(x:x+width*5/6,y:y-amplitude*2))
@@ -433,7 +448,7 @@ extension TerminalView {
         let lineLeading = CTFontGetLeading (fontSet.normal)
         var cellHeight = ceil(lineAscent + lineDescent + lineLeading)
         #if os(macOS)
-        cellHeight = ceil(cellHeight * lineHeightMultiplier)
+        cellHeight = ceil(cellHeight * lineHeightMultiplier + 2*verticalPadding)
         #endif
         #if os(macOS)
         // The following is a more robust way of getting the largest ascii character width, but comes with a performance hit.
@@ -454,7 +469,7 @@ extension TerminalView {
         let cellWidth = "W".size(withAttributes: fontAttributes).width
         #endif
         #if os(macOS)
-        let adjustedWidth = cellWidth + characterSpacing
+        let adjustedWidth = cellWidth + characterSpacing + 2*horizontalPadding
         #else
         let adjustedWidth = cellWidth
         #endif
@@ -475,7 +490,12 @@ extension TerminalView {
             // if high - bright colors are enabled we will represent bold text by using more intense colors
             // otherwise we will reduce colors but use bold fonts
             if useBrightColors {
-                midx = ansi < 7 ? (Int (ansi) + (isBold ? 8 : 0)) : Int (ansi)
+                #if os(macOS)
+                let promote = isBold && brightenBold
+                #else
+                let promote = isBold
+                #endif
+                midx = ansi < 7 && promote ? Int(ansi)+8 : Int(ansi)
             } else {
                 midx = ansi > 7 ? (Int (ansi) - 8) : Int(ansi)
             }
@@ -606,6 +626,9 @@ extension TerminalView {
             tf = fontSet.normal
         }
         
+        #if os(macOS)
+        tf = styleFont(bold:isBold,italic:isItalic,faint:flags.contains(.dim)) ?? tf
+        #endif
         var nsattr: [NSAttributedString.Key:Any] = [
             .font: tf,
             .ligature: 0,
@@ -633,7 +656,7 @@ extension TerminalView {
     
     //
     // Shared by text and geometric cells, including inverse, bright and faint colours.
-    private func cellColors(_ attribute: Attribute) -> (foreground: TTColor, background: TTColor) {
+    func cellColors(_ attribute: Attribute) -> (foreground: TTColor, background: TTColor) {
         let fg = attribute.fg, bg = attribute.bg, flags = attribute.style
         let isBold = flags.contains(.bold), inverse = flags.contains(.inverse)
         var fgColor = mapColor (color: fg, isFg: true, isBold: isBold, useBrightColors: useBrightColors)
@@ -646,7 +669,15 @@ extension TerminalView {
         }
         // Apply dim/faint attribute (SGR 2) - reduce color intensity
         if flags.contains(.dim) {
+            #if os(macOS)
+            switch faintColour {
+            case "opacity": fgColor = fgColor.withAlphaComponent(fgColor.alphaComponent*0.5)
+            case "unchanged": break
+            default: fgColor = fgColor.dimmedColor()
+            }
+            #else
             fgColor = fgColor.dimmedColor()
+            #endif
         }
         return (fgColor, bgColor)
     }
@@ -687,6 +718,9 @@ extension TerminalView {
             tf = fontSet.normal
         }
         
+        #if os(macOS)
+        tf = styleFont(bold:boldFont,italic:italicFont,faint:flags.contains(.dim)) ?? tf
+        #endif
         let (fgColor, bgColor) = cellColors(attribute)
         var nsattr: [NSAttributedString.Key:Any] = [
             .font: tf,
@@ -747,6 +781,56 @@ extension TerminalView {
         return TTImage(cgImage: cgimage, size: CGSize(width: width, height: height))
     }
 
+    func drawVirtualPlacements(_ lineInfo:ViewLineInfo,at lineOrigin:CGPoint,in context:CGContext,
+                               placements virtualPlacementsByImageId:[UInt32:[KittyPlacementRecord]],
+                               cache placeholderImageCache:inout [UInt32:TTImage]) {
+        if !lineInfo.kittyPlaceholders.isEmpty {
+            for placeholder in lineInfo.kittyPlaceholders {
+                guard let records = virtualPlacementsByImageId[placeholder.imageId] else {
+                    continue
+                }
+                guard let record = records.first(where: { record in
+                    if placeholder.placementId != 0 && record.placementId != placeholder.placementId {
+                        return false
+                    }
+                    return record.cols > placeholder.placeholderCol &&
+                        record.rows > placeholder.placeholderRow &&
+                        record.cols > 0 &&
+                        record.rows > 0
+                }) else {
+                    continue
+                }
+                guard let image = kittyPlaceholderImage(imageId: placeholder.imageId, cache: &placeholderImageCache) else {
+                    continue
+                }
+
+                let offsetScale = getImageScale()
+                let offsetX = CGFloat(record.pixelOffsetX) / offsetScale
+                let offsetY = CGFloat(record.pixelOffsetY) / offsetScale
+                let placementOriginX = lineOrigin.x + CGFloat(placeholder.col - placeholder.placeholderCol) * cellDimension.width + offsetX
+                let placementTopY = lineOrigin.y + CGFloat(placeholder.placeholderRow) * cellDimension.height
+                let placementOriginY = placementTopY - CGFloat(record.rows - 1) * cellDimension.height + offsetY
+                let placementRect = CGRect(x: placementOriginX,
+                                           y: placementOriginY,
+                                           width: CGFloat(record.cols) * cellDimension.width,
+                                           height: CGFloat(record.rows) * cellDimension.height)
+                if placementRect.width <= 0 || placementRect.height <= 0 {
+                    continue
+                }
+                let imageRect = kittyAspectFitRect(imageSize: image.size, in: placementRect)
+                let cellRect = CGRect(x: lineOrigin.x + CGFloat(placeholder.col) * cellDimension.width,
+                                      y: lineOrigin.y,
+                                      width: cellDimension.width,
+                                      height: cellDimension.height)
+                context.saveGState()
+                context.clip(to: cellRect)
+                image.draw(in: imageRect)
+                context.restoreGState()
+            }
+        }
+
+    }
+
     private func kittyPlaceholderImage(imageId: UInt32, cache: inout [UInt32: TTImage]) -> TTImage? {
         if let cached = cache[imageId] {
             return cached
@@ -788,6 +872,7 @@ extension TerminalView {
         let url: Bool
         let selected: Bool
         let hidden: Bool
+        var overrideIndex:Int? = nil
     }
     fileprivate struct ViewLineSegmentBuilder {
         let column: Int
@@ -842,7 +927,7 @@ extension TerminalView {
     func captureMetalTextRow(row: Int,line: BufferLine,cols: Int,maximumBytes: Int,
                              captureStyles: MetalTextCaptureStyles<CellRunKey>? = nil) -> MetalTextSnapshotResult {
         precondition(Thread.isMainThread)
-        guard line.renderMode == .single,line.images == nil else { return .fallback }
+        guard line.renderMode == .single,line.images == nil,unicodeFonts.isEmpty else { return .fallback }
         guard let dimension = cellDimension,cols >= 0,cols <= line.count,
               dimension.width.isFinite,dimension.width > 0,maximumBytes >= 512 else { return .rejected }
         let model = terminal!,version = model.searchContentVersion,revision = line.renderRevision
@@ -1086,7 +1171,14 @@ extension TerminalView {
             #else
             let hideBlink = false
             #endif
-            let runKey = CellRunKey(attribute:attr,url:hasUrl,selected:selected,hidden:hideBlink)
+            var runKey = CellRunKey(attribute:attr,url:hasUrl,selected:selected,hidden:hideBlink)
+            #if os(macOS)
+            if !unicodeFonts.isEmpty,let scalar = character.unicodeScalars.first,
+               let index = unicodeFonts.firstIndex(where:{ $0.0.contains(scalar.value) && $0.1.coveredCharacterSet.contains(scalar) }) {
+                currentAttributes[.font] = unicodeFonts[index].1
+                runKey.overrideIndex = index
+            }
+            #endif
             // Blink suppresses foreground and decorations, never the cell background.
             // Emit a space so inverse, truecolor backgrounds and selected cells remain intact.
             if hideBlink {
@@ -1100,13 +1192,13 @@ extension TerminalView {
                 protocolGlyphs.append(ProtocolGlyphRenderItem(column:bidi?.visual(col) ?? col,width:span,glyph:glyph,color:(currentAttributes[.foregroundColor] as? TTColor) ?? nativeForegroundColor))
                 builder?.append(text:" ",attributes:currentAttributes,key:runKey,width:width)
                 previousPlaceholder = nil; previousPlaceholderAttribute = nil
-            } else if customBlockGlyphs, (0xE0B0...0xE0B7).contains(ch.code) {
+            } else if runKey.overrideIndex == nil, customBlockGlyphs, (0xE0B0...0xE0B7).contains(ch.code) {
                 let foreground = (currentAttributes[.foregroundColor] as? TTColor) ?? nativeForegroundColor
                 powerline.append(PowerlineRenderItem(column: bidi?.visual(col) ?? col, columnWidth: width, codePoint: ch.code, foregroundColor: foreground))
                 builder?.append(text: " ", attributes: currentAttributes,key:runKey,width:width)
                 previousPlaceholder = nil
                 previousPlaceholderAttribute = nil
-            } else if customBlockGlyphs,
+            } else if runKey.overrideIndex == nil, customBlockGlyphs,
                ch.code >= BoxDrawingRenderer.lowerBoundary,
                ch.code <= BoxDrawingRenderer.upperBoundary {
                 let fgColor = (currentAttributes[.foregroundColor] as? TTColor) ?? nativeForegroundColor
@@ -1119,7 +1211,7 @@ extension TerminalView {
                 previousPlaceholderAttribute = nil
             // Renders block elements independently of the font
             // U+2580...U+259F
-            } else if customBlockGlyphs,
+            } else if runKey.overrideIndex == nil, customBlockGlyphs,
                       (ch.code >= BlockElementMapping.lowerBoundary && ch.code <= BlockElementMapping.upperBoundary),
                       let rects = BlockElementMapping.rects(for: UInt32(ch.code)) {
                 let fgColor = (currentAttributes[.foregroundColor] as? TTColor) ?? nativeForegroundColor
@@ -1260,8 +1352,12 @@ extension TerminalView {
     }
 
     func drawRunAttributes(_ run: PreparedViewRun, in currentContext: CGContext) {
+        #if os(macOS)
+        let metrics = decorationMetrics(backingScaleFactor())
+        #else
         let metrics = TerminalDecorationMetrics(scale:backingScaleFactor(),cellWidth:cellDimension.width,
                                                 underlinePosition:fontSet.underlinePosition(),underlineThickness:fontSet.underlineThickness())
+        #endif
         let left = CGFloat(run.startColumn)*metrics.cellWidth
         #if os(macOS)
         let antialias = antialiasText
@@ -1290,7 +1386,7 @@ extension TerminalView {
                       height: max(0, maxY - minY))
     }
 
-    private func drawBlockElements(_ elements: [BlockElementRenderItem], lineOrigin: CGPoint, in context: CGContext) {
+    func drawBlockElements(_ elements: [BlockElementRenderItem], lineOrigin: CGPoint, in context: CGContext) {
         guard !elements.isEmpty else {
             return
         }
@@ -1328,7 +1424,7 @@ extension TerminalView {
     }
 
     // Powerline separators must meet the cell backgrounds, not the font's ascender/baseline.
-    private func drawPowerline(_ items: [PowerlineRenderItem], lineOrigin: CGPoint, in context: CGContext) {
+    func drawPowerline(_ items: [PowerlineRenderItem], lineOrigin: CGPoint, in context: CGContext) {
         guard !items.isEmpty else { return }
         for item in items {
             let x = lineOrigin.x + CGFloat(item.column) * cellDimension.width
@@ -1390,7 +1486,7 @@ extension TerminalView {
         }
     }
 
-    private func drawBoxDrawings(_ items: [BoxDrawingRenderItem], lineOrigin: CGPoint, in context: CGContext) {
+    func drawBoxDrawings(_ items: [BoxDrawingRenderItem], lineOrigin: CGPoint, in context: CGContext) {
         guard !items.isEmpty else {
             return
         }
@@ -1432,14 +1528,13 @@ extension TerminalView {
 
     
     // TODO: this should not render any lines outside the dirtyRect
-    func drawTerminalContents (dirtyRect: TTRect, context: CGContext, bufferOffset: Int, onlyRow: Int? = nil)
+    func drawTerminalContents (dirtyRect: TTRect, context: CGContext, bufferOffset: Int, onlyRow: Int? = nil, inkOnly: Bool = false)
     {
         let lineDescent = CTFontGetDescent(fontSet.normal)
         let lineLeading = CTFontGetLeading(fontSet.normal)
         var yOffset = ceil(lineDescent+lineLeading)
         #if os(macOS)
-        let naturalHeight = ceil(CTFontGetAscent(fontSet.normal)+lineDescent+lineLeading)
-        yOffset += floor((cellDimension.height-naturalHeight)/2)
+        yOffset = textBaseline
         #endif
         let displayBuffer = terminal.displayBuffer
 
@@ -1535,7 +1630,7 @@ extension TerminalView {
             var underTextImages: [AppleImage] = []
             var overTextKittyImages: [AppleImage] = []
             var otherImages: [AppleImage] = []
-            if let images = lineInfo.images {
+            if !inkOnly,let images = lineInfo.images {
                 for basicImage in images {
                     guard let image = basicImage as? AppleImage else {
                         continue
@@ -1578,7 +1673,7 @@ extension TerminalView {
                         backgroundColor = runAttributes[.backgroundColor] as? TTColor
                     }
                     
-                    if let backgroundColor = backgroundColor, backgroundColor.cgColor.alpha > 0 {
+                    if !inkOnly,let backgroundColor = backgroundColor, backgroundColor.cgColor.alpha > 0 {
                         let columnSpan = max(0, endColumn - startColumn)
                         if columnSpan > 0 {
                             context.saveGState ()
@@ -1615,7 +1710,7 @@ extension TerminalView {
                 }
             }
 
-            if !lineInfo.cellBackgrounds.isEmpty {
+            if !inkOnly && !lineInfo.cellBackgrounds.isEmpty {
                 context.saveGState()
                 context.setShouldAntialias(false)
                 for background in lineInfo.cellBackgrounds {
@@ -1634,6 +1729,11 @@ extension TerminalView {
                 context.restoreGState()
             }
 
+            #if os(macOS)
+            if !inkOnly,let underlay = playbackUnderlays[row-displayBuffer.yDisp] {
+                context.draw(underlay,in:CGRect(origin:lineOrigin,size:CGSize(width:CGFloat(displayBuffer.cols)*cellDimension.width,height:cellDimension.height)))
+            }
+            #endif
             if !underTextImages.isEmpty {
                 let offsetScale = getImageScale()
                 for image in underTextImages {
@@ -1685,22 +1785,39 @@ extension TerminalView {
                     #else
                     let colored = false
                     #endif
+                    context.saveGState()
+                    #if os(macOS)
+                    let positions:[CGPoint]
+                    if pixelAligned {
+                        let scale = backingScaleFactor()
+                        positions = run.positions.map { p in
+                            let y = lineOrigin.y+yOffset
+                            return CGPoint(x:((p.x+horizontalPadding)*scale).rounded()/scale,y:((p.y+y)*scale).rounded()/scale-y)
+                        }
+                    } else {
+                        context.translateBy(x:horizontalPadding,y:0)
+                        positions = run.positions
+                    }
+                    #else
+                    let positions = run.positions
+                    #endif
                     if colored {
                         // Colour bitmap glyphs use a local zero glyph origin.
                         // Keep translation in the CTM consistently with the GPU atlas.
                         context.setFillColor(TTColor.white.cgColor)
                         for index in run.glyphs.indices {
                             context.saveGState()
-                            context.translateBy(x:run.positions[index].x,y:run.positions[index].y)
+                            context.translateBy(x:positions[index].x,y:positions[index].y)
                             var glyph = run.glyphs[index],origin = CGPoint.zero
                             CTFontDrawGlyphs(run.font,&glyph,&origin,1,context)
                             context.restoreGState()
                         }
                     } else {
-                        run.glyphs.withUnsafeBufferPointer { glyphs in run.positions.withUnsafeBufferPointer { positions in
+                        run.glyphs.withUnsafeBufferPointer { glyphs in positions.withUnsafeBufferPointer { positions in
                             CTFontDrawGlyphs(run.font,glyphs.baseAddress!,positions.baseAddress!,glyphs.count,context)
                         } }
                     }
+                    context.restoreGState()
                     drawRunAttributes(run,in:context)
                     context.restoreGState()
                 }
@@ -1713,51 +1830,9 @@ extension TerminalView {
                 context.restoreGState()
             }
 
-            if !lineInfo.kittyPlaceholders.isEmpty {
-                for placeholder in lineInfo.kittyPlaceholders {
-                    guard let records = virtualPlacementsByImageId[placeholder.imageId] else {
-                        continue
-                    }
-                    guard let record = records.first(where: { record in
-                        if placeholder.placementId != 0 && record.placementId != placeholder.placementId {
-                            return false
-                        }
-                        return record.cols > placeholder.placeholderCol &&
-                            record.rows > placeholder.placeholderRow &&
-                            record.cols > 0 &&
-                            record.rows > 0
-                    }) else {
-                        continue
-                    }
-                    guard let image = kittyPlaceholderImage(imageId: placeholder.imageId, cache: &placeholderImageCache) else {
-                        continue
-                    }
-
-                    let offsetScale = getImageScale()
-                    let offsetX = CGFloat(record.pixelOffsetX) / offsetScale
-                    let offsetY = CGFloat(record.pixelOffsetY) / offsetScale
-                    let placementOriginX = lineOrigin.x + CGFloat(placeholder.col - placeholder.placeholderCol) * cellDimension.width + offsetX
-                    let placementTopY = lineOrigin.y + CGFloat(placeholder.placeholderRow) * cellDimension.height
-                    let placementOriginY = placementTopY - CGFloat(record.rows - 1) * cellDimension.height + offsetY
-                    let placementRect = CGRect(x: placementOriginX,
-                                               y: placementOriginY,
-                                               width: CGFloat(record.cols) * cellDimension.width,
-                                               height: CGFloat(record.rows) * cellDimension.height)
-                    if placementRect.width <= 0 || placementRect.height <= 0 {
-                        continue
-                    }
-                    let imageRect = kittyAspectFitRect(imageSize: image.size, in: placementRect)
-                    let cellRect = CGRect(x: lineOrigin.x + CGFloat(placeholder.col) * cellDimension.width,
-                                          y: lineOrigin.y,
-                                          width: cellDimension.width,
-                                          height: cellDimension.height)
-                    context.saveGState()
-                    context.clip(to: cellRect)
-                    image.draw(in: imageRect)
-                    context.restoreGState()
-                }
+            if !inkOnly && !lineInfo.kittyPlaceholders.isEmpty {
+                drawVirtualPlacements(lineInfo,at:lineOrigin,in:context,placements:virtualPlacementsByImageId,cache:&placeholderImageCache)
             }
-
             if !overTextKittyImages.isEmpty {
                 let offsetScale = getImageScale()
                 for image in overTextKittyImages {
@@ -1796,7 +1871,7 @@ extension TerminalView {
 #if os(macOS)
         // Fills gaps at the end with the default terminal background
         let box = CGRect (x: 0, y: 0, width: bounds.width, height: bounds.height.truncatingRemainder(dividingBy: cellHeight))
-        if dirtyRect.intersects(box) {
+        if !inkOnly && dirtyRect.intersects(box) {
             nativeBackgroundColor.setFill()
             context.fill ([box])
         }
@@ -1943,7 +2018,25 @@ extension TerminalView {
         #endif
         caretView.frame.size = CGSize(width:cellDimension.width*doublePosition,height:cellDimension.height)
         let visualColumn = bidiLayout(line:buffer.lines[vy],cols:buffer.cols)?.visual(buffer.x) ?? buffer.x
-        caretView.frame.origin = CGPoint(x: lineOrigin.x + (cellDimension.width * doublePosition * CGFloat(visualColumn)), y: lineOrigin.y)
+        let origin = CGPoint(x:lineOrigin.x + cellDimension.width * doublePosition * CGFloat(visualColumn),y:lineOrigin.y)
+        #if os(macOS)
+        if springCursor, caretView.frame.origin != origin, let layer = caretView.layer {
+            let start = layer.presentation()?.position ?? layer.position
+            caretView.frame.origin = origin
+            if caretView.superview != nil,window?.isVisible == true,!NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+                let spring = CASpringAnimation(keyPath:"position")
+                spring.fromValue = start
+                spring.toValue = layer.position
+                spring.mass = 1
+                spring.stiffness = 1550
+                spring.damping = 62
+                spring.duration = 0.16
+                layer.add(spring,forKey:"motion")
+            } else { layer.removeAnimation(forKey:"motion") }
+        } else { caretView.frame.origin = origin }
+        #else
+        caretView.frame.origin = origin
+        #endif
         caretView.setText (ch: buffer.lines [vy][buffer.x])
     }
     
@@ -2158,6 +2251,7 @@ extension TerminalView {
     {
         selection.restoreOutputState(state)
         #if os(macOS)
+        if terminalEffect != nil { scheduleEffectDecay() }
         adjustSelectionDragAnchor(rowOffset: state.linesTop-terminal.displayBuffer.linesTop,
                                   bufferChanged: state.buffer !== selection.outputSelectionBuffer)
         #endif

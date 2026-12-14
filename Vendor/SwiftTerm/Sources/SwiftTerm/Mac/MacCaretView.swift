@@ -38,6 +38,8 @@ class CaretView: NSView, CALayerDelegate {
             context.drawLinearGradient(gradient, start: CGPoint(x: center.x-dx, y: center.y-dy), end: CGPoint(x: center.x+dx, y: center.y+dy), options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
         }
     }
+    var cornerRadius: CGFloat = 0
+    var thickness: CGFloat = 2
     var tracksFocus = true
     var animationMode = "breathe"
     var animationPeriod: TimeInterval = 1.4

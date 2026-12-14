@@ -28,6 +28,11 @@ struct TerminalBidiLayoutTests {
         for col in map.logicalToVisual.indices { #expect(map.logical(map.visual(col)) == col) }
         #expect(!map.isIdentity)
     }
+    @Test func staleLineWidthsDeclineBidirectionalLayout() {
+        let view = TerminalView(frame:CGRect(x:0,y:0,width:800,height:160),font:NSFont(name:"Menlo",size:14))
+        let row = BufferLine(cols:2)
+        for width in [3,4,80] { #expect(view.bidiLayout(line:row,cols:width) == nil) }
+    }
     @Test func styledHebrewBackgroundCaretHitAndCopyStayTogether() throws {
         let view = TerminalView(frame:CGRect(x:0,y:0,width:800,height:240),font:NSFont(name:"Menlo",size:14))
         let model = view.getTerminal(); model.resize(cols:40,rows:4)

@@ -18,6 +18,19 @@ final class App: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     var paneControlServer: PaneControlServer?
     var recoveryTimer: Timer?
     var recoveryError: Error?
+    lazy var timeTravel = TimeTravel(app:self)
+    lazy var protocolInspector = ProtocolInspector()
+    lazy var glyphInspector = GlyphInspector()
+    @objc func toggleMap(_ sender:Any?) {
+        guard let controller = active else { return }
+        controller.workspace.active.toggleMap()
+        controller.refreshSearch(preserveMatch:true)
+    }
+    @objc func toggleHUD(_ sender:Any?) { active?.workspace.active?.toggleHUD() }
+    @objc func inspectCursorGlyph(_ sender:Any?) {
+        guard let controller = active,let cell = controller.workspace.active.terminal.inspectCell() else { return }
+        glyphInspector.inspect(cell,features:controller.config.typography.features)
+    }
     var config = Configuration()
     var profiles: [TerminalProfile] = []
     var profileDirectory = ProfileStore.directory
@@ -109,11 +122,13 @@ final class App: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         let settingsSection = CommandLine.arguments.first(where: { $0.hasPrefix("--settings-section=") }).map { String($0.dropFirst("--settings-section=".count)) }
         let reviewing = SiteScreenshots.enabled || MothBenchmark.enabled || CommandLine.arguments.contains("--external-benchmark") || settingsSection != nil || CommandLine.arguments.contains("--appearance") || CommandLine.arguments.contains("--customise-background") || (CommandLine.arguments.contains("--self-test") && RecoveryHostFixture.root == nil) || CommandLine.arguments.contains("--about") || CommandLine.arguments.contains("--settings") || CommandLine.arguments.contains("--keyboard-sounds")
         if reviewing { SessionRecovery.runtimeEnabled = false }
+        #if !MOTH_DEVELOPMENT
         if !reviewing, !CommandLine.arguments.contains("--self-test"), !CommandLine.arguments.contains("--recovery-test-host") {
             DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self] in
                 self?.crashReporter.check(automatically: true)
             }
         }
+        #endif
         if !reviewing {
             do { try SessionRecovery.claimOwnership() } catch { SessionRecovery.runtimeEnabled = false; showError(error); NSApp.terminate(nil); return }
         }
@@ -264,6 +279,20 @@ final class App: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         for pane in panes where live.contains(where: { $0 === pane }) { pane.terminal.sendPaneText(text.string,submit:submit.state == .on) }
     }
     func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
+        if menuItem.action == #selector(saveMetalPreset(_:)) { return active?.workspace.active?.terminal.terminalEffect != nil }
+        if menuItem.action == #selector(editShader(_:)) {
+            let enabled = active?.workspace.active?.terminal.usesGPU == true
+            menuItem.toolTip = enabled ? "Write a Metal fragment for the active pane" : "Enable Metal in Settings → Advanced"
+            return enabled
+        }
+        if menuItem.action == #selector(loadMetalPreset(_:)) { return active?.workspace.active?.terminal.usesGPU == true }
+        if menuItem.action == #selector(selectEffect(_:)) || menuItem.action == #selector(effectStrength(_:)) { return validateEffect(menuItem) }
+        if menuItem.action == #selector(toggleMap(_:)) || menuItem.action == #selector(toggleHUD(_:)) {
+            guard let pane = active?.workspace.active else { return false }
+            let enabled = menuItem.action == #selector(toggleMap(_:)) ? pane.sessionMap != nil : pane.terminal.hud != nil
+            menuItem.state = enabled ? .on : .off
+            return true
+        }
         if menuItem.action == #selector(detachCurrentSession(_:)) {
             guard let workspace = active?.workspace,let pane = workspace.active else { return false }
             return pane.terminal.session != nil && workspace.inputPanes.contains(where: { $0 === pane })
@@ -290,6 +319,10 @@ final class App: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             guard let active, active.workspaces.indices.contains(menuItem.tag) else { menuItem.state = .off; return false }
             menuItem.state = active.index == menuItem.tag ? .on : .off
         }
+        if menuItem.action == #selector(exportTerminalArt(_:)) {
+            guard let terminal = active?.workspace.active?.terminal else { return false }
+            return menuItem.tag != 1 || !(terminal.getSelection() ?? "").isEmpty
+        }
         if menuItem.action == #selector(saveSelectedText(_:)) { return !(active?.workspace.active.terminal.getSelection() ?? "").isEmpty }
         if menuItem.action == #selector(saveScrollback(_:)) || menuItem.action == #selector(printScrollback(_:)) { return active != nil }
         if menuItem.action == #selector(runMacro(_:)) { return active != nil && MacroRecorder.shared.source == nil }
@@ -308,7 +341,11 @@ final class App: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         return controller
     }
     @objc func openManualPage(_ sender: Any?) { active?.workspace.active?.terminal.openManualSelection(sender) }
-    @objc func find(_ sender: Any?) { if let manual = currentManual { manual.focusSearch() } else { active?.showFind() } }
+    @objc func find(_ sender: Any?) {
+        if let settings = NSApp.keyWindow?.windowController as? AppearancePanel { settings.search.focus() }
+        else if let manual = currentManual { manual.focusSearch() }
+        else { active?.showFind() }
+    }
     @objc func findNext(_ sender: Any?) { if let manual = currentManual { manual.find() } else { active?.stepFind(1) } }
     @objc func findPrevious(_ sender: Any?) { if let manual = currentManual { manual.find(backwards:true) } else { active?.stepFind(-1) } }
     @objc func moveTabLeft(_ sender: Any?) { active?.moveActiveTab(by: -1) }
@@ -390,6 +427,22 @@ final class App: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         item(app,"Secure Keyboard Entry",#selector(toggleSecureKeyboardEntry(_:)))
         app.items.last?.state = secureKeyboardEntry ? .on : .off
         let file = menu("File")
+        item(file,"Start Recording",#selector(TimeTravel.start),target:timeTravel)
+        item(file,"Start Diagnostic Recording…",#selector(TimeTravel.startDiagnostic),target:timeTravel)
+        item(file,"Save Diagnostic Trace…",#selector(TimeTravel.saveDiagnostic),target:timeTravel)
+        item(file,"Stop Recording",#selector(TimeTravel.stop),target:timeTravel)
+        item(file,"Time Travel…",#selector(TimeTravel.review),target:timeTravel)
+        item(file,"Open Recording…",#selector(TimeTravel.openFile),target:timeTravel)
+        item(file,"Save Recording…",#selector(TimeTravel.save),target:timeTravel)
+        item(file,"Discard Recording…",#selector(TimeTravel.discard),target:timeTravel)
+        file.addItem(.separator())
+        item(file,"Export Selection…",#selector(exportTerminalArt(_:)))
+        file.items.last?.tag = 1
+        item(file,"Export Visible Screen…",#selector(exportTerminalArt(_:)))
+        item(file,"Load Typography Preset…",#selector(loadTypePreset(_:)))
+        item(file,"Save Typography Preset…",#selector(saveTypePreset(_:)))
+        item(file,"Font Proof Sheet…",#selector(proofSheet(_:)))
+        file.addItem(.separator())
         item(file,"Save Scrollback…",#selector(saveScrollback(_:)),"s")
         item(file,"Save Selected Text…",#selector(saveSelectedText(_:)))
         file.addItem(.separator()); item(file,"Page Setup…",#selector(pageSetup(_:)),"p",[.command,.shift])
@@ -436,6 +489,11 @@ final class App: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         view.addItem(.separator())
         let fullscreen = FullscreenMenuItem(title:"Toggle Full Screen",action:#selector(toggleNativeFullScreen(_:)),keyEquivalent:"f")
         fullscreen.target = self; fullscreen.allowsAutomaticKeyEquivalentLocalization = false; fullscreen.keyEquivalentModifierMask = [.command,.control]; view.addItem(fullscreen)
+        addEffects(to:view)
+        item(view,"Scrollback Minimap",#selector(toggleMap(_:)))
+        item(view,"Protocol Inspector…",#selector(inspectProtocol(_:)))
+        item(view,"Renderer HUD",#selector(toggleHUD(_:)))
+        item(view,"Inspect Glyph at Cursor",#selector(inspectCursorGlyph(_:)))
         item(view, "Settings…", #selector(showSettings(_:)))
         view.addItem(.separator())
         let cursorItem = NSMenuItem(title: "Cursor", action: nil, keyEquivalent: "")
@@ -714,13 +772,11 @@ final class TerminalWindowController: NSWindowController, NSWindowDelegate {
             let button = TerminalTabButton(title: "\(i+1)  \(ws.title)", target: self, action: #selector(selectTab(_:)))
             button.workspaceID = ws.id; button.sourceController = self
             button.toolTip = "\(ws.title) · Drag to reorder or move to another window"
-            button.tag = i; button.bezelStyle = .recessed; button.state = i == index ? .on : .off
-            button.showsBorderOnlyWhileMouseInside = i != index
+            button.tag = i; button.isBordered = false; button.state = i == index ? .on : .off
             button.font = .systemFont(ofSize: 11, weight: i == index ? .medium : .regular)
             button.lineBreakMode = .byTruncatingMiddle; button.setAccessibilityLabel("Tab \(i+1): \(ws.title)")
             button.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-            button.widthAnchor.constraint(equalToConstant:TerminalTabBar.preferredWidth(for:button)).isActive = true
-            tabs.addArrangedSubview(button)
+            tabs.addArrangedSubview(TerminalTabItem(button:button))
         }
         tabBar.tabsChanged(selected:workspace.id)
     }
@@ -855,6 +911,7 @@ final class TerminalWindowController: NSWindowController, NSWindowDelegate {
         }
     }
     func hideFind() {
+        searchPane?.sessionMap?.matches = []
         searchDebounce?.cancel(); searchTimer?.invalidate(); searchTimer = nil
         findBar.isHidden = true; findHeight.constant = 0
         content.layoutSubtreeIfNeeded(); if !workspaces.isEmpty { pendingInitialFocus = workspace.active.terminal.replayingSession; window?.makeFirstResponder(workspace.active.terminal) }
@@ -870,6 +927,8 @@ final class TerminalWindowController: NSWindowController, NSWindowDelegate {
         let pane = workspace.active!, terminal = pane.terminal.getTerminal()
         let old = preserveMatch && searchPane === pane && searchMatches.indices.contains(searchIndex) ? searchMatches[searchIndex] : nil
         let result = terminal.find(findBar.field.stringValue,caseSensitive:findBar.matchCase.state == .on,regularExpression:findBar.regex.state == .on)
+        if searchPane !== pane { searchPane?.sessionMap?.matches = [] }
+        pane.sessionMap?.matches = result.matches.map(\.startRow)
         searchPane = pane; searchVersion = terminal.searchContentVersion
         searchMatches = result.matches; searchTruncated = result.truncated; searchError = result.error
         searchIndex = old.flatMap { searchMatches.firstIndex(of: $0) } ?? (searchMatches.isEmpty ? -1 : 0)
@@ -1194,6 +1253,10 @@ final class TerminalPreviewView: FlowBackgroundView {
         // A transparent snapshot uses the real terminal renderer while avoiding a
         // second live terminal layer competing with the animated preview surface.
         terminalPane.terminal.isHidden = true
+        terminalPane.onTypefaceFrame = { [weak self] in
+            self?.glyphsDirty = true
+            self?.needsLayout = true
+        }
         glyphImage.imageScaling = .scaleAxesIndependently; glyphImage.translatesAutoresizingMaskIntoConstraints = false; addSubview(glyphImage)
         NSLayoutConstraint.activate([glyphImage.leadingAnchor.constraint(equalTo:terminalPane.terminal.leadingAnchor),glyphImage.trailingAnchor.constraint(equalTo:terminalPane.terminal.trailingAnchor),glyphImage.topAnchor.constraint(equalTo:terminalPane.terminal.topAnchor),glyphImage.bottomAnchor.constraint(equalTo:terminalPane.terminal.bottomAnchor)])
         setAccessibilityLabel("Terminal preview")
@@ -1235,7 +1298,8 @@ final class TerminalPreviewView: FlowBackgroundView {
         terminalPane.terminal.getTerminal().resetFromHost()
         let normal = (0..<8).map { "\u{1b}[\(30+$0)m██ \u{1b}[0m" }.joined()
         let bright = (0..<8).map { "\u{1b}[\(90+$0)m██ \u{1b}[0m" }.joined()
-        terminalPane.terminal.feed(text:"\(prompt) echo \"Hello, Moth.\"\r\nHello, Moth.\r\n->  !=  ===  0O  1lI\r\n\(normal)\r\n\(bright)")
+        let styles = "\u{1b}[1mBold\u{1b}[0m  \u{1b}[3mItalic\u{1b}[0m  \u{1b}[1;3mBoth\u{1b}[0m  \u{1b}[2mFaint\u{1b}[0m  \u{1b}[2;3mFaint italic\u{1b}[0m"
+        terminalPane.terminal.feed(text:"\(prompt) echo \"Hello, Moth.\"\r\nHello, Moth.\r\n->  !=  ===  0O  1lI\r\n\(styles)\r\n\(normal)\r\n\(bright)")
         glyphsDirty = true; needsLayout = true; renderGlyphs()
     }
 }

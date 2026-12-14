@@ -755,6 +755,14 @@ public class EscapeSequenceParser {
     @inline(__always)
     static func printableASCIIEnd(_ bytes: UnsafeBufferPointer<UInt8>,from start: Int) -> Int {
         var index = start
+        // Subtracting space wraps control bytes above the printable range.
+        // A lane maximum therefore validates sixteen independent bytes without
+        // carrying between them. The established paths locate any boundary.
+        while bytes.count-index >= 16 {
+            let block = UnsafeRawPointer(bytes.baseAddress!.advanced(by:index)).loadUnaligned(as:SIMD16<UInt8>.self)
+            guard (block &- SIMD16<UInt8>(repeating:32)).max() <= 94 else { break }
+            index += 16
+        }
         let high: UInt64 = 0x8080808080808080
         while bytes.count-index >= 8 {
             let word = UnsafeRawPointer(bytes.baseAddress!.advanced(by:index)).loadUnaligned(as:UInt64.self)

@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.33.0
+
+### Added
+
+- Time Travel records one pane on demand. Review output while the shell runs, mark commands and failures, redact sensitive text and export selected clips.
+- Share recordings as interactive HTML, animated SVG, GIF, H.264 video or asciicast. Export a selection or the visible screen as SVG, PDF or PNG.
+- Wumpus Mono Pro 1.030 includes a variable face. Set axes for each ANSI style, inspect glyphs, save typography presets and create font proof sheets.
+- Metal effects include an editor for custom shaders, four editable examples and portable effect presets.
+- Explore command markers and search matches on the scrollback minimap. Inspect terminal controls and view live renderer statistics.
+- Search Settings with ⌘F, preview palette contrast and colour vision differences, and adjust cursor geometry and motion.
+
+### Changed
+
+- Tabs have a close button with a hover highlight. Crash reports accept optional comments before saving or preparing an email draft.
+- The terminal parser scans printable text in larger blocks.
+
+### Fixed
+
+- Changing unrelated settings preserves terminal colours. Bidirectional text layout handles stale row widths after resizing.
+
 ## 0.32.6
 
 ### Fixed

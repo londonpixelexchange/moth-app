@@ -20,9 +20,9 @@ enum PaneControl {
             // Keep the cold-launch validation host away from normal app state.
             let canonical = URL(fileURLWithPath:config).standardizedFileURL.path
             let hash = canonical.utf8.reduce(UInt64(14695981039346656037)) { ($0 ^ UInt64($1)) &* 1099511628211 }
-            return "/tmp/moth-control-\(getuid())/\(String(hash,radix:16)).sock"
+            return "/tmp/\(Configuration.storageName)-control-\(getuid())/\(String(hash,radix:16)).sock"
         }
-        return "/tmp/moth-control-\(getuid())/control.sock"
+        return "/tmp/\(Configuration.storageName)-control-\(getuid())/control.sock"
     }
     static let limit = 1024 * 1024
     struct Request: Codable {

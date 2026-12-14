@@ -119,6 +119,8 @@ type = 'solid'
 # shape: block | underline | bar. animation: breathe | blink | noblink.
 # period is a full animation cycle in seconds (0.2–5). View > Cursor saves these settings.
 [cursor]
+cornerRadius = 0.0
+thickness = 2.0
 animation = 'breathe'
 period = 1.4
 shape = 'block'

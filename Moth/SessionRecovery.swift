@@ -397,7 +397,7 @@ enum SessionRecovery {
     static func launch(shell: String,args: [String],environment: [String:String],directory cwd: String,rows: Int,cols: Int,id: String = UUID().uuidString) throws -> SessionConnection {
         try privateDirectory(directory)
         // Darwin's Unix socket path limit is 104 bytes. Keep sockets outside long config paths.
-        let sockets = URL(fileURLWithPath:"/tmp/moth-sessions-\(getuid())",isDirectory:true)
+        let sockets = URL(fileURLWithPath:"/tmp/\(Configuration.storageName)-sessions-\(getuid())",isDirectory:true)
         try privateDirectory(sockets)
         let socket = sockets.appendingPathComponent(id).path
         let record = Record(id:id,socket:socket)

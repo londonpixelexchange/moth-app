@@ -32,6 +32,7 @@ private final class TerminalTextAtlas {
     func beginFrame() { frameBlits.removeAll(keepingCapacity:true) }
     var pages: [Page] = []
     var sprites: [Key:Sprite] = [:]
+    var glyphHits = 0, glyphRequests = 0
     private(set) var rasterized = 0
     private(set) var generation = 0
     private(set) var growths = 0
@@ -53,7 +54,9 @@ private final class TerminalTextAtlas {
             coordinates = [left*scale-origin.x,baseline*scale-origin.y,right*scale-origin.x,baseline*scale-origin.y]
         }
         let key = Key(font:run.font,glyphs:decoration ? []:run.glyphs,coordinates:coordinates,decoration:style,
-                      decorationMetrics:decoration ? [left,metrics.cellWidth,metrics.underlinePosition,metrics.underlineThickness]:[],scale:scale,antialias:antialias)
+                      decorationMetrics:decoration ? [left,metrics.cellWidth,metrics.underlinePosition,metrics.underlineThickness,
+                        metrics.amplitude,metrics.cycles,metrics.strike,metrics.strikeWidth,metrics.bottom,metrics.top,
+                        run.attributes[.strikethroughStyle] == nil ? 0 : 1,run.attributes[.underlineStyle] == nil ? 0 : 1]:[],scale:scale,antialias:antialias)
         if let sprite = sprites[key] { return (sprite,origin) }
         let positions = stride(from:0,to:coordinates.count,by:2).map { CGPoint(x:coordinates[$0]/scale,y:coordinates[$0+1]/scale) }
         var ink = CGRect.null
@@ -124,8 +127,9 @@ private final class TerminalTextAtlas {
         var y = ((position.y*scale-origin.y)*4096).rounded()/4096
         if x == 1 { origin.x += 1; x = 0 }; if y == 1 { origin.y += 1; y = 0 }
         let key = GlyphKey(font:fontIndex,glyph:glyph,x:x,y:y,scale:scale,antialias:antialias)
-        if let sprite = glyphs[key] { return (sprite,origin) }
-        if emptyGlyphs.contains(key) { return nil }
+        glyphRequests &+= 1
+        if let sprite = glyphs[key] { glyphHits &+= 1; return (sprite,origin) }
+        if emptyGlyphs.contains(key) { glyphHits &+= 1; return nil }
         var value = glyph
         let box = CTFontGetBoundingRectsForGlyphs(font,.horizontal,&value,nil,1)
         if box.isEmpty || box.isNull { emptyGlyphs.insert(key); return nil }
@@ -205,6 +209,7 @@ private final class TerminalTextAtlas {
 }
 
 struct MetalRenderStatistics {
+    var glyphHits = 0, glyphRequests = 0
     var rasterizedRows = 0
     var presentedFrames = 0
     var renderedFrames = 0
@@ -325,6 +330,8 @@ final class MetalTerminalRenderer {
     let device: MTLDevice
     let queue: MTLCommandQueue
     let pipeline: MTLRenderPipelineState
+    private let makeInkPipeline:()->MTLRenderPipelineState?
+    private lazy var inkPipeline = makeInkPipeline()
     private struct RowKey: Hashable {
         let line: UInt64
         let revision: UInt64
@@ -378,11 +385,24 @@ final class MetalTerminalRenderer {
             out.uv=float2(mix(item.uv.x,item.uv.z,p.x),mix(item.uv.w,item.uv.y,p.y));
             out.color=item.color; out.mode=item.mode.x; return out;
         }
-        fragment float4 terminal_fragment(Out in [[stage_in]],texture2d<float> image [[texture(0)]]) {
+        float4 shade(Out in, texture2d<float> image) {
             constexpr sampler sampling(filter::nearest,address::clamp_to_edge);
             if (in.mode > 1.5) return in.color;
             float4 pixel=image.sample(sampling,in.uv);
             return in.mode > 0.5 ? pixel*in.color : float4(in.color.rgb*pixel.a,in.color.a*pixel.a);
+        }
+        fragment float4 terminal_fragment(Out in [[stage_in]],texture2d<float> image [[texture(0)]]) {
+            return shade(in,image);
+        }
+        struct Layers { float4 scene [[color(0)]]; float4 ink [[color(1)]]; };
+        fragment Layers ink_fragment(Out in [[stage_in]],texture2d<float> image [[texture(0)]]) {
+            if (in.mode > 2.5) {
+                constexpr sampler nearest(filter::nearest,address::clamp_to_edge);
+                float2 uv = float2(in.uv.x, in.uv.y * 0.5);
+                return Layers{image.sample(nearest,uv),image.sample(nearest,uv+float2(0,0.5))};
+            }
+            float4 scene = shade(in,image);
+            return Layers{scene, in.mode < 0.5 ? scene : float4(0)};
         }
         """
         guard let library = try? device.makeLibrary(source:source,options:nil) else { return nil }
@@ -396,9 +416,17 @@ final class MetalTerminalRenderer {
         descriptor.colorAttachments[0].sourceAlphaBlendFactor = .one
         descriptor.colorAttachments[0].destinationAlphaBlendFactor = .oneMinusSourceAlpha
         guard let pipeline = try? device.makeRenderPipelineState(descriptor:descriptor) else { return nil }
+        // Only text-aware shaders need a second blended colour attachment.
+        makeInkPipeline = {
+            descriptor.fragmentFunction = library.makeFunction(name:"ink_fragment")
+            descriptor.colorAttachments[1] = descriptor.colorAttachments[0].copy() as? MTLRenderPipelineColorAttachmentDescriptor
+            return try? device.makeRenderPipelineState(descriptor:descriptor)
+        }
         self.device = device; self.queue = queue; self.pipeline = pipeline; self.layer = layer
     }
+    private let effects = TerminalEffectPass()
     func invalidate() {
+        effects.clear()
         cache.removeAll(); rowKeys.removeAll(); textRows.removeAll(); colorCache.removeAll()
         segmentShapes.removeAll(); shapeOrder = [SegmentShapeKey?](repeating:nil,count:Self.shapeEntryLimit)
         shapeHead = 0; shapeTail = 0; shapeCount = 0; shapeBytes = 0; cachedBytes = 0; atlas.reset()
@@ -437,7 +465,7 @@ final class MetalTerminalRenderer {
         let completion: CompletionData
     }
     var statistics: MetalRenderStatistics {
-        MetalRenderStatistics(rasterizedRows:rasterizedRows,presentedFrames:presentedFrames,renderedFrames:renderedFrames,
+        MetalRenderStatistics(glyphHits:atlas.glyphHits,glyphRequests:atlas.glyphRequests,rasterizedRows:rasterizedRows,presentedFrames:presentedFrames,renderedFrames:renderedFrames,
                               rasterizedMasks:atlas.rasterized,atlasGrowths:atlas.growths,atlasBytes:atlas.allocatedBytes,
                               drawBatches:drawBatches,shapeCacheHits:shapeCacheHits,shapedSegments:shapedSegments,
                               lastSubmissionSeconds:lastSubmissionSeconds,lastDrawableWaitSeconds:lastDrawableWaitSeconds,
@@ -452,7 +480,7 @@ final class MetalTerminalRenderer {
         lastDeviceSeconds = nil; lastDrawableWaitSeconds = 0
         atlas.beginFrame()
         let g = frame.geometry,bounds = g.bounds,scale = g.scale
-        let width = g.pixelWidth,height = g.pixelHeight
+        let width = g.surfaceWidth,height = g.surfaceHeight
         func rejected() -> Submission {
             lastSubmissionSeconds = ProcessInfo.processInfo.systemUptime-started
             return Submission(fence:atlas.frameBlits.last,
@@ -483,7 +511,7 @@ final class MetalTerminalRenderer {
             let l = Float(clipped.minX/bounds.width*2-1),r = Float(clipped.maxX/bounds.width*2-1)
             let b = Float(clipped.minY/bounds.height*2-1),t = Float(clipped.maxY/bounds.height*2-1)
             let instance = Instance(rect:SIMD4(l,b,r,t),uv:SIMD4(u0,v0,u1,v1),color:tint,
-                                    mode:SIMD4(solid ? 2:(colored ? 1:0),0,0,0))
+                                    mode:SIMD4(solid ? 2:(colored ? (g.needsInk ? 3:1):0),0,0,0))
             if !rowBatches.isEmpty,rowBatches[rowBatches.count-1].texture === texture { rowBatches[rowBatches.count-1].instances.append(instance) }
             else { rowBatches.append(Batch(texture:texture,instances:[instance])) }
         }
@@ -516,7 +544,7 @@ final class MetalTerminalRenderer {
                 if value.w == 0 { continue }; solid = value
             } else { solid = nil }
             let key = RowKey(line:solid == nil ? row.identity:0,revision:solid == nil ? row.revision:0,
-                             width:width,height:Int(ceil(row.rect.height*scale)),phase:row.phase,
+                             width:g.pixelWidth,height:Int(ceil(row.rect.height*scale)),phase:row.phase,
                              selection:row.selection,blinkVisible:row.blinkVisible,
                              graphicsVersion:solid == nil ? row.graphicsVersion:0,
                              graphicsRow:solid == nil ? row.graphicsRow:0,solidColor:solid)
@@ -560,12 +588,16 @@ final class MetalTerminalRenderer {
                         let font = atlas.fontHandle(run.font)
                         for index in run.glyphs.indices {
                             if run.glyphs[index] == font.emptySpace { continue }
-                            let position = CGPoint(x:run.positions[index].x,y:run.positions[index].y+row.baseline)
+                            var position = CGPoint(x:run.positions[index].x+frame.horizontalPadding,y:run.positions[index].y+row.baseline)
+                            if frame.pixelAligned {
+                                position.x = (position.x*scale).rounded()/scale
+                                position.y = (position.y*scale).rounded()/scale
+                            }
                             if let (sprite,origin) = try atlas.glyph(font:run.font,fontIndex:font.index,glyph:run.glyphs[index],position:position,scale:scale,antialias:frame.antialias) {
                                 glyphQuad(sprite,origin,sprite.colored ? SIMD4<Float>(repeating:1):foreground)
                             }
                         }
-                        if run.attributes[.underlineStyle] != nil,
+                        if run.attributes[.underlineStyle] != nil || run.attributes[.strikethroughStyle] != nil,
                            let (sprite,origin) = try atlas.sprite(run:run,baseline:row.baseline,scale:scale,decoration:true,
                                                                 metrics:frame.decorationMetrics,cellHeight:g.cellDimension.height,antialias:frame.antialias) {
                             let tint = (run.attributes[.underlineColor] as? NSColor).map(color) ?? frame.foreground
@@ -579,8 +611,8 @@ final class MetalTerminalRenderer {
                 let texture: MTLTexture
                 if let existing = cache[key] { texture = existing.texture }
                 else {
-                    let pixelsHigh = max(1,Int(ceil(row.rect.height*scale)))
-                    guard image.width == width,image.height == pixelsHigh,image.bitsPerComponent == 8,image.bitsPerPixel == 32,
+                    let pixelsHigh = max(1,Int(ceil(row.rect.height*scale))) * (g.needsInk ? 2 : 1)
+                    guard image.width == g.pixelWidth,image.height == pixelsHigh,image.bitsPerComponent == 8,image.bitsPerPixel == 32,
                           image.alphaInfo == .premultipliedFirst,
                           image.bitmapInfo.contains(.byteOrder32Little),let provider = image.dataProvider,
                           let data = provider.data else { return rejected() }
@@ -589,24 +621,31 @@ final class MetalTerminalRenderer {
                     var reused: RowTexture?
                     if let oldKey = rowKeys[key.line],let old = cache.removeValue(forKey:oldKey) {
                         cachedBytes -= old.texture.width*old.texture.height*4
-                        if canReuseTextures,old.texture.width == width,old.texture.height == pixelsHigh { reused = old }
+                        if canReuseTextures,old.texture.width == g.pixelWidth,old.texture.height == pixelsHigh { reused = old }
                     }
                     let entry: RowTexture
                     if let reused { entry = reused }
                     else {
-                        let descriptor = MTLTextureDescriptor.texture2DDescriptor(pixelFormat:.bgra8Unorm,width:width,height:pixelsHigh,mipmapped:false)
+                        let descriptor = MTLTextureDescriptor.texture2DDescriptor(pixelFormat:.bgra8Unorm,width:g.pixelWidth,height:pixelsHigh,mipmapped:false)
                         descriptor.usage = .shaderRead
                         guard let created = device.makeTexture(descriptor:descriptor) else { return rejected() }
                         entry = RowTexture(texture:created)
                     }
-                    entry.texture.replace(region:MTLRegionMake2D(0,0,width,pixelsHigh),mipmapLevel:0,withBytes:bytes,bytesPerRow:image.bytesPerRow)
+                    entry.texture.replace(region:MTLRegionMake2D(0,0,g.pixelWidth,pixelsHigh),mipmapLevel:0,withBytes:bytes,bytesPerRow:image.bytesPerRow)
                     rasterizedRows += 1
-                    let bytesCount = width*pixelsHigh*4
+                    let bytesCount = g.pixelWidth*pixelsHigh*4
                     if cachedBytes+bytesCount > 64*1024*1024 { invalidate() }
                     cache[key] = entry; rowKeys[key.line] = key; cachedBytes += bytesCount
                     texture = entry.texture
                 }
                 quad(row.rect,CGRect(x:0,y:0,width:texture.width,height:texture.height),texture,SIMD4<Float>(repeating:1),true,clip:row.rect)
+            }
+            appendRows(rowBatches)
+        }
+        if !frame.linkUnderlines.isEmpty {
+            rowBatches.removeAll(keepingCapacity:true)
+            for rect in frame.linkUnderlines {
+                quad(rect,CGRect(x:0,y:0,width:1,height:1),whiteTexture,frame.foreground,false,clip:bounds,solid:true)
             }
             appendRows(rowBatches)
         }
@@ -637,11 +676,26 @@ final class MetalTerminalRenderer {
             drawable = surface; target = surface.texture
         }
         let pass = MTLRenderPassDescriptor()
-        pass.colorAttachments[0].texture = target
+        let intermediate = effects.input(frame.effect,target:target)
+        let drawingPipeline:MTLRenderPipelineState
+        if let ink = effects.ink {
+            guard let inkPipeline else { return rejected() }
+            drawingPipeline = inkPipeline
+            pass.colorAttachments[1].texture = ink
+            pass.colorAttachments[1].loadAction = .clear
+            pass.colorAttachments[1].clearColor = MTLClearColorMake(0,0,0,0)
+            pass.colorAttachments[1].storeAction = .store
+        } else { drawingPipeline = pipeline }
+        pass.colorAttachments[0].texture = intermediate ?? target
         pass.colorAttachments[0].loadAction = .clear; pass.colorAttachments[0].storeAction = .store
-        pass.colorAttachments[0].clearColor = MTLClearColorMake(0,0,0,0)
+        let paper = g.effectBounds == nil ? SIMD4<Float>.zero : frame.background
+        pass.colorAttachments[0].clearColor = MTLClearColorMake(Double(paper.x),Double(paper.y),Double(paper.z),Double(paper.w))
         guard let encoder = command.makeRenderCommandEncoder(descriptor:pass) else { return rejected() }
-        encoder.setRenderPipelineState(pipeline); drawBatches = batches.count
+        if g.effectBounds != nil {
+            encoder.setViewport(MTLViewport(originX:Double(g.gridLeft),originY:Double(g.gridTop),
+                                            width:Double(g.pixelWidth),height:Double(g.pixelHeight),znear:0,zfar:1))
+        }
+        encoder.setRenderPipelineState(drawingPipeline); drawBatches = batches.count
         for batch in batches {
             guard let instances = device.makeBuffer(bytes:batch.instances,length:MemoryLayout<Instance>.stride*batch.instances.count,options:.storageModeShared) else {
                 encoder.endEncoding(); return rejected()
@@ -650,6 +704,7 @@ final class MetalTerminalRenderer {
             encoder.drawPrimitives(type:.triangle,vertexStart:0,vertexCount:6,instanceCount:batch.instances.count)
         }
         encoder.endEncoding()
+        if intermediate != nil && !effects.encode(command,target:target,frame:frame) { return rejected() }
         let stride = ((width*4+255)/256)*256
         var readback: MTLBuffer?
         if capture {
