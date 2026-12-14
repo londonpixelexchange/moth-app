@@ -607,6 +607,7 @@
 "Moth is up to date." = "Moth est à jour.";
 "Moth quit unexpectedly" = "Moth a quitté de manière imprévue";
 "Moth will install the update and relaunch. Keep Sessions preserves your windows, tabs, splits and running programs. End Sessions closes them before relaunching." = "Moth va installer la mise à jour et se relancer. « Conserver les sessions » préserve vos fenêtres, onglets, volets et programmes en cours d’exécution. « Terminer les sessions » les ferme avant la relance.";
+"Moth now supports 14 languages. The Find bar, Settings sidebar and command history adapt to longer labels." = "Moth est désormais disponible en 14 langues. La barre de recherche, la barre latérale des réglages et l’historique des commandes s’adaptent aux libellés plus longs.";
 "Moth {0} is available." = "Moth {0} est disponible.";
 "Moth {0} is ready to install when you quit." = "Moth {0} est prêt à être installé lorsque vous quitterez l’app.";
 "Moth {0} requires a newer version of macOS." = "Moth {0} nécessite une version plus récente de macOS.";

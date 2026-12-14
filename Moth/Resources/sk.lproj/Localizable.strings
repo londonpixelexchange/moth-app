@@ -607,6 +607,7 @@
 "Moth is up to date." = "Moth je aktuálny.";
 "Moth quit unexpectedly" = "Moth sa neočakávane ukončil";
 "Moth will install the update and relaunch. Keep Sessions preserves your windows, tabs, splits and running programs. End Sessions closes them before relaunching." = "Moth nainštaluje aktualizáciu a znova sa spustí. Voľba Zachovať relácie ponechá okná, karty, rozdelenia aj spustené programy. Voľba Ukončiť relácie ich pred opätovným spustením zatvorí.";
+"Moth now supports 14 languages. The Find bar, Settings sidebar and command history adapt to longer labels." = "Moth teraz podporuje 14 jazykov. Panel vyhľadávania, postranný panel nastavení a história príkazov sa prispôsobia dlhším popisom.";
 "Moth {0} is available." = "K dispozícii je Moth {0}.";
 "Moth {0} is ready to install when you quit." = "Moth {0} je pripravený na inštaláciu pri ukončení aplikácie.";
 "Moth {0} requires a newer version of macOS." = "Moth {0} vyžaduje novšiu verziu macOS.";
