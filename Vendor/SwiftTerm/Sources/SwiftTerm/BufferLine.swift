@@ -160,6 +160,7 @@ public final class BufferLine: CustomDebugStringConvertible {
             usesASCII = line.usesASCIIStorage;count = line.dataSize;prefixLength = line.prefixLength
             prefixAttribute = line.prefixAttribute;tailAttribute = line.tailAttribute;continuationAttribute = line.continuationAttribute
         }
+        var columnCount: Int { count }
         /// Prefix bytes and the implicit blank tail have uniform attributes,
         /// one-column widths and no payloads. Rich/dense prefixes stay scalar.
         func byteSpanEnd(from column: Int,limit: Int) -> Int? {

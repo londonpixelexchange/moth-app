@@ -4,6 +4,7 @@
 
 import AppKit
 import AVFoundation
+import WebKit
 import SwiftTerm
 import CoreText
 import TOMLKit
@@ -13,11 +14,1042 @@ import Metal
 // In-process integration checks exercise the exact app binary and vendored core.
 // Run Moth.app/Contents/MacOS/Moth --self-test. Results are written to the supplied path.
 enum SelfTest {
+    private static func previewCrashReport(_ app: App) {
+        guard Bundle.main.bundleIdentifier?.hasPrefix("com.thom.moth.validation.") == true,
+              ProcessInfo.processInfo.environment["MOTH_CONFIG_PATH"] != nil else { exit(2) }
+        let root = Configuration.url.deletingLastPathComponent()
+        let fixture = """
+        {"bundleID":"dev.getmoth.Moth","app_version":"Preview","build_version":"1","os_version":"Simulated crash"}
+        {"incident":"\(UUID().uuidString)","cpuType":"ARM-64","exception":{"type":"EXC_CRASH","signal":"SIGABRT"},
+         "threads":[{"triggered":true,"frames":[{"imageIndex":0,"imageOffset":4096,"symbol":"exampleCrash()"},{"imageIndex":0,"imageOffset":8192,"symbol":"main"}]}],
+         "usedImages":[{"name":"Moth","uuid":"\(UUID().uuidString)","arch":"arm64"}]}
+        """
+        do {
+            try fixture.write(to: root.appendingPathComponent("Moth-preview.ips"), atomically: true, encoding: .utf8)
+        } catch {
+            fputs("Could not create preview report: \(error)\n", stderr)
+            exit(2)
+        }
+        app.crashReporter = CrashReporter(directory: root, stateURL: root.appendingPathComponent("crash-reports.json"))
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
+            app.crashReporter.check(automatically: true)
+        }
+        if CommandLine.arguments.contains("--check-crash-preview") {
+            var reviewed = false
+            let deadline = Date().addingTimeInterval(12)
+            let poll = Timer(timeInterval: 0.2, repeats: true) { timer in
+                if Date() > deadline {
+                    print("Crash preview timed out", reviewed, NSApp.modalWindow?.title ?? "no modal window")
+                    exit(1)
+                }
+                guard let root = NSApp.modalWindow?.contentView else { return }
+                func descendants(_ view: NSView) -> [NSView] {
+                    [view] + view.subviews.flatMap(descendants)
+                }
+                let views = descendants(root)
+                let buttons = views.compactMap { $0 as? NSButton }
+                if !reviewed, let button = buttons.first(where: { $0.title == "Review Report…" }) {
+                    reviewed = true
+                    button.performClick(nil)
+                } else if reviewed, let window = NSApp.modalWindow as? CrashReviewPanel {
+                    print("Review panel opened", buttons.map(\.title))
+                    timer.invalidate()
+                    let output = URL(fileURLWithPath: ProcessInfo.processInfo.environment["MOTH_TEST_RESULT"]!)
+                    for appearance in [NSAppearance.Name.aqua, .darkAqua] {
+                        root.window?.appearance = NSAppearance(named: appearance)
+                        root.layoutSubtreeIfNeeded()
+                        guard let bitmap = root.bitmapImageRepForCachingDisplay(in: root.bounds) else { exit(1) }
+                        root.cacheDisplay(in: root.bounds, to: bitmap)
+                        let file = output.deletingLastPathComponent().appendingPathComponent(appearance.rawValue + ".png")
+                        try? bitmap.representation(using: .png, properties: [:])?.write(to: file)
+                    }
+                    let editor = window.editor
+                    let original = window.reportText
+                    window.comments.string = "   "
+                    let blank = window.reportText == original
+                    window.comments.string = "While resizing"
+                    window.setContentSize(window.contentMinSize)
+                    root.layoutSubtreeIfNeeded()
+                    editor.insertText("Test edit", replacementRange: NSRange(location: 0, length: 0))
+                    let checks = ["automaticPrompt": true, "reviewSample": original.contains("exampleCrash()"),
+                                  "commentsFirst": window.reportText == "While resizing\n\n" + editor.string,
+                                  "emptyComments": blank,
+                                  "editable": editor.string.hasPrefix("Test edit"),
+                                  "actionsFit": ["Cancel", "Save Report…", "Prepare Email…"].allSatisfy { title in
+                                      buttons.contains { $0.title == title && root.bounds.contains($0.convert($0.bounds, to: root)) }
+                                  }]
+                    window.cancelOperation(nil)
+                    try? JSONSerialization.data(withJSONObject: checks).write(to: output)
+                    app.windows.forEach { $0.stop() }
+                    exit(0)
+                }
+            }
+            RunLoop.main.add(poll, forMode: .common)
+        }
+    }
+
+    private static func settingsSearchChecks(_ app: App) {
+        var checks: [String:Bool] = [:]
+        let original = try? Data(contentsOf:Configuration.url)
+        app.config.advanced.environment["TEST_SEARCH"] = "privateSearchSentinel"
+        let panel = AppearancePanel(application:app)
+        app.appearancePanel = panel
+        panel.showWindow(nil)
+        panel.window?.makeKeyAndOrderFront(nil)
+        panel.window?.setContentSize(NSSize(width:960,height:710))
+        let search = panel.search
+        func query(_ value: String) -> [String] {
+            search.field.stringValue = value
+            search.update()
+            return search.matches.map(\.id)
+        }
+        func capture(_ name: String) {
+            guard let root = panel.window?.contentView else { return }
+            root.layoutSubtreeIfNeeded()
+            guard let bitmap = root.bitmapImageRepForCachingDisplay(in:root.bounds) else { return }
+            root.cacheDisplay(in:root.bounds,to:bitmap)
+            let output = URL(fileURLWithPath:ProcessInfo.processInfo.environment["MOTH_TEST_RESULT"]!)
+            try? bitmap.representation(using:.png,properties:[:])?.write(to:output.deletingLastPathComponent().appendingPathComponent(name+".png"))
+        }
+        let savedCursor = app.config.cursor
+        panel.tabs.selectTabViewItem(withIdentifier:"Cursor")
+        for shape in ["block","bar","underline","block"] {
+            app.config.cursor.shape = shape
+            panel.refresh()
+            let block = shape == "block"
+            checks["cursorControls."+shape] = (panel.fields["cursor.cornerRadius"] as? NSTextField)?.isEnabled == block &&
+                panel.numericSteppers["cursor.cornerRadius"]?.isEnabled == block &&
+                (panel.fields["cursor.thickness"] as? NSTextField)?.isEnabled == !block &&
+                panel.numericSteppers["cursor.thickness"]?.isEnabled == !block
+            capture("Cursor-"+shape)
+        }
+        app.config.cursor = savedCursor
+        panel.tabs.selectTabViewItem(withIdentifier:"Theme")
+        panel.refresh()
+        app.find(nil)
+        checks["findFocusesSettings"] = search.field.currentEditor() != nil
+        checks["allSections"] = Set(search.destinations().filter { !$0.id.hasPrefix("section.") }.map(\.section)) == Set(panel.pages.keys)
+        checks["noValuesIndexed"] = query("privateSearchSentinel").isEmpty
+        checks["spellingVariants"] = query("cursor color") == query("cursor colour") && !search.matches.isEmpty
+        checks["typo"] = query("ligatueres").contains("typography.ligatures")
+        checks["reorderedWords"] = query("height line").first == "typography.lineHeight"
+        checks["exactKey"] = query("advanced.gpuAcceleration").first == "advanced.gpuAcceleration"
+        checks["findCustomShaders"] = query("custom shader").contains("advanced.gpuAcceleration")
+        checks["alias"] = query("transparency").first == "window.opacity"
+        checks["option"] = query("blink").first == "cursor.animation"
+        checks["shortcut"] = query("split right").first == "keybindings.splitRight"
+        checks["font"] = query("Wumpus").first == "bundledFonts"
+        checks["noMatches"] = query("zzzzqx").isEmpty
+        search.open(0)
+        checks["noMatchLeavesSelection"] = panel.tabs.selectedTabViewItem?.identifier as? String == "Theme"
+        panel.window?.appearance = NSAppearance(named:.aqua)
+        _ = query("window")
+        checks["sectionRanking"] = search.matches.prefix(7).allSatisfy { $0.section == "Window" } && search.matches.count >= 7
+        capture("Light")
+        let text = NSTextView()
+        _ = search.control(search.field,textView:text,doCommandBy:#selector(NSResponder.moveDown(_:)))
+        checks["downSelectsSecond"] = search.table.selectedRow == 1
+        _ = search.control(search.field,textView:text,doCommandBy:#selector(NSResponder.cancelOperation(_:)))
+        checks["escapeClears"] = search.matches.isEmpty && search.field.stringValue.isEmpty
+        panel.window?.appearance = NSAppearance(named:.darkAqua)
+        _ = query("cursor")
+        capture("Dark")
+        _ = query("tab bar")
+        if let row = search.matches.firstIndex(where:{ $0.id == "window.showTabBar" }) { search.open(row) }
+        checks["revealsFrame"] = panel.tabs.selectedTabViewItem?.identifier as? String == "Window" && panel.windowSections.selectedSegment == 2
+        capture("Revealed")
+        checks["hiddenPrerequisite"] = query("picture sizing").first == "background.imageScale" && search.matches.first?.target == "background.imagePath"
+        _ = query("glass style")
+        _ = search.control(search.field,textView:text,doCommandBy:#selector(NSResponder.insertNewline(_:)))
+        checks["returnRevealsGlass"] = panel.windowSections.selectedSegment == 1
+        _ = query("remote clipboard")
+        search.open(0)
+        if let target = panel.fields["advanced.allowRemoteClipboard"],let scroll = panel.scrollViews["Advanced"] {
+            checks["scrollsToSetting"] = panel.tabs.selectedTabViewItem?.identifier as? String == "Advanced" && scroll.contentView.bounds.contains(target.convert(target.bounds,to:scroll.contentView))
+        }
+        app.config.fontName = "WumpusMonoProVF"
+        panel.refresh()
+        checks["newAxesIndexed"] = query("wght").first == "axis.wght"
+        app.config.fontName = Configuration.defaultFontName
+        panel.refresh()
+        checks["staleAxesRemoved"] = !search.matches.contains { $0.id == "axis.wght" }
+        search.dismiss()
+        panel.tabs.selectTabViewItem(withIdentifier:"Colours")
+        if let choice = panel.fields["palette.simulation"] as? NSPopUpButton {
+            choice.selectItem(at:2)
+            _ = choice.sendAction(choice.action,to:choice.target)
+            panel.fields["ansiColors"]?.scrollToVisible(NSRect(x:0,y:0,width:10,height:10))
+        }
+        capture("Palette")
+        panel.tabs.selectTabViewItem(withIdentifier:"Font")
+        capture("Font")
+        let previousProfiles = app.profiles
+        var vf = Configuration()
+        vf.fontName = "WumpusMonoProVF"
+        let key = vf.fontName+"/wght"
+        vf.typography.variations[key] = 300
+        let light = TerminalProfile(name:"Light",configuration:vf)
+        vf.typography.variations[key] = 700
+        vf.typography.morphProfiles = true
+        let heavy = TerminalProfile(name:"Heavy",configuration:vf)
+        app.profiles = [light,heavy]
+        func weight(_ view:TerminalView) -> Double? {
+            FontTypography.axes(view.font).first(where:{$0.tag == "wght"})?.current
+        }
+        panel.selectProfile(light.id)
+        let preview = panel.livePreview.terminalPane.terminal
+        checks["lightPreview"] = weight(preview) == 300
+        panel.selectProfile(heavy.id)
+        RunLoop.current.run(until:Date().addingTimeInterval(0.4))
+        checks["heavyPreview"] = weight(preview) == 700 && (panel.fields["axis.wght"] as? NSSlider)?.doubleValue == 700
+        panel.selectProfile(light.id)
+        checks["returnPreview"] = weight(preview) == 300
+        panel.selectProfile(nil)
+        app.profiles = previousProfiles
+        panel.refresh()
+        // Find routes by key window. Re-establish that precondition after
+        // changing appearances and rendering offscreen during app launch.
+        panel.window?.makeKeyAndOrderFront(nil)
+        checks["settingsKeyForFind"] = NSApp.keyWindow === panel.window
+        app.find(nil)
+        if let editor = search.field.currentEditor() as? NSTextView {
+            editor.insertText("scrollback",replacementRange:editor.selectedRange())
+            checks["typingSearchesImmediately"] = search.matches.first?.id == "scrollback"
+            let enter = NSEvent.keyEvent(with:.keyDown,location:.zero,modifierFlags:[],timestamp:0,windowNumber:panel.window!.windowNumber,context:nil,characters:"\r",charactersIgnoringModifiers:"\r",isARepeat:false,keyCode:36)!
+            panel.window?.sendEvent(enter)
+            checks["nativeReturnOpensResult"] = panel.tabs.selectedTabViewItem?.identifier as? String == "Shell"
+        } else { checks["nativeSearchEditor"] = false }
+        checks["searchNeverSavedSettings"] = original != nil && original == (try? Data(contentsOf:Configuration.url))
+        panel.close()
+        let output = URL(fileURLWithPath:ProcessInfo.processInfo.environment["MOTH_TEST_RESULT"]!)
+        try! JSONSerialization.data(withJSONObject:checks,options:[.prettyPrinted,.sortedKeys]).write(to:output)
+        app.windows.forEach { $0.stop() }
+        exit(checks.values.allSatisfy { $0 } ? 0 : 1)
+    }
+
+    private static func profileRecording() throws {
+        let view = TerminalView(frame:NSRect(x:0,y:0,width:800,height:480))
+        let terminal = view.getTerminal()
+        terminal.resize(cols:100,rows:30)
+        let ticks = (0..<1000).map { "\r\u{1b}[32mProgress \($0)\u{1b}[0m" }
+        for text in ticks.prefix(50) { view.feed(text:text) }
+        func now() -> Double { ProcessInfo.processInfo.systemUptime*1000 }
+        let t0 = now()
+        for text in ticks { view.feed(text:text) }
+        let t1 = now()
+        let film = Recording(), reader = ScreenCapture()
+        try film.capture(view,using:reader,ms:0)
+        let t2 = now()
+        for (i,text) in ticks.enumerated() {
+            view.feed(text:text)
+            try film.capture(view,using:reader,ms:i+1)
+        }
+        let elapsed = now()-t2
+        var seeks: [Double] = []
+        var rows = 0
+        for i in 0..<1000 {
+            let start = now()
+            rows += film.frame(film.index(at:i*137%1000))?.lines.count ?? 0
+            seeks.append(now()-start)
+        }
+        guard rows == 30_000 else { throw ScreenHistoryError.invalid }
+        print(String(format:"1000 batches in ms, feed %.3f, feed with capture %.3f, grid seek p95 %.4f, %d bytes",t1-t0,elapsed,seeks.sorted()[949],film.bytes))
+    }
+    private static func stressHistory() throws {
+        let terminal = TerminalView(frame:NSRect(x:0,y:0,width:1024,height:600))
+        terminal.getTerminal().resize(cols:132,rows:40)
+        let recording = Recording(captureState:true), reader = ScreenCapture()
+        func now() -> Double { ProcessInfo.processInfo.systemUptime*1000 }
+        let start = now()
+        try recording.capture(terminal,using:reader,ms:0)
+        for n in 1...6000 {
+            if n % 100 == 0 { terminal.feed(text:"\r\n") }
+            terminal.feed(text:"\r\u{1b}[36mTask \(n) 界 ▓▓▓▓▓▓\u{1b}[0m")
+            try recording.capture(terminal,using:reader,ms:n*20)
+        }
+        let captured = now()
+        let data = try recording.encoded()
+        let encoded = now()
+        let reopened = try Recording(data:data)
+        let decoded = now()
+        var samples:[Double] = []
+        for i in 0..<2000 {
+            let index = (i*1399)%recording.events.count
+            let begin = now()
+            let frame = reopened.frame(reopened.index(at:recording.events[index].ms))
+            samples.append(now()-begin)
+            guard frame == recording.frame(index) else { throw ScreenHistoryError.invalid }
+        }
+        print(String(format:"132x40, 6000 updates, %.2f ms capture, %.2f ms encode, %.2f ms decode, %.4f ms seek p95, %d bytes",captured-start,encoded-captured,decoded-encoded,samples.sorted()[1899],data.count))
+    }
+    private static func recordingChecks(_ app:App) {
+        let output = URL(fileURLWithPath:ProcessInfo.processInfo.environment["MOTH_TEST_RESULT"]!)
+        var checks: [String:Bool] = [:]
+        do {
+            let source = TerminalView(frame:NSRect(x:0,y:0,width:480,height:260))
+            let terminal = source.getTerminal()
+            terminal.resize(cols:32,rows:8)
+            source.feed(text:"Initial state")
+            let film = Recording(), reader = ScreenCapture()
+            var expected: [Recording.Frame] = []
+            func snap() throws {
+                let (grid,lines) = try ScreenCapture().read(source)
+                try film.capture(source,using:reader,ms:expected.count*10,force:true)
+                expected.append(Recording.Frame(geometry:grid,lines:lines))
+            }
+            try snap()
+            var failed = false
+            terminal.screenChanged = { do { try snap() } catch { failed = true } }
+            defer { terminal.screenChanged = nil }
+            source.feed(text:"\r\n\u{1b}[3")
+            source.feed(text:"1mred\u{1b}[0m ")
+            let bytes = Array("界".utf8)
+            source.feed(byteArray:bytes.prefix(1))
+            source.feed(byteArray:bytes.dropFirst())
+            source.feed(text:"e\u{301}")
+            source.feed(text:"\u{1b}[?1049h\u{1b}[2J\u{1b}[HAlternate screen")
+            checks["alternateScreen"] = expected.last?.geometry.alternate == true
+            terminal.resize(cols:40,rows:10)
+            source.feed(text:"\u{1b}[?25l\u{1b}[3;4Hnew position")
+            checks["resizedHiddenCursor"] = expected.last?.geometry.columns == 40 && expected.last?.geometry.hidden == true
+            source.feed(text:"\u{1b}[?25h\u{1b}[?1049l")
+            for i in 0..<245 { source.feed(text:"\rProgress \(i)") }
+            checks["hook"] = !failed && expected.count >= 255
+            checks["liveSeparation"] = film.frame(0) == expected[0] && film.frame(0) != expected.last
+            let raw = try film.encoded()
+            let loaded = try Recording(data:raw)
+            checks["allFramesBackwards"] = expected.indices.reversed().allSatisfy { loaded.frame($0) == expected[$0] }
+            checks["boundedSeek"] = loaded.events.indices.allSatisfy { $0-loaded.events[$0].checkpoint < 120 && loaded.index(at:$0*10+5) == $0 }
+            checks["rowDeltas"] = loaded.events.last?.changes.count == 1
+            let part = try Recording(data:film.encoded(from:4,through:130))
+            checks["trim"] = part.frame(0) == expected[4] && part.frame(126) == expected[130] && part.duration == 1260
+            let url = output.deletingLastPathComponent().appendingPathComponent(UUID().uuidString+".mothrec")
+            defer { try? FileManager.default.removeItem(at:url) }
+            try film.save(url,from:0,through:film.events.count-1)
+            let file = try Recording(url:url)
+            let mode = try FileManager.default.attributesOfItem(atPath:url.path)[.posixPermissions] as? Int
+            checks["privateFile"] = mode == 0o600 && file.frame(1) == expected[1]
+            for (name,index) in [("version",7),("time",8),("grid",13),("flags",20),("row",23),("length",28),("width",29)] {
+                var bad = raw
+                bad[index] = 255
+                checks["reject_"+name] = (try? Recording(data:bad)) == nil
+            }
+            checks["truncated"] = (try? Recording(data:raw.dropLast())) == nil
+            checks["durationLimit"] = (try? film.capture(source,using:reader,ms:Recording.durationLimit+1)) == nil
+            let surface = ScreenPlayback(font:source.font)
+            let bitmap = makeBitmap(for:source)
+            let context = NSGraphicsContext(bitmapImageRep:bitmap)!.cgContext
+            for i in [0,6,7,9,5] {
+                let frame = loaded.frame(i)!
+                try surface.draw(frame.geometry,lines:frame.lines,in:context,bounds:CGRect(x:0,y:0,width:bitmap.pixelsWide,height:bitmap.pixelsHigh))
+            }
+            let reference = Data(bytes:bitmap.bitmapData!,count:bitmap.bytesPerRow*bitmap.pixelsHigh)
+            context.textMatrix = CGAffineTransform(scaleX:1,y:-1)
+            context.textPosition = CGPoint(x:240,y:0)
+            let repeatFrame = loaded.frame(5)!
+            try surface.draw(repeatFrame.geometry,lines:repeatFrame.lines,in:context,bounds:CGRect(x:0,y:0,width:bitmap.pixelsWide,height:bitmap.pixelsHigh))
+            checks["independentTextMatrix"] = reference == Data(bytes:bitmap.bitmapData!,count:bitmap.bytesPerRow*bitmap.pixelsHigh)
+            let pane = Pane(config:Configuration(),start:false)
+            let shell = pane.terminal
+            shell.getTerminal().resize(cols:72,rows:20)
+            shell.feed(text:"$ printf 'Hello, Moth.'\r\nHello, Moth.\r\n\u{1b}[32m❯\u{1b}[0m ")
+            let history = app.timeTravel
+            checks["lazyHistory"] = !history.prepared && history.window == nil
+            try history.begin(shell)
+            shell.feed(text:"first change")
+            history.review()
+            shell.feed(text:"\r\nsecond change")
+            checks["historyWhileRecording"] = history.index == 0 && history.film.events.count == 3 && history.recording
+            history.step(1)
+            checks["stepForward"] = history.index == 1
+            if let root = history.window?.contentView {
+                root.layoutSubtreeIfNeeded()
+                if let bitmap = root.bitmapImageRepForCachingDisplay(in:root.bounds) {
+                    root.cacheDisplay(in:root.bounds,to:bitmap)
+                    try bitmap.representation(using:.png,properties:[:])?.write(to:output.deletingLastPathComponent().appendingPathComponent("History.png"))
+                }
+            }
+            history.useMark(NSMenuItem())
+            shell.feed(text:"\u{1b}]133;A\u{7}$ \u{1b}]133;B\u{7}false")
+            shell.feed(text:"\u{1b}]133;C\u{7}")
+            shell.feed(text:"\u{1b}]133;D;17\u{7}")
+            shell.feed(text:"\u{1b}]7;file:///example-directory\u{7}")
+            checks["shellBoundaries"] = history.destination(1) == 4 && history.destination(2) == 5 && history.destination(4) == 3 && history.destination(5) == 6
+            let jump = NSMenuItem()
+            jump.tag = 2
+            history.useMark(jump)
+            checks["failureJump"] = history.index == 5 && history.destination(-1) == 4 && history.destination(-3) == 1
+            let marked = try history.film.encoded()
+            let reopened = try Recording(data:marked)
+            let commands = reopened.commands()
+            let chart = CommandHistory(commands)
+            let activity = chart.activity(duration:reopened.duration)
+            checks["commandActivity"] = activity.fittingSize.width >= 530 && activity.fittingSize.height > 300
+            checks["commandSummary"] = commands.count == 1 && commands.first?.index == 4 && commands.first?.status == 17 && commands.first?.elapsed == reopened.events[5].ms-reopened.events[4].ms
+            checks["markerFormat"] = raw[7] == 1 && marked[7] == 4 && reopened.events[5].marks.status == 17 && reopened.bytes == marked.count
+            checks["noDirectoryPayload"] = marked.range(of:Data("example-directory".utf8)) == nil
+            checks["stateRoundTrip"] = reopened.events.map(\.registers) == history.film.events.map(\.registers) && reopened.events.first?.registers.count == 13
+            let cropped = try Recording(data:reopened.encoded(from:1,through:5))
+            checks["trimMarks"] = cropped.marked == [0,2,3,4] && cropped.events[0].marks.bookmark && cropped.events[4].marks.failed
+            try cropped.toggleBookmark(0)
+            checks["removeBookmark"] = cropped.marked == [2,3,4]
+            var badMarks = try reopened.encoded(from:1)
+            badMarks[23] = 32
+            checks["invalidMarker"] = (try? Recording(data:badMarks)) == nil
+            history.step(-history.index)
+            history.returnToLive()
+            checks["returnToLive"] = history.index == 0 && history.window?.isVisible == false && history.recording
+            history.stop()
+            let frozenCount = history.film.events.count
+            shell.feed(text:"after recording")
+            checks["stopped"] = !history.recording && history.film.events.count == frozenCount && shell.getTerminal().screenChanged == nil && shell.getTerminal().historyBoundary == nil
+            history.close()
+            checks["ordinaryNoTrace"] = history.trace == nil && shell.diagnosticOutput == nil
+            let probe = TerminalView(frame:source.frame).getTerminal()
+            probe.feed(text:"\u{1b}[2;9r\u{1b}[4;3H\u{1b}7\u{1b}[?1049h\u{1b}[?2004h\u{1b}[3")
+            guard let csi = probe.historyCheckpoint() else { throw ScreenHistoryError.invalid }
+            let copy = csi()
+            copy.feed(text:"1mA")
+            probe.feed(text:"1mA")
+            checks["resumeCSI"] = copy.historyRegisters == probe.historyRegisters && copy.currentAttribute == probe.currentAttribute
+            copy.feed(text:"\u{1b}[?1049l\u{1b}8")
+            probe.feed(text:"\u{1b}[?1049l\u{1b}8")
+            checks["resumeBuffers"] = copy.historyRegisters == probe.historyRegisters && !copy.isCurrentBufferAlternate
+            probe.feed(text:"\u{1b}[HX")
+            probe.feed(byteArray:[0xcc])
+            guard let unicode = probe.historyCheckpoint() else { throw ScreenHistoryError.invalid }
+            let combined = unicode()
+            combined.feed(byteArray:[0x81])
+            checks["resumeCombining"] = combined.getCharacter(col:0,row:0) == "X\u{301}" && unicode().getCharacter(col:0,row:0) == "X"
+            probe.feed(byteArray:[0x81])
+            probe.feed(text:"\u{1b}]4;1;rgb:ff/")
+            let palette = probe.historyCheckpoint()?()
+            palette?.feed(text:"00/00\u{7}Y")
+            checks["resumeOSC"] = palette?.getCharacter(col:1,row:0) == "Y" && palette?.historyRegisters[1] != probe.historyRegisters[1]
+            probe.feed(text:"00/00\u{7}\u{1b}Pq#1!3~")
+            let deferred = probe.historyCheckpoint() == nil
+            probe.feed(text:"\u{1b}\\")
+            checks["deferredDCS"] = deferred && probe.historyCheckpoint() != nil
+            let diagnostic = Pane(config:Configuration(),start:false)
+            let host = diagnostic.terminal
+            try history.begin(host,diagnostic:true)
+            let secret = Data("\u{1b}]7;file:///hidden-payload\u{7}".utf8)
+            host.dataReceived(slice:Array(secret)[...])
+            host.dataReceived(slice:[0xe7,0x95][...])
+            host.dataReceived(slice:[0x8c][...])
+            host.getTerminal().resize(cols:65,rows:18)
+            history.stop()
+            guard let outputTrace = history.trace else { throw ScreenHistoryError.invalid }
+            let native = try history.film.encoded()
+            let diagnosticData = try outputTrace.archive(history.film)
+            let (visual,openedTrace) = try OutputTrace.open(diagnosticData)
+            checks["tracePrivacy"] = native.range(of:Data("hidden-payload".utf8)) == nil && openedTrace.packets[1] == secret
+            checks["tracePassive"] = openedTrace.resume(at:3,film:visual) == nil && visual.events.count == openedTrace.packets.count
+            checks["traceReplay"] = outputTrace.resume(at:3,film:history.film)?.getCharacter(col:0,row:0) == "界" && outputTrace.resume(at:4,film:history.film)?.cols == 65
+            checks["traceBounds"] = (try? OutputTrace.open(diagnosticData.dropLast())) == nil && (try? OutputTrace.open(diagnosticData+Data([0]))) == nil
+            checks["traceStopped"] = host.diagnosticOutput == nil && host.getTerminal().historyInput == nil
+            history.close()
+            let privacy = TerminalView(frame:source.frame)
+            privacy.feed(text:"\u{1b}[8mZ\u{1b}[0m")
+            let concealed = try ScreenCapture().read(privacy).1
+            privacy.feed(text:"\r\u{1b}[8m \u{1b}[0m")
+            checks["concealedTextOmitted"] = try ScreenCapture().read(privacy).1 == concealed
+            let trace = app.protocolInspector
+            trace.attach(shell)
+            func incoming(_ text:String) { trace.receive(Array(text.utf8)[...],outgoing:false) }
+            incoming("plain secret\u{1b}[38;2;")
+            trace.receive(Array("\u{1b}[2;4R".utf8)[...],outgoing:true)
+            incoming("5;6;7m\u{1b}]133;A\u{7}\u{1b}P"+String(repeating:"x",count:400)+"\u{1b}")
+            incoming("\\")
+            checks["traceSplit"] = trace.entries.count == 4 && trace.entries[0].contains("OUT") && trace.entries[0].contains("Cursor report") && trace.entries[1].contains("SGR") && trace.entries[2].contains("Shell integration") && trace.entries[3].contains("…")
+            checks["traceNoPlainText"] = !trace.entries.joined().contains("plain secret")
+            trace.toggle()
+            incoming("\u{1b}[1A")
+            checks["tracePaused"] = trace.entries.count == 4
+            trace.toggle()
+            incoming(String(repeating:"\u{1b}[2J",count:1100))
+            checks["traceBound"] = (900...1000).contains(trace.entries.count)
+            trace.close()
+            checks["traceDetached"] = shell.inspector == nil && trace.entries.isEmpty
+            let stateView = TerminalView(frame:NSRect(x:0,y:0,width:480,height:260))
+            let stateFilm = Recording(captureState:true), stateReader = ScreenCapture()
+            try stateFilm.capture(stateView,using:stateReader,ms:0)
+            stateView.feed(text:"\u{1b}[2;5r\u{1b}[?2004h\u{1b}[3;4H\u{1b}7\u{1b}[38;")
+            try stateFilm.capture(stateView,using:stateReader,ms:100)
+            stateView.feed(text:"5;100m")
+            try stateFilm.capture(stateView,using:stateReader,ms:15500)
+            let savedState = try Recording(data:stateFilm.encoded())
+            let r = savedState.events[1].registers
+            checks["modeCapture"] = r[0] & 128 != 0 && r[3] == 1 && r[4] == 4 && r[7] == 3 && r[8] == 2
+            checks["partialParserState"] = r[1] != 0 && savedState.events.last?.registers[1] == 0
+            checks["timedCheckpoint"] = savedState.events.last?.checkpoint == 2
+            try profileRecording()
+            try stressHistory()
+            checks["longHistory"] = true
+            checks["isolatedDrawing"] = film.events.count == expected.count && film.frame(expected.count-1) == expected.last
+            try bitmap.representation(using:.png,properties:[:])?.write(to:output.deletingLastPathComponent().appendingPathComponent("Replay.png"))
+        } catch { checks["recording"] = false; print(error.localizedDescription) }
+        try! JSONSerialization.data(withJSONObject:checks,options:[.prettyPrinted,.sortedKeys]).write(to:output)
+        exit(checks.values.allSatisfy { $0 } ? 0 : 1)
+    }
+
+    static func artworkChecks() {
+        let output = URL(fileURLWithPath:ProcessInfo.processInfo.environment["MOTH_TEST_RESULT"]!)
+        let folder = output.deletingLastPathComponent()
+        var checks: [String:Bool] = [:]
+        do {
+            var config = Configuration()
+            config.fontName = "WumpusMonoProVF"
+            config.typography.variations["WumpusMonoProVF/wght"] = 544
+            var base = Configuration()
+            base.typography.variations["Other/wght"] = 412
+            base.advanced.environment["DEMO"] = "unchanged"
+            let saved = try JSONEncoder().encode(TypePreset(config))
+            let imported = try JSONDecoder().decode(TypePreset.self,from:saved)
+            let applied = try imported.applying(to:base)
+            checks["typePreset"] = applied.typography.variations["WumpusMonoProVF/wght"] == 544 && applied.typography.variations["Other/wght"] == 412 && applied.advanced.environment == base.advanced.environment
+            checks["onlyType"] = try JSONSerialization.jsonObject(with:saved) as? [String:Any] != nil && !String(decoding:saved,as:UTF8.self).contains("environment")
+            var bad = imported
+            bad.typography.characterSpacing = -40
+            checks["presetValidation"] = (try? bad.applying(to:base)) == nil
+            let pane = Pane(config:config,start:false)
+            let t = pane.terminal
+            t.getTerminal().resize(cols:46,rows:6)
+            t.feed(text:"$ printf 'Hello, Moth.'\r\n\u{1b}[32mHello, Moth.\u{1b}[0m  ┌──┐  你好  😀\r\n\u{1b}[1;4;38;2;190;30;110mProof\u{1b}[0m · e\u{301} · 012345 · ->  ⠋⠙⠹")
+            let screen = try t.artwork(selectionOnly:false)
+            checks["emptySelectionRejected"] = (try? t.artwork(selectionOnly:true)) == nil
+            if let match = t.getTerminal().find("Proof").matches.first,t.revealSearchMatch(match) {
+                let region = try t.artwork(selectionOnly:true)
+                checks["partialSelection"] = region.rows.count == 1 && region.rows[0].glyphs.count == 5 && abs(region.size.width-screen.size.width*5/46) < 0.01
+            } else { checks["partialSelection"] = false }
+            let before = t.getSelection()
+            config.typography.variations["WumpusMonoProVF/wght"] = 600
+            t.font = FontTypography.font(config)
+            checks["variationPreservesSelection"] = before == "Proof" && t.getSelection() == before
+            t.selectAll()
+            let selected = try t.artwork(selectionOnly:true)
+            checks["selectionCaptured"] = !selected.rows.isEmpty && selected.rows.first?.glyphs.isEmpty == false
+            let drawing = PrintArtwork.terminal(screen,padding:24,chrome:true)
+            checks["paddingAndChrome"] = drawing.size.width == screen.size.width+48 && drawing.size.height == screen.size.height+80
+            let svg = try drawing.data("svg"),pdf = try drawing.data("pdf"),png = try drawing.data("png",scale:3)
+            let xml = String(decoding:svg,as:UTF8.self)
+            checks["vectorSVG"] = XMLParser(data:svg).parse() && xml.contains("<path") && xml.contains("#BE1E6E") && !xml.contains("<script")
+            checks["vectorPDF"] = CGPDFDocument(CGDataProvider(data:pdf as CFData)!)?.numberOfPages == 1
+            checks["pngScale"] = NSBitmapImageRep(data:png)?.pixelsWide == Int(ceil(3*drawing.size.width))
+            for (ext,data) in [("png",png),("pdf",pdf),("svg",svg)] { try data.write(to:folder.appendingPathComponent("Terminal."+ext)) }
+            let sheet = PrintArtwork.proof(t.font)
+            let proof = try sheet.data("png",scale:1)
+            try proof.write(to:folder.appendingPathComponent("Proof.png"))
+            checks["proofSheet"] = sheet.size.height > 1200 && sheet.layers.count > 800
+        } catch { checks["artwork"] = false; print(error.localizedDescription) }
+        try! JSONSerialization.data(withJSONObject:checks,options:[.prettyPrinted,.sortedKeys]).write(to:output)
+        exit(checks.values.allSatisfy { $0 } ? 0 : 1)
+    }
+    static func effectChecks() {
+        let output = URL(fileURLWithPath:ProcessInfo.processInfo.environment["MOTH_TEST_RESULT"]!)
+        var checks: [String:Bool] = [:]
+        let pane = Pane(config:Configuration(),start:false)
+        let window = NSWindow(contentRect:NSRect(x:0,y:0,width:480,height:240),styleMask:[.titled],backing:.buffered,defer:false)
+        window.contentView = pane
+        window.makeKeyAndOrderFront(nil)
+        pane.layoutSubtreeIfNeeded()
+        let t = pane.terminal
+        t.usesGPU = true
+        t.feed(text:"\u{1b}[32mMoth\u{1b}[0m   1234567890\r\nHello, Metal.  ──┬──\r\n\u{1b}[1;31mBright red\u{1b}[0m")
+        func frame(_ name:String) -> Data? {
+            guard let image = t.gpuFrameImage(offscreen:true) else { return nil }
+            let data = NSBitmapImageRep(cgImage:image).representation(using:.png,properties:[:])
+            try? data?.write(to:output.deletingLastPathComponent().appendingPathComponent(name+".png"))
+            return image.dataProvider?.data as Data?
+        }
+        func measure(_ label:String) {
+            for _ in 0..<5 { _ = t.renderGPUFrame(waitForCompletion:true,offscreen:true) }
+            var times: [Double] = []
+            for _ in 0..<60 {
+                let start = CACurrentMediaTime()
+                if t.renderGPUFrame(waitForCompletion:true,offscreen:true) { times.append(1000*(CACurrentMediaTime()-start)) }
+            }
+            if times.count == 60 { print(label,String(format:"%.4f ms median offscreen",times.sorted()[30])) }
+        }
+        var light = Configuration()
+        light.fontName = "WumpusMonoProVF"
+        light.advanced.gpuAcceleration = true
+        let weightKey = light.fontName+"/wght"
+        light.typography.variations[weightKey] = 300
+        var heavy = light
+        heavy.typography.variations[weightKey] = 700
+        heavy.typography.morphProfiles = true
+        pane.apply(light)
+        let thin = frame("Light")
+        pane.apply(heavy)
+        let thick = frame("Heavy")
+        checks["profileWeightPixels"] = thin != nil && thick != nil && thin != thick
+        pane.apply(light)
+        var painted:[Double] = []
+        pane.onTypefaceFrame = {
+            if let weight = FontTypography.axes(t.font).first(where:{$0.tag == "wght"})?.current {
+                painted.append(weight)
+            }
+        }
+        pane.prepareProfileTransition(from:light,to:heavy)
+        pane.apply(heavy)
+        RunLoop.current.run(until:Date().addingTimeInterval(0.35))
+        checks["animatedWeightSettles"] = painted.last == 700 && frame("Settled") == thick
+        checks["profileTransitionFrames"] = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion || painted.contains { $0 > 300 && $0 < 700 }
+        pane.prepareProfileTransition(from:heavy,to:light)
+        pane.apply(light)
+        pane.prepareProfileTransition(from:light,to:heavy)
+        pane.apply(heavy)
+        pane.apply(light)
+        RunLoop.current.run(until:Date().addingTimeInterval(0.25))
+        checks["interruptedWeightSettles"] = painted.last == 300 && frame("Returned") == thin
+        pane.onTypefaceFrame = nil
+        pane.apply(Configuration())
+        t.usesGPU = true
+        let initial = frame("Normal")
+        measure("Normal")
+        pane.toggleHUD()
+        pane.toggleMap()
+        pane.layoutSubtreeIfNeeded()
+        t.feed(text:"\r\n\u{1b}]133;A\u{7}$ \u{1b}]133;B\u{7}false\u{1b}]133;C\u{7}\r\n\u{1b}]133;D;1\u{7}")
+        let _ = t.renderGPUFrame(waitForCompletion:true,offscreen:true)
+        t.hud?.sample()
+        checks["gpuMetrics"] = t.glyphHitRate != nil && t.hud?.summary.contains("Glyph hits") == true
+        if let root = window.contentView,let rep = root.bitmapImageRepForCachingDisplay(in:root.bounds) {
+            root.cacheDisplay(in:root.bounds,to:rep)
+            try? rep.representation(using:.png,properties:[:])?.write(to:output.deletingLastPathComponent().appendingPathComponent("Overlays.png"))
+        }
+        pane.toggleMap()
+        pane.toggleHUD()
+        pane.layoutSubtreeIfNeeded()
+        t.feed(text:"\u{1b}[3;1H\u{1b}[1;31mBright red\u{1b}[0m")
+        checks["metalAvailable"] = initial != nil
+        let passthrough = try? TerminalEffect(name:"Reference",body:"return color;",usesHistory:false)
+        for effect in TerminalEffect.Preset.allCases {
+            do {
+                t.terminalEffect = try TerminalEffect(effect)
+                // Test visibility against a transparent pane, where multiplying
+                // empty pixels by a tint leaves the underlying background intact.
+                if let shader = t.terminalEffect, [.grain,.lines,.bloom,.fringe].contains(effect) {
+                    let surface = try RecordedEffect(effect:shader,width:64,height:32)
+                    var pixels = [UInt8](repeating:0,count:64*32*4)
+                    for y in 0..<32 {
+                        for x in 28..<36 {
+                            for c in 0..<4 { pixels[(y*64+x)*4+c] = 255 }
+                        }
+                    }
+                    try pixels.withUnsafeMutableBytes {
+                        try surface.process($0.baseAddress!,stride:256,seconds:0,strength:0.8,cursor:.zero)
+                    }
+                    switch effect {
+                    case .grain,.lines:
+                        let shaded = (0..<32*20).filter { pixels[(($0/20)*64+$0%20)*4+3] >= 12 }
+                        checks["paneCoverage."+effect.rawValue] = shaded.count > 100
+                    case .bloom:
+                        checks["visibleHalo"] = pixels[25*4+3] > 15
+                    case .fringe:
+                        checks["visibleFringe"] = pixels[26*4+2] > 100 && pixels[37*4] > 100
+                    default: break
+                    }
+                }
+                if effect == .crt { measure("Soft CRT") }
+                let first = frame(effect.rawValue)
+                if effect == .phosphor {
+                    // The first output after a pause should still leave a trail.
+                    Thread.sleep(forTimeInterval:0.5)
+                    t.feed(text:"\r\u{1b}[2K")
+                    let after = frame("Persistence")
+                    RunLoop.current.run(until:Date().addingTimeInterval(0.9))
+                    let settled = frame("SettledPersistence")
+                    t.terminalEffect = passthrough
+                    let clean = frame("NoPersistence")
+                    let reduced = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+                    checks[effect.rawValue] = first != nil && after != nil && (reduced ? clean == after : clean != after) && clean != first
+                    checks["persistenceClears"] = settled != nil && clean == settled
+                    t.feed(text:"\u{1b}[1;31mBright red\u{1b}[0m")
+                } else {
+                    t.terminalEffect = passthrough
+                    checks[effect.rawValue] = first != nil && first != frame("Clean")
+                }
+            } catch { checks[effect.rawValue] = false; print(error.localizedDescription) }
+        }
+        t.terminalEffect = passthrough
+        let before = frame("Before")
+        do {
+            let editor = ShaderEditor(effect:nil)
+            editor.present(on:window) { _ in }
+            RunLoop.current.run(until:Date().addingTimeInterval(0.35))
+            defer { editor.cancelEditing() }
+            let root = editor.panel.contentView!
+            root.layoutSubtreeIfNeeded()
+            let button = editor.examplesButton
+            checks["exampleHitArea"] = [0.08,0.5,0.92].allSatisfy { fraction in
+                let point = button.convert(NSPoint(x:button.bounds.width*fraction,y:button.bounds.midY),to:root)
+                return root.hitTest(point) === button
+            }
+            func editorImage(_ name:String) {
+                root.layoutSubtreeIfNeeded()
+                guard let rep = root.bitmapImageRepForCachingDisplay(in:root.bounds) else { return }
+                root.cacheDisplay(in:root.bounds,to:rep)
+                try? rep.representation(using:.png,properties:[:])?.write(to:output.deletingLastPathComponent().appendingPathComponent(name+".png"))
+            }
+            editorImage("ShaderEditor")
+            let sample = try editor.compile()
+            t.terminalEffect = sample
+            checks["editorExample"] = frame("Desaturated") != before
+            let choices = editor.choices
+            choices.update()
+            checks["sheetExamplesEnabled"] = window.attachedSheet === editor.panel &&
+                choices.numberOfItems == ShaderEditor.examples.count && choices.items.allSatisfy { $0.isEnabled }
+            editor.source.string = ""
+            for (index,example) in ShaderEditor.examples.enumerated() {
+                guard let item = choices.item(at:index),item.isEnabled else {
+                    checks["shaderExample."+example.title] = false
+                    continue
+                }
+                choices.performActionForItem(at:index)
+                RunLoop.current.run(until:Date().addingTimeInterval(0.1))
+                checks["loaded."+example.title] = editor.source.string == example.body
+                guard editor.source.string == example.body else { continue }
+                t.terminalEffect = try editor.compile()
+                let pixels = frame(example.title)
+                checks["shaderExample."+example.title] = editor.source.string == example.body && pixels != nil && pixels != before
+            }
+            t.terminalEffect = sample
+            editor.source.string = "return invalidFragment;"
+            editor.applyShader()
+            editorImage("ShaderError")
+            editor.cancelEditing()
+            RunLoop.current.run(until:Date().addingTimeInterval(0.35))
+            checks["editorRejectsInvalid"] = (try? editor.compile()) == nil && editor.source.string == "return invalidFragment;" && t.terminalEffect === sample
+            editor.source.string = "return float4(color.bgr,color.a);"
+            t.terminalEffect = try editor.compile()
+            checks["editorReopensSource"] = ShaderEditor(effect:t.terminalEffect).source.string == editor.source.string
+            let encoded = try JSONEncoder().encode(MetalPreset(t.terminalEffect!,strength:0.5))
+            let preset = try JSONDecoder().decode(MetalPreset.self,from:encoded)
+            checks["shaderConsent"] = (try? preset.makeEffect(allowSource:false)) == nil
+            t.terminalEffect = try preset.makeEffect(allowSource:true)
+            checks["shaderSaved"] = preset.strength == 0.5 && t.terminalEffect?.fragmentBody == "return float4(color.bgr,color.a);"
+            let builtin = MetalPreset(try TerminalEffect(.bloom),strength:0.8)
+            let restored = try builtin.makeEffect(allowSource:false)
+            checks["builtinSaved"] = builtin.source == nil && restored.name == "Bloom"
+            let custom = frame("Local")
+            checks["custom"] = custom != nil && custom != before
+            window.setContentSize(NSSize(width:620,height:360))
+            pane.layoutSubtreeIfNeeded()
+            checks["resize"] = frame("Resized") != nil
+            let width = Int(pane.bounds.width*window.backingScaleFactor)
+            let height = Int(pane.bounds.height*window.backingScaleFactor)
+            t.terminalEffect = try TerminalEffect(name:"Full pane",body:"return float4(1,0,0,1);")
+            let red = t.gpuFrameImage(offscreen:true)
+            checks["fullPane"] = red?.width == width && red?.height == height && t.layer?.masksToBounds == false
+            if let red,let bytes = red.dataProvider?.data as Data? {
+                let end = (height-1)*red.bytesPerRow
+                checks["shaderCorners"] = [0,(width-1)*4,end,end+(width-1)*4].allSatisfy {
+                    $0+3 < bytes.count && bytes[$0+2] == 255 && bytes[$0+3] == 255
+                }
+            }
+            t.getTerminal().resetFromHost()
+            t.feed(text:"https://example.org")
+            t.terminalEffect = try TerminalEffect(.lines)
+            let cleanLink = frame("Link")
+            func command(_ pressed:Bool,_ x:CGFloat) {
+                let location = t.convert(NSPoint(x:x,y:t.bounds.height-7),to:nil)
+                let event = NSEvent.keyEvent(with:.flagsChanged,location:location,modifierFlags:pressed ? [.command] : [],timestamp:0,windowNumber:window.windowNumber,context:nil,characters:"",charactersIgnoringModifiers:"",isARepeat:false,keyCode:55)!
+                t.flagsChanged(with:event)
+            }
+            command(true,400)
+            checks["commandKeepsMetal"] = t.wantsUpdateLayer && cleanLink != nil && frame("Command") == cleanLink
+            command(true,18)
+            let hovered = frame("Hovered")
+            checks["metalLinkUnderline"] = !t.hoveredLinkRanges.isEmpty && hovered != nil && hovered != cleanLink
+            command(false,18)
+            checks["metalLinkRelease"] = t.hoveredLinkRanges.isEmpty && frame("Released") == cleanLink
+            t.getTerminal().resetFromHost()
+            t.nativeForegroundColor = NSColor(srgbRed:0.12,green:0.10,blue:0.17,alpha:1)
+            t.nativeBackgroundColor = NSColor(srgbRed:0.62,green:0.68,blue:0.74,alpha:0)
+            t.feed(text:"\u{1b}[7m%CPU\u{1b}[0m    TIME\r\nServer  48.1")
+            t.terminalEffect = passthrough
+            let dark = frame("DarkInk")
+            for example in ShaderEditor.examples where ["Spectrum","Amber Monitor"].contains(example.title) {
+                t.terminalEffect = try TerminalEffect(name:"Local shader",body:example.body)
+                let tinted = frame("Dark"+example.title)
+                // Check both the inverse heading and the ordinary second row.
+                if let tinted,let dark,let surface = t.gpuFrameImage(offscreen:true) {
+                    let inset = Int((pane.bounds.maxY-t.frame.maxY)*window.backingScaleFactor)
+                    let h = Int(t.getOptimalFrameSize().height*window.backingScaleFactor/CGFloat(t.getTerminal().rows))
+                    func changed(_ row:Int) -> Bool {
+                        let a = (inset+row*h)*surface.bytesPerRow
+                        let b = a+h*surface.bytesPerRow
+                        return a >= 0 && a < b && b <= min(tinted.count,dark.count) && tinted[a..<b] != dark[a..<b]
+                    }
+                    checks["darkInk."+example.title] = changed(0) && changed(1)
+                } else { checks["darkInk."+example.title] = false }
+            }
+            for (label,paper,ink) in [("Light",0.94,0.09),("Dark",0.09,0.94)] {
+                t.getTerminal().resetFromHost()
+                t.nativeForegroundColor = NSColor(srgbRed:ink,green:ink,blue:ink,alpha:1)
+                t.nativeBackgroundColor = NSColor(srgbRed:paper,green:paper,blue:paper,alpha:1)
+                t.feed(text:"\u{1b}[7m%CPU\u{1b}[0m     TIME\r\nServer   48.1\r\n└─ Files   12\r\n\u{1b}[48;2;21;78;132m            \u{1b}[0m")
+                t.terminalEffect = passthrough
+                guard let plain = frame(label+"Plain"),let image = t.gpuFrameImage(offscreen:true) else { throw ScreenHistoryError.invalid }
+                let inset = Int((pane.bounds.maxY-t.frame.maxY)*window.backingScaleFactor)
+                let h = Int(t.getOptimalFrameSize().height*window.backingScaleFactor/CGFloat(t.getTerminal().rows))
+                for example in ShaderEditor.examples where ["Spectrum","Amber Monitor","Monochrome"].contains(example.title) {
+                    let key = label+example.title
+                    t.terminalEffect = try TerminalEffect(name:"Local shader",body:example.body)
+                    guard let changed = frame(key),plain.count == changed.count else { throw ScreenHistoryError.invalid }
+                    var clean = true
+                    var rows = Set<Int>()
+                    for y in 0..<image.height {
+                        for x in 0..<image.width {
+                            let i = y*image.bytesPerRow+x*4
+                            let delta = (0..<4).map { abs(Int(plain[i+$0])-Int(changed[i+$0])) }.max() ?? 0
+                            if delta <= 1 { continue }
+                            if y < inset || y >= inset+3*h || x > image.width/2 { clean = false }
+                            if delta > 20 { rows.insert((y-inset)/h) }
+                        }
+                    }
+                    checks["unchangedPaper."+key] = clean
+                    if example.title != "Monochrome" { checks["tintedRows."+key] = rows == Set([0,1,2]) }
+                }
+            }
+            t.terminalEffect = nil
+            checks["disable"] = frame("Disabled") != nil
+        } catch { print(error.localizedDescription); checks["custom"] = false }
+        checks["badShaderRejected"] = (try? TerminalEffect(name:"invalid",body:"return not_a_value;")) == nil
+        window.orderOut(nil)
+        try! JSONSerialization.data(withJSONObject:checks,options:[.prettyPrinted,.sortedKeys]).write(to:output)
+        exit(checks.values.allSatisfy { $0 } ? 0 : 1)
+    }
+    @MainActor private static func movieChecks() async {
+        let output = URL(fileURLWithPath:ProcessInfo.processInfo.environment["MOTH_TEST_RESULT"]!)
+        let folder = output.deletingLastPathComponent()
+        var checks:[String:Bool] = [:]
+        do {
+            let view = TerminalView(frame:NSRect(x:0,y:0,width:480,height:260))
+            view.getTerminal().resize(cols:36,rows:8)
+            let film = Recording(), reader = ScreenCapture()
+            func snap(_ ms:Int,_ text:String) throws {
+                view.feed(text:text)
+                try film.capture(view,using:reader,ms:ms,force:true)
+            }
+            try snap(0,"Before trim")
+            try snap(200,"\u{1b}[2J\u{1b}[HPrivate\r\n\u{1b}[36mMoth\u{1b}[0m   •   Replay\r\n")
+            try snap(800,"Preparing…")
+            try snap(810,"\r\u{1b}[32mComplete! \u{1b}[0m")
+            view.getTerminal().resize(cols:40,rows:10)
+            try snap(5400,"\r\nReady")
+            let clip = try Recording(data:film.encoded(from:1))
+            var options = Movie.Options()
+            options.masked = try Movie.mask("1, 6-7")
+            checks["maskRanges"] = options.masked == IndexSet([0,5,6])
+            checks["invalidMask"] = ["0","1-","3-2","1,,2","251"].allSatisfy { (try? Movie.mask($0)) == nil }
+            options.shortenIdle = true
+            options.speed = 2
+            for format in Movie.Format.allCases {
+                options.format = format
+                let job = try Movie(clip,font:view.font,options:options)
+                let url = folder.appendingPathComponent("Replay."+format.rawValue)
+                let frame = try job.frame(0)
+                checks["maskBeforeRendering"] = frame.lines[0] != clip.frame(0)?.lines[0] && frame.lines[1] == clip.frame(0)?.lines[1]
+                var done = 0.0
+                job.progress = { done = $0 }
+                try await job.write(to:url)
+                checks[format.rawValue+"Progress"] = done == 1 && job.duration == 1555
+                let mode = try FileManager.default.attributesOfItem(atPath:url.path)[.posixPermissions] as? Int
+                checks[format.rawValue+"Permissions"] = mode == 0o600
+                switch format {
+                case .mothrec:
+                    let native = try Recording(url:url)
+                    checks["nativeMask"] = native.frame(0) == frame && native.duration == clip.duration
+                case .cast,.cast3:
+                    let bytes = try Data(contentsOf:url)
+                    let decoded = try Asciicast.read(bytes)
+                    checks[format.rawValue+"Timing"] = decoded.duration == 1055 && decoded.events.last?.geometry.columns == 40
+                    checks[format.rawValue+"Grid"] = try decoded.frame(decoded.events.count-1)?.lines == job.frame(job.frames.count-1).lines
+                    checks[format.rawValue+"Privacy"] = !String(decoding:bytes,as:UTF8.self).contains("Private")
+                case .svg:
+                    let xml = try String(contentsOf:url,encoding:.utf8)
+                    checks["validXML"] = XMLParser(data:Data(xml.utf8)).parse()
+                    checks["vector"] = xml.contains("<use") && xml.contains("<animate") && xml.contains("<path") && !xml.contains("<script") && !xml.contains("<text")
+                    checks["timing"] = job.frames.map(\.ms) == [0,300,305,1055]
+                case .gif:
+                    let src = CGImageSourceCreateWithURL(url as CFURL,nil)!
+                    checks["gifFrames"] = CGImageSourceGetCount(src) == 4 && CGImageSourceCreateImageAtIndex(src,3,nil) != nil
+                    checks["gifTiming"] = job.frames.map(\.ms) == [0,300,350,1055]
+                case .mp4:
+                    let asset = AVURLAsset(url:url)
+                    let duration = try await asset.load(.duration)
+                    checks["mp4Time"] = abs(duration.seconds-1.555) < 0.02
+                    let image = try await AVAssetImageGenerator(asset:asset).image(at:.zero).image
+                    checks["mp4Frame"] = image.width == Int(job.size.width) && image.height == Int(job.size.height)
+                case .html:
+                    let html = try String(contentsOf:url,encoding:.utf8)
+                    let web = WKWebView(frame:NSRect(x:0,y:0,width:640,height:420))
+                    web.loadHTMLString(html,baseURL:nil)
+                    for _ in 0..<100 {
+                        try await Task.sleep(nanoseconds:50_000_000)
+                        if !web.isLoading { break }
+                    }
+                    let result = try await web.evaluateJavaScript("""
+                    (function(){
+                      const slider=document.querySelector('input');
+                      function visible(t){
+                        slider.value=t;slider.dispatchEvent(new Event('input'));
+                        return Array.from(document.querySelectorAll('svg g[visibility]')).map(e=>getComputedStyle(e).visibility).join(',');
+                      }
+                      const first=visible(0),last=visible(1300);
+                      return first!==last && first===visible(0) && document.querySelector('button').textContent==='Play';
+                    })()
+                    """)
+                    checks["webKitSeek"] = result as? Bool == true
+                    checks["standalone"] = html.contains("setCurrentTime") && !html.contains("<script src") && !html.contains("Private")
+                }
+            }
+            var fx = Movie.Options()
+            fx.effect = try TerminalEffect(.lines)
+            fx.format = .gif
+            let fxURL = folder.appendingPathComponent("Scanlines.gif")
+            try await Movie(clip,font:view.font,options:fx).write(to:fxURL)
+            fx.effect = nil
+            let plain = folder.appendingPathComponent("Plain.gif")
+            try await Movie(clip,font:view.font,options:fx).write(to:plain)
+            func firstPixels(_ url:URL) -> Data? {
+                guard let source = CGImageSourceCreateWithURL(url as CFURL,nil),
+                      let image = CGImageSourceCreateImageAtIndex(source,0,nil) else { return nil }
+                return image.dataProvider?.data as Data?
+            }
+            checks["effectPixels"] = firstPixels(fxURL) != nil && firstPixels(fxURL) != firstPixels(plain)
+            let spectrum = ShaderEditor.examples.first { $0.title == "Spectrum" }!
+            fx.effect = try TerminalEffect(name:"Local shader",body:spectrum.body)
+            let inkURL = folder.appendingPathComponent("Spectrum.gif")
+            try await Movie(clip,font:view.font,options:fx).write(to:inkURL)
+            checks["textInkExport"] = firstPixels(inkURL) != nil && firstPixels(inkURL) != firstPixels(plain)
+            fx.format = .mp4
+            fx.effect = try TerminalEffect(.phosphor)
+            let movie = folder.appendingPathComponent("Phosphor.mp4")
+            try await Movie(clip,font:view.font,options:fx).write(to:movie)
+            let movieTime = try await AVURLAsset(url:movie).load(.duration)
+            checks["effectVideo"] = abs(movieTime.seconds-5.7) < 0.02
+            let layered = TerminalView(frame:NSRect(x:0,y:0,width:640,height:400))
+            layered.feed(text:"\u{1b}_Ga=T,f=32,s=1,v=1,c=2,r=1,i=12,p=1,z=-2,C=1,q=2;/wAA/w==\u{1b}\\TEXT\r")
+            layered.feed(text:"\u{1b}_Ga=T,f=32,s=1,v=1,c=1,r=1,i=13,p=1,z=2,C=1,q=2;AAD//w==\u{1b}\\")
+            layered.feed(text:"\r\n\u{1b}_Ga=T,U=1,f=32,s=1,v=1,c=1,r=1,i=42,p=1,q=2;AP8A/w==\u{1b}\\\u{1b}[38;5;42m\u{10EEEE}\u{0305}\u{0305}")
+            let layers = Recording()
+            try layers.capture(layered,using:ScreenCapture(),ms:0)
+            let layerData = try layers.encoded()
+            let layerCopy = try Recording(data:layerData)
+            let layerFrame = layerCopy.frame(0)!
+            let scene = try ScreenPlayback(font:view.font).artwork(layerFrame.geometry,lines:layerFrame.lines)
+            var oldLayers = layerData
+            oldLayers[7] = 4
+            checks["layerVersion"] = (try? Recording(data:oldLayers)) == nil
+            checks["layerRoundTrip"] = layerData[7] == 5 && layerFrame == layers.frame(0)
+            checks["kittyLayers"] = scene.rows[0].underlay != nil && scene.rows[0].overlay != nil
+            checks["kittyPlaceholder"] = scene.rows[1].overlay != nil
+            try await Movie(layerCopy,font:view.font,options:Movie.Options()).write(to:folder.appendingPathComponent("Layers.svg"))
+            let graphics = TerminalView(frame:NSRect(x:0,y:0,width:640,height:400))
+            graphics.feed(text:"\u{1b}Pq\"1;1;240;60#0;2;65;72;100#1;2;55;85;70#2;2;100;70;45" + String(repeating:"#0!80~#1!80~#2!80~-",count:10) + "\u{1b}\\\r\nEND")
+            let images = Recording()
+            try images.capture(graphics,using:ScreenCapture(),ms:0)
+            let archive = try images.encoded()
+            let restored = try Recording(data:archive)
+            checks["imageFormat"] = archive[7] == 3 && restored.frame(0) == images.frame(0)
+            let imageFrame = restored.frame(0)!
+            let replay = ScreenPlayback(font:view.font)
+            let drawing = try replay.artwork(imageFrame.geometry,lines:imageFrame.lines)
+            checks["imageOverlay"] = drawing.rows.contains { $0.overlay != nil }
+            let sample = folder.appendingPathComponent("Graphics.svg")
+            try await Movie(restored,font:view.font,options:Movie.Options()).write(to:sample)
+            checks["imageSVG"] = try String(contentsOf:sample,encoding:.utf8).contains("data:image/png")
+            let stripped = try Recording(data:images.encoded(redaction:.init(stripGraphics:true)))
+            checks["stripImages"] = stripped.frame(0)!.lines.allSatisfy { ScreenCapture.graphicOffset($0) == nil }
+            let maskSource = TerminalView(frame:NSRect(x:0,y:0,width:480,height:260))
+            maskSource.feed(text:"prefix 界\u{1b}[32mABABA\u{1b}[0m suffix")
+            let sensitive = Recording()
+            try sensitive.capture(maskSource,using:ScreenCapture(),ms:0)
+            let masked = try Recording(data:sensitive.encoded(redaction:.init(literal:"ABA")))
+            let maskedRow = Asciicast.ansi(masked.frame(0)!.lines[0])
+            checks["overlappingMask"] = !maskedRow.contains("AB") && maskedRow.contains("prefix") && maskedRow.contains("suffix")
+            let wide = try Recording(data:sensitive.encoded(redaction:.init(literal:"界A")))
+            checks["wideMixedStyleMask"] = !Asciicast.ansi(wide.frame(0)!.lines[0]).contains("界") && wide.frame(0)?.geometry == sensitive.frame(0)?.geometry
+            let wrapped = TerminalView(frame:NSRect(x:0,y:0,width:380,height:150))
+            wrapped.getTerminal().resize(cols:8,rows:4)
+            let typing = Recording(), typingReader = ScreenCapture()
+            wrapped.feed(text:"keep: ")
+            for (n,c) in "secret".enumerated() {
+                wrapped.feed(text:String(c))
+                try typing.capture(wrapped,using:typingReader,ms:n*10)
+            }
+            let safe = try Recording(data:typing.encoded(redaction:.init(literal:"secret")))
+            checks["maskedWhileTyping"] = safe.events.indices.allSatisfy { i in
+                let lines = safe.frame(i)!.lines
+                return Asciicast.ansi(lines[0]).contains("keep:") && !Asciicast.ansi(lines[0]).contains("s") && !Asciicast.ansi(lines[1]).contains("c")
+            }
+            let exact = try Recording(data:typing.encoded(redaction:.init(literal:"secret",typedPrefixes:false)))
+            checks["wrapUnchangedRow"] = Asciicast.ansi(exact.frame(2)!.lines[0]).contains("se") && !Asciicast.ansi(exact.frame(5)!.lines[0]).contains("se")
+            var legacy = archive
+            legacy[7] = 1
+            checks["noImageInLegacy"] = (try? Recording(data:legacy)) == nil
+            let fixture = #"{"version":3,"term":{"cols":32,"rows":4}}"#+"\n"
+            let messages = [#"[0.25,"o","\u001b[3"]"#,#"[0.1,"i","sensitive"]"#,#"[0.1,"o","1mOK\u001b]52;c;ignored\u0007"]"#,#"[0.1,"m","one"]"#]
+            let parsed = try Asciicast.read(Data((fixture+messages.joined(separator:"\n")).utf8))
+            let outputRow = Asciicast.ansi(parsed.frame(parsed.events.count-1)!.lines[0])
+            checks["castFilter"] = parsed.duration == 550 && outputRow.contains("OK") && !outputRow.contains("ignored") && !outputRow.contains("sensitive") && parsed.events.last?.marks.bookmark == true
+            checks["castInvalid"] = (try? Asciicast.read(Data((fixture + #"[0,"r","1000000x1"]"#).utf8))) == nil
+            let target = folder.appendingPathComponent("existing.svg")
+            let original = Data("original".utf8)
+            try original.write(to:target)
+            let cancelled = Task { @MainActor in try await Movie(clip,font:view.font,options:options).write(to:target) }
+            cancelled.cancel()
+            do { try await cancelled.value; checks["cancel"] = false }
+            catch is CancellationError { checks["cancel"] = try Data(contentsOf:target) == original }
+        } catch { checks["export"] = false; print(error) }
+        try! JSONSerialization.data(withJSONObject:checks,options:[.prettyPrinted,.sortedKeys]).write(to:output)
+        exit(checks.values.allSatisfy { $0 } ? 0 : 1)
+    }
+    static func styleCoordinates(_ initial:Configuration,checks:inout [String:Bool]) throws {
+        var config = initial
+        for (n,style) in FontTypography.styles.enumerated() {
+            let prefix = config.fontName+"/"+style+"/"
+            config.typography.variations[prefix+"wght"] = Double(210+n*70)
+            config.typography.variations[prefix+"ital"] = style.lowercased().contains("italic") ? 1 : 0
+        }
+        try config.validate()
+        let pane = Pane(config:config,start:false)
+        let terminal = pane.terminal
+        terminal.getTerminal().resize(cols:40,rows:6)
+        terminal.feed(text:"\u{1b}[1mX\u{1b}[0;3mX\u{1b}[0;1;3mX\u{1b}[0;2mX\u{1b}[0;2;3mX\u{1b}[0mX")
+        let row = try terminal.artwork(selectionOnly:false).rows[0]
+        let values = row.glyphs.prefix(6).map { glyph in FontTypography.axes(glyph.font).first { $0.tag == "wght" }?.current ?? -1 }
+        checks["independentStyles"] = values == [210,280,350,420,490,556]
+        let saved = try JSONEncoder().encode(TypePreset(config))
+        let preset = try JSONDecoder().decode(TypePreset.self,from:saved)
+        checks["presetStyles"] = try preset.applying(to:Configuration()).typography.variations == config.typography.variations
+        config.typography.variations[config.fontName+"/faint/wght"] = 710
+        checks["invalidStyle"] = (try? config.validate()) == nil
+        terminal.configureStyleFonts([:])
+        checks["clearStyles"] = terminal.fontVariants["faint"] == nil && terminal.getTerminal().cols == 40
+    }
     static func run(app: App) {
+        if CommandLine.arguments.contains("--movie-only") { Task { @MainActor in await movieChecks() }; return }
+        if CommandLine.arguments.contains("--effects-only") { effectChecks(); return }
+        if CommandLine.arguments.contains("--artwork-only") { artworkChecks(); return }
+        if CommandLine.arguments.contains("--recording-only") { recordingChecks(app); return }
         setbuf(stdout,nil)
         // Benchmark controllers supply their own workloads and completion
         // checks; allow them to reuse the isolated self-test launch mode.
         if SiteScreenshots.enabled || MothBenchmark.enabled || CommandLine.arguments.contains("--external-benchmark") || RecoveryHostFixture.root != nil { return }
+        if CommandLine.arguments.contains("--settings-search-only") { settingsSearchChecks(app); return }
+        if CommandLine.arguments.contains("--check-crash-preview") || CommandLine.arguments.contains("--preview-crash") {
+            previewCrashReport(app)
+            return
+        }
+        if CommandLine.arguments.contains("--manual-review") {
+            app.active?.newTab(nil)
+            return
+        }
         if CommandLine.arguments.contains("--file-drop-only") {
             var checks: [String: Bool] = [:]; fileDropChecks(into: &checks)
             let output = ProcessInfo.processInfo.environment["MOTH_TEST_RESULT"]!
@@ -238,6 +1270,63 @@ enum SelfTest {
         developmentChecks(app:app,into:&checks)
         windowGlassChecks(into: &checks)
         windowPaddingChecks(into: &checks)
+        let proofPane = Pane(config:Configuration(),start:false)
+        let proof = proofPane.terminal
+        proof.feed(text:"\u{1b}[1mA\u{1b}[0m界e\u{301}\r")
+        if let cell = proof.inspectCell() {
+            checks["inspectedGlyph"] = cell.character == "A" && cell.style.contains(.bold) && cell.glyphs.first?.id != nil
+            app.glyphInspector.inspect(cell,features:["zero":1])
+            let data = try? JSONSerialization.jsonObject(with:Data(app.glyphInspector.json.utf8)) as? [String:Any]
+            checks["glyphJSON"] = data?["grapheme"] as? String == "A" && (data?["glyphs"] as? [[String:Any]])?.count == 1
+            if let root = app.glyphInspector.window?.contentView {
+                root.layoutSubtreeIfNeeded()
+                if let bitmap = root.bitmapImageRepForCachingDisplay(in:root.bounds),let path = ProcessInfo.processInfo.environment["MOTH_TEST_RESULT"] {
+                    root.cacheDisplay(in:root.bounds,to:bitmap)
+                    try? bitmap.representation(using:.png,properties:[:])?.write(to:URL(fileURLWithPath:path).deletingLastPathComponent().appendingPathComponent("Glyph.png"))
+                }
+            }
+            app.glyphInspector.close()
+        } else { checks["inspectedGlyph"] = false }
+        proof.feed(text:"\u{1b}[3G")
+        checks["wideGlyphContinuation"] = proof.inspectCell()?.width == 2 && proof.inspectCell()?.column == 1
+        proof.feed(text:"\u{1b}[4G")
+        checks["combinedGlyph"] = proof.inspectCell()?.character == "é"
+        proofPane.toggleMap()
+        proof.feed(text:"\r\n\u{1b}]133;A\u{7}$ \u{1b}]133;B\u{7}false\u{1b}]133;C\u{7}\r\n\u{1b}]133;D;1\u{7}")
+        let marks = proof.getTerminal().semanticRows
+        checks["semanticMap"] = marks.contains(where:{$0.prompt}) && marks.contains(where:{$0.failed})
+        proof.feed(text:String(repeating:"line\r\n",count:200))
+        proofPane.sessionMap?.navigate(0)
+        checks["minimapScroll"] = proof.scrollPosition == 0 && proof.getTerminal().historyRows > 200
+        let core = proof.getTerminal()
+        core.changeHistorySize(20)
+        proof.feed(text:String(repeating:"more\r\n",count:100)+"visible match")
+        proofPane.sessionMap?.matches = core.find("visible match").matches.map(\.startRow)
+        checks["findMarkerAfterTrim"] = core.historyTop > 0 && proofPane.sessionMap?.matchRows == [core.historyRows-1]
+        proofPane.toggleHUD()
+        proof.dataReceived(slice:[65,66,67][...])
+        checks["hudCountsInput"] = proof.hud?.received == 3 && proof.measuresFrames
+        proof.hud?.sample()
+        checks["hudSummary"] = proof.hud?.summary.contains("KiB/s") == true
+        proofPane.toggleHUD()
+        proofPane.toggleMap()
+        checks["overlaysRemoved"] = proofPane.sessionMap == nil && proof.hud == nil && !proof.measuresFrames
+        checks["contrastExtremes"] = abs(PaletteLab.contrast(.white,.black)-21) < 0.001 && PaletteLab.contrast(.red,.red) == 1
+        checks["simulationModes"] = (1...4).allSatisfy { PaletteLab.simulate(.green,mode:$0).usingColorSpace(.sRGB)!.greenComponent < 0.99 }
+        var from = Configuration()
+        from.fontName = "WumpusMonoProVF"
+        var to = from
+        to.typography.variations[from.fontName+"/wght"] = 650
+        let tween = FontTypography.transition(from:from,to:to)
+        let weights = tween.compactMap { FontTypography.axes($0).first(where:{$0.tag == "wght"})?.current }
+        checks["variableProfileMorph"] = weights.count == 7 && weights == weights.sorted() && Set(weights).count == 7
+        checks["noStaticMorph"] = FontTypography.transition(from:Configuration(),to:to).isEmpty
+        to.cursor.springMotion = true
+        to.typography.proceduralGlyphs = false
+        proofPane.apply(to)
+        checks["rendererPreferences"] = proof.springCursor && !proof.customBlockGlyphs
+        proofPane.apply(from)
+        checks["immediateAndProceduralDefaults"] = !proof.springCursor && proof.customBlockGlyphs
         cursorChecks(into: &checks)
         configurationExpansionChecks(into: &checks)
         closePolicyChecks(into: &checks)
@@ -267,7 +1356,6 @@ enum SelfTest {
             if job.isRunning { job.terminate() }
         }
         let tmuxScroll = startTmuxScrollCheck()
-        let fullScreenChecks = startFullScreenChecks()
         let screenChecks = startGNUScreenChecks()
         let liveMonitor = startMonitorCheck()
         let htopMonitor = startMonitorCheck(program: "htop")
@@ -319,6 +1407,9 @@ enum SelfTest {
             terminal.send(txt: "printf 'Moth_SIZE='; stty size\r")
         }
         DispatchQueue.main.asyncAfter(deadline: .now()+3.2) {
+            // Avoid racing main-queue PTY exit delivery against synchronous
+            // process inspection and the timed settings reload fixtures.
+            let fullScreenChecks = startFullScreenChecks()
             fullScreenChecks.whenFinished {
             let text = (0..<500).compactMap { terminal.getTerminal().getScrollInvariantLine(row: $0)?.translateToString(trimRight: true) }.joined(separator: "\n")
             checks["realPTYOutput"] = text.contains("Moth_PTY_OK") && text.contains("Moth_IS_TTY")
@@ -452,6 +1543,36 @@ enum SelfTest {
             left.workspace.active.terminal.sendUserText("printf 'PROFILE_LEFT=%s\\nPROFILE_CWD=%s\\n' \"$MOTH_PROFILE\" \"$PWD\"\r")
             right.workspace.active.terminal.sendUserText("printf 'PROFILE_RIGHT=%s\\n' \"$MOTH_PROFILE\"\r")
             checks["differentProfilesCoexistInIndependentWindows"] = left.config.theme == "moth-dark" && right.config.theme == "moth-light" && left.workspace.active.terminal.font.pointSize == 13 && right.workspace.active.terminal.font.pointSize == 17 && left.workspace.active.terminal.font.fontName != right.workspace.active.terminal.font.fontName
+            var variable = warm
+            variable.fontName = "WumpusMonoProVF"
+            let weightKey = variable.fontName+"/wght"
+            variable.typography.variations[weightKey] = 300
+            let light = TerminalProfile(name:"Light",configuration:variable)
+            variable.typography.variations[weightKey] = 700
+            variable.typography.morphProfiles = true
+            let heavy = TerminalProfile(name:"Heavy",configuration:variable)
+            try ProfileStore.save(light,base:app.config,in:folder)
+            try ProfileStore.save(heavy,base:app.config,in:folder)
+            app.reloadProfiles()
+            func switchTo(_ id:String) {
+                let menu = NSMenuItem()
+                menu.representedObject = id
+                app.assignWindowProfile(menu)
+            }
+            func currentWeight() -> Double? {
+                FontTypography.axes(right.workspace.active.terminal.font).first(where:{$0.tag == "wght"})?.current
+            }
+            switchTo(light.id)
+            checks["savedProfileLight"] = currentWeight() == 300
+            switchTo(heavy.id)
+            RunLoop.current.run(until:Date().addingTimeInterval(0.4))
+            checks["savedProfileHeavy"] = currentWeight() == 700 && right.profileID == heavy.id
+            switchTo(light.id)
+            checks["savedProfileReturn"] = currentWeight() == 300 && right.workspace.active.terminal.process.shellPid == rightPID
+            switchTo(second.id)
+            try ProfileStore.remove(light.id,in:folder)
+            try ProfileStore.remove(heavy.id,in:folder)
+            app.reloadProfiles()
             // Compare actual renderer configuration, not just the stored profile.
             checks["profileColoursAndFontsReachEachTerminal"] = left.workspace.active.terminal.nativeForegroundColor == cool.colors.1 && right.workspace.active.terminal.nativeForegroundColor == warm.colors.1 && leftPID != rightPID
             let picker = AppearancePanel(application:app); app.appearancePanel = picker; picker.selectProfile(first.id)
@@ -1305,6 +2426,13 @@ enum SelfTest {
                 checks[name+"DeletedMacrosStayGoneAfterAnotherSave"] = try Configuration.load(from:file).macros.isEmpty && TOMLDocument.parse(text)["custom"]?["note"]?.string == "untouched"
             }
             let live = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".config/moth/config.toml")
+            let dev = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".config/moth-dev/config.toml")
+            checks["validationRejectsDevelopmentPreferences"] = (try? TOMLDocument.validateWriteDestination(dev)) == nil
+            #if MOTH_DEVELOPMENT
+            checks["developmentStorageAndControl"] = Configuration.defaultURL == dev && PaneControl.socketPath == "/tmp/moth-dev-control-\(getuid())/control.sock"
+            #else
+            checks["releaseStorageAndControl"] = Configuration.defaultURL == live && PaneControl.socketPath == "/tmp/moth-control-\(getuid())/control.sock"
+            #endif
             checks["validationIdentifiesLivePreferences"] = Configuration.isLivePreferences(live)
             checks["validationRejectsLivePreferencesWrites"] = (try? TOMLDocument.validateWriteDestination(live)) == nil
             let link = root.appendingPathComponent("live-config-link")
@@ -1315,7 +2443,7 @@ enum SelfTest {
     }
     static func developmentChecks(app: App,into checks: inout [String:Bool]) {
         macroDeletionChecks(into:&checks)
-        checks["allThreeFontFamiliesBundledAndRegistered"] = Configuration.bundledFonts.allSatisfy { NSFont(name:$0.1,size:14) != nil } && Bundle.main.url(forResource:"WumpusMonoPro-Regular",withExtension:"ttf",subdirectory:"Fonts") != nil
+        checks["allBundledFontFamiliesRegistered"] = Configuration.bundledFonts.allSatisfy { NSFont(name:$0.1,size:14) != nil } && Bundle.main.url(forResource:"WumpusMonoPro-Regular",withExtension:"ttf",subdirectory:"Fonts") != nil
         checks["wumpusIsDefaultFont"] = Configuration().fontName == "WumpusMonoPro-Regular"
         let notices = Bundle.main.url(forResource:"THIRD-PARTY-NOTICES",withExtension:nil).flatMap { try? String(contentsOf:$0) } ?? ""
         let fontPermission = Bundle.main.url(forResource:"FONT-PERMISSION",withExtension:nil).flatMap { try? String(contentsOf:$0) } ?? ""
@@ -1749,6 +2877,16 @@ enum SelfTest {
         var red = false,green = false
         for y in stride(from:0,to:bitmap.pixelsHigh,by:2) { for x in stride(from:0,to:min(250,bitmap.pixelsWide),by:2) { if let c = bitmap.colorAt(x:x,y:y)?.usingColorSpace(.sRGB) { if c.redComponent > 0.7 && c.greenComponent < 0.2 { red = true }; if c.greenComponent > 0.7 && c.redComponent < 0.2 { green = true } } } }
         checks["ansiPaletteRecoloursExistingIndexedText"] = red && green
+        let applicationColours = Pane(config:coloured,start:false)
+        applicationColours.terminal.feed(text:"\u{1b}]10;#123456\u{07}\u{1b}]11;#654321\u{07}")
+        var unrelatedColourEdit = coloured
+        unrelatedColourEdit.window.padding += 1
+        applicationColours.apply(unrelatedColourEdit)
+        let applicationCore = applicationColours.terminal.getTerminal()
+        checks["settingsPreserveApplicationDefaultColours"] = applicationCore.foregroundColor == SwiftTerm.Color(red:0x1212,green:0x3434,blue:0x5656) && applicationCore.backgroundColor == SwiftTerm.Color(red:0x6565,green:0x4343,blue:0x2121)
+        unrelatedColourEdit.theme = "paper"; unrelatedColourEdit.palette = nil
+        applicationColours.apply(unrelatedColourEdit)
+        checks["themeChangeUpdatesTerminalDefaultColours"] = applicationColours.terminal.nativeForegroundColor == unrelatedColourEdit.colors.1 && applicationColours.terminal.nativeBackgroundColor == unrelatedColourEdit.colors.0
         _ = picker.commit { $0.keybindings["newTab"] = "" }
         checks["shortcutsCanBeDisabledAndReloaded"] = (try? Configuration.load().keybindings["newTab"]) == ""
         _ = picker.commit { $0.background.style = "solid" }; picker.refresh()
@@ -2719,6 +3857,29 @@ enum SelfTest {
                 if !expectedAnimation || !expectedShape { print("Cursor \(shape)/\(motion): animation=\(expectedAnimation), pixels=\(width)x\(height), bounds=\(caret.bounds)") }
             }
         }
+        config.cursor.springMotion = true
+        pane.apply(config)
+        pane.terminal.feed(text:"movement")
+        pane.terminal.configureCursor(shape:"block",animation:"noblink",period:1)
+        let spring = caret.layer?.animation(forKey:"motion")
+        checks["visualCursorSpring"] = pane.terminal.getTerminal().buffer.x == 8 && (NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? spring == nil : spring is CASpringAnimation)
+        config.cursor.springMotion = false
+        pane.apply(config)
+        checks["immediateCursorCancelsSpring"] = caret.layer?.animation(forKey:"motion") == nil
+        config.cursor.cornerRadius = 6
+        config.cursor.thickness = 4
+        for shape in ["block","bar","underline"] {
+            config.cursor.shape = shape
+            pane.apply(config)
+            let bitmap = makeBitmap(for:caret)
+            let drawing = NSGraphicsContext(bitmapImageRep:bitmap)!
+            drawing.cgContext.scaleBy(x:2,y:2)
+            if let layer = caret.layer { (caret as? CALayerDelegate)?.draw?(layer,in:drawing.cgContext) }
+            let w = shape == "bar" ? 8 : bitmap.pixelsWide
+            let h = shape == "underline" ? 8 : bitmap.pixelsHigh
+            func alpha(_ x:Int,_ y:Int) -> CGFloat { bitmap.colorAt(x:x,y:bitmap.pixelsHigh-1-y)?.alphaComponent ?? 0 }
+            checks["roundedCursor_"+shape] = alpha(0,0) < 0.5 && alpha(w-1,h/2) > 0.5 && alpha(w/2,h-1) > 0.5
+        }
         pane.terminal.caretViewTracksFocus = true
         window.makeFirstResponder(nil)
         checks["cursorStopsWhenUnfocused"] = caret.layer?.animation(forKey: "opacity") == nil
@@ -3090,6 +4251,20 @@ private enum TabOverflowChecks {
         controller.window?.setContentSize(NSSize(width:560,height:500)); controller.selectTab(at:11); layout()
         checks["shrinkingWindowKeepsSelectionVisible"] = bar.isOverflowing && selectedVisible()
         app.config.window.chromePosition = "titlebar"; app.applyAppearance(); layout()
+        func closeTargetsReachable() -> Bool {
+            defer { bar.revealSelectedTab() }
+            guard let parent = bar.superview, bar.buttons.count == 12 else { return false }
+            return bar.buttons.allSatisfy { item in
+                item.scrollToVisible(item.bounds)
+                layout()
+                let frame = item.closeButton.frame
+                let centre = item.convert(NSPoint(x:frame.midX,y:frame.midY),to:parent)
+                return item.bounds.contains(frame) && frame.maxX <= item.bounds.maxX-4
+                    && !item.button.isBordered && item.button.frame.maxX <= frame.minX
+                    && bar.hitTest(centre) === item.closeButton
+            }
+        }
+        checks["titlebarCloseTargetsReachable"] = closeTargetsReachable()
         checks["overflowWorksInNativeTitlebar"] = bar.isOverflowing && selectedVisible() && controller.window!.titlebarAccessoryViewControllers.contains { controller.footer.isDescendant(of:$0.view) }
         app.config.window.showTabBar = false; app.applyAppearance(); layout()
         checks["tabPreferenceHidesWholeOverflowBar"] = bar.isHidden
@@ -3098,7 +4273,8 @@ private enum TabOverflowChecks {
         checks["overflowWorksWithoutStatusText"] = !bar.isHidden && controller.status.isHidden && bar.isOverflowing && selectedVisible()
         controller.workspace.active.title = String(repeating:"long terminal title ",count:10); controller.refreshFooter(); layout()
         checks["longTitleDoesNotCrushOtherTabs"] = bar.buttons.allSatisfy { $0.frame.width >= 91.5 && $0.frame.width <= 170.5 } && selectedVisible()
-        controller.closePane(); layout()
+        checks["footerCloseTargetsReachable"] = closeTargetsReachable()
+        bar.buttons.last?.closeButton.performClick(nil); layout()
         checks["closingActiveTabRevealsItsNeighbour"] = controller.workspaces.count == 11 && selectedVisible() && bar.allTabsMenu().items.count == 11
         controller.selectTab(at:0); layout()
         let right = bar.scrollView.convert(NSPoint(x:bar.scrollView.bounds.maxX-1,y:bar.scrollView.bounds.midY),to:nil)
@@ -3107,10 +4283,24 @@ private enum TabOverflowChecks {
         let remainingPIDs = Set(controller.workspaces.flatMap(\.panes).map { $0.terminal.process.shellPid })
         checks["tabNavigationPreservesOriginalPTYProcesses"] = remainingPIDs.count == 11 && remainingPIDs.isSubset(of:originalPIDs)
         controller.selectTab(at:0); app.config.window.showStatusBar = true; app.applyAppearance(); layout()
+        let hover = bar.buttons[1].closeButton
+        let entered = NSEvent.enterExitEvent(with:.mouseEntered,location:.zero,modifierFlags:[],timestamp:0,windowNumber:controller.window!.windowNumber,context:nil,eventNumber:1,trackingNumber:0,userData:nil)!
+        hover.mouseEntered(with:entered)
+        checks["tabCloseHover"] = hover.hovered && hover.contentTintColor == .labelColor
         if let bitmap = controller.footer.bitmapImageRepForCachingDisplay(in:controller.footer.bounds) {
             controller.footer.cacheDisplay(in:controller.footer.bounds,to:bitmap)
             if let data = bitmap.representation(using:.png,properties:[:]),let path = ProcessInfo.processInfo.environment["MOTH_TEST_RESULT"] { try? data.write(to:URL(fileURLWithPath:path).deletingLastPathComponent().appendingPathComponent("TabsFooterPreview.png")) }
         }
+        hover.mouseExited(with:entered)
+        checks["tabCloseHoverEnds"] = !hover.hovered && hover.contentTintColor == .secondaryLabelColor
+        let active = controller.workspace
+        if let background = bar.buttons.dropFirst().first {
+            background.closeButton.performClick(nil); layout()
+            checks["backgroundCloseKeepsActiveTab"] = controller.workspace === active && controller.workspaces.count == 10
+                && !controller.workspaces.contains { $0.id == background.workspaceID } && selectedVisible()
+        } else { checks["backgroundCloseKeepsActiveTab"] = false }
+        controller.closePane(); layout()
+        checks["closingPaneStillRevealsNeighbour"] = controller.workspaces.count == 9 && selectedVisible()
         let output = ProcessInfo.processInfo.environment["MOTH_TEST_RESULT"] ?? "/tmp/moth-tabs-results.json"
         do { try JSONSerialization.data(withJSONObject:checks,options:[.prettyPrinted,.sortedKeys]).write(to:URL(fileURLWithPath:output)); print(checks) } catch { print(error); exit(2) }
         if CommandLine.arguments.contains("--tabs-review") { return }
@@ -3215,7 +4405,7 @@ private final class LinkOpeningChecks: TerminalViewDelegate {
         checks["linkContextMenuOffersOpenAndCopy"] = ["Open Link","Copy Link"].allSatisfy { title in linkMenu.items.contains { $0.title == title } }
         if let index = linkMenu.items.firstIndex(where: { $0.title == "Copy Link" }) { linkMenu.performActionForItem(at:index) }
         checks["copyLinkPreservesDestinationEncoding"] = NSPasteboard.general.string(forType:.string) == "https://getmoth.dev/a%20b"
-        detached.newTab(nil); let tab = detached.workspace,button = detached.tabBar.buttons.last!
+        detached.newTab(nil); let tab = detached.workspace,button = detached.tabBar.buttons.last!.button
         checks["tabHasContextMenu"] = button.menu(for:menuEvent)?.items.map(\.title) == ["Move Tab to New Window","Close Tab"]
         let tabWindowCount = app.windows.count
         button.finishDrag(at:outside,operation:[],wasCancelled:true)
@@ -3451,8 +4641,162 @@ private enum BackgroundPictureChecks {
 }
 
 private enum FullFontFamilyChecks {
+    private static func bundledFace(_ font: NSFont) -> Bool {
+        guard let file = CTFontCopyAttribute(font,kCTFontURLAttribute) as? URL,
+              let expected = Bundle.main.url(forResource:font.fontName,withExtension:"ttf",subdirectory:"Fonts")
+        else { return false }
+        return file.resolvingSymlinksInPath() == expected.resolvingSymlinksInPath()
+            && CTFontCopyName(font,kCTFontVersionNameKey) as String? == "Version 1.030"
+    }
+
+    private static func variableFace(_ app: App, checks: inout [String:Bool]) throws {
+        var config = Configuration()
+        config.fontName = "WumpusMonoProVF"
+        config.typography.features = ["ss01":1]
+        let base = FontTypography.font(config)
+        checks["variableFontFromBundle"] = bundledFace(base)
+        let axes = FontTypography.axes(base)
+        checks["weightAxis"] = axes.contains { $0.tag == "wght" && $0.range == 100...700 && $0.defaultValue == 400 }
+        checks["italicAxis"] = axes.contains { $0.tag == "ital" && $0.range == 0...1 }
+        guard !axes.isEmpty else { return }
+        let key = config.fontName + "/wght"
+        var metrics = config
+        var mapped = config
+        mapped.typography.faintColour = "opacity"
+        mapped.typography.brightenBold = false
+        mapped.typography.unicodeFonts = "U+0041=Menlo-Regular, U+2190-21FF=Menlo-Regular"
+        try mapped.validate()
+        let ranged = Pane(config:mapped,start:false)
+        ranged.terminal.getTerminal().resize(cols:20,rows:5)
+        checks["intensityPolicy"] = ranged.terminal.faintColour == "opacity" && !ranged.terminal.brightenBold
+        ranged.terminal.feed(text:"BAB")
+        let glyphs = try ranged.terminal.artwork(selectionOnly:false).rows[0].glyphs
+        checks["rangeOverride"] = glyphs.count >= 3 && glyphs[1].font.fontName == "Menlo-Regular" && glyphs[0].font.fontName == glyphs[2].font.fontName && glyphs[0].font.fontName != "Menlo-Regular"
+        mapped.typography.unicodeFonts += ", U+0040-005A=Menlo-Regular"
+        checks["rejectOverlaps"] = (try? mapped.validate()) == nil
+        mapped.typography.unicodeFonts = "D800=Menlo-Regular"
+        checks["rejectSurrogates"] = (try? mapped.validate()) == nil
+        metrics.typography.fallbackFonts = ["Menlo-Regular"]
+        metrics.typography.pixelAligned = true
+        metrics.typography.opticalSizing = true
+        metrics.typography.horizontalPadding = 1.5
+        metrics.typography.verticalPadding = 3
+        metrics.typography.baselineShift = 2
+        metrics.typography.underlineWeight = 2
+        metrics.typography.strikeWeight = 3
+        metrics.typography.curlCycles = 2
+        try metrics.validate()
+        let encoded = try JSONEncoder().encode(TypePreset(metrics))
+        checks["metricsPreset"] = try JSONDecoder().decode(TypePreset.self,from:encoded).applying(to:config).typography == metrics.typography
+        let cascade = FontTypography.font(metrics).fontDescriptor.object(forKey:.cascadeList) as? [NSFontDescriptor]
+        checks["fallbackOrder"] = cascade?.first?.postscriptName == "Menlo-Regular" && cascade?.last?.postscriptName == "MothNerdSymbolsMono-Regular"
+        let specimen = Pane(config:metrics,start:false)
+        let probe = specimen.terminal
+        probe.getTerminal().resize(cols:32,rows:6)
+        probe.feed(text:"\u{1b}[4;9mMetrics\u{1b}[0m")
+        let artwork = try probe.artwork(selectionOnly:false)
+        let defaults = ScreenPlayback(font:FontTypography.font(config))
+        checks["cellPadding"] = abs(artwork.size.width/32-defaults.cellSize.width-3) < 0.01 && artwork.size.height/6 == defaults.cellSize.height+6
+        checks["decorationWeights"] = Set(artwork.rows.first!.decorations.map { $0.0.height }) == Set([2,3])
+        metrics.typography.curlCycles = 0
+        checks["metricsLimit"] = (try? metrics.validate()) == nil
+        let mixed = try TOMLDecoder().decode(Configuration.Typography.self,
+            from:"[variations]\n\"\(key)\" = 550\n\"\(config.fontName)/ital\" = 0.25\n")
+        checks["integerAndFractionalAxes"] = mixed.variations == [key:550,config.fontName+"/ital":0.25]
+        let view = ShellView(frame:NSRect(x:0,y:0,width:640,height:130))
+        view.font = base
+        view.feed(text:String(repeating:"Moth 界e\u{301} 012345\r\n",count:25))
+        let model = view.getTerminal()
+        let state = (model.cols,model.rows,model.buffer.x,model.buffer.y,model.exportPlainText())
+        func pixels() -> Data {
+            let bitmap = SelfTest.makeBitmap(for:view)
+            SelfTest.draw(view,into:bitmap)
+            return Data(bytes:bitmap.bitmapData!,count:bitmap.bytesPerRow * bitmap.pixelsHigh)
+        }
+        let original = pixels()
+        config.typography.variations[key] = 556
+        let changed = try FontTypography.resolvedFont(config)
+        checks["weightResolved"] = FontTypography.axes(changed).contains { $0.tag == "wght" && $0.current == 556 }
+        checks["sameCoordinatesReuseInstance"] = try FontTypography.resolvedFont(config) === changed
+        view.font = changed
+        checks["gridAndHistoryUnchanged"] = state == (model.cols,model.rows,model.buffer.x,model.buffer.y,model.exportPlainText())
+        checks["weightChangesPixels"] = original != pixels()
+        let sample = SelfTest.makeBitmap(for:view)
+        SelfTest.draw(view,into:sample)
+        let folder = URL(fileURLWithPath:ProcessInfo.processInfo.environment["MOTH_TEST_RESULT"]!).deletingLastPathComponent()
+        try sample.representation(using:.png,properties:[:])?.write(to:folder.appendingPathComponent("variable-font.png"))
+        let profile = TerminalProfile(name:"Variable",configuration:config)
+        checks["profilePreservesCoordinates"] = profile.applying(to:Configuration()).typography == config.typography
+        var invalid = config
+        invalid.typography.variations[key] = 701
+        checks["rejectOutOfRange"] = (try? invalid.validate()) == nil
+        invalid.typography.variations[key] = .nan
+        checks["rejectNonFinite"] = (try? invalid.validate()) == nil
+        invalid.typography.variations = [config.fontName+"/slnt":-12]
+        checks["rejectUnknownAxis"] = (try? invalid.validate()) == nil
+        app.config = config
+        let panel = AppearancePanel(application:app)
+        app.appearancePanel = panel
+        panel.tabs.selectTabViewItem(withIdentifier:"Font")
+        panel.refresh()
+        guard let slider = panel.fields["axis.wght"] as? NSSlider,
+              let field = panel.fields["axis.value.ital"] as? NSTextField,
+              let reset = panel.fields["axis.reset.wght"] as? NSButton,
+              let resetAll = panel.fields["axis.resetAll"] as? NSButton else {
+            checks["axisControls"] = false
+            return
+        }
+        if let picker = panel.fields["axis.instance"] as? NSPopUpButton {
+            picker.selectItem(withTitle:"Bold Italic")
+            _ = picker.sendAction(picker.action,to:picker.target)
+            checks["namedInstanceSetsBothAxes"] = picker.numberOfItems == 15
+                && app.config.typography.variations == [key:700, config.fontName+"/ital":1]
+        } else { checks["namedInstanceSetsBothAxes"] = false }
+        slider.doubleValue = 625
+        _ = slider.sendAction(slider.action,to:slider.target)
+        field.doubleValue = 0.5
+        _ = field.sendAction(field.action,to:field.target)
+        let saved = try Configuration.load()
+        checks["persistAxes"] = saved.typography.variations == [key:625, config.fontName+"/ital":0.5]
+        let preview = panel.livePreview.terminalPane.terminal.font
+        checks["previewUsesCoordinates"] = FontTypography.axes(preview).contains { $0.tag == "wght" && $0.current == 625 }
+        reset.performClick(nil)
+        checks["resetOneAxis"] = try Configuration.load().typography.variations == [config.fontName+"/ital":0.5]
+        resetAll.performClick(nil)
+        checks["resetAllAxes"] = try Configuration.load().typography.variations.isEmpty
+        if let target = panel.fields["axis.style"] as? NSPopUpButton {
+            target.selectItem(withTitle:"Bold")
+            _ = target.sendAction(target.action,to:target.target)
+            if let weight = panel.fields["axis.wght"] as? NSSlider {
+                weight.doubleValue = 612
+                _ = weight.sendAction(weight.action,to:weight.target)
+                let savedStyle = try Configuration.load()
+                checks["stylePicker"] = savedStyle.typography.variations == [config.fontName+"/bold/wght":612]
+                let face = panel.livePreview.terminalPane.terminal.fontVariants["bold"]!
+                checks["styledPreview"] = FontTypography.axes(face).contains { $0.tag == "wght" && $0.current == 612 }
+            } else { checks["stylePicker"] = false }
+        } else { checks["stylePicker"] = false }
+        let before = app.config.typography
+        panel.compareFeature("ss01") { alert in
+            guard let stack = alert.accessoryView as? NSStackView,let input = stack.arrangedSubviews.first as? NSTextField else {
+                checks["comparisonPanes"] = false
+                return
+            }
+            let views = stack.arrangedSubviews.compactMap { $0 as? Pane }
+            input.stringValue = "Trial 01"
+            NotificationCenter.default.post(name:NSControl.textDidChangeNotification,object:input)
+            checks["comparisonPanes"] = views.count == 2 && views.allSatisfy { $0.terminal.readOnly && $0.terminal.getTerminal().exportPlainText().contains("Trial 01") }
+            checks["comparisonLeavesSettings"] = before == app.config.typography
+        }
+        try SelfTest.styleCoordinates(config,checks:&checks)
+        panel.close()
+    }
+
     static func run(_ app: App) {
         var checks: [String:Bool] = [:]
+        checks["staticFaceHasNoAxes"] = FontTypography.axes(FontTypography.font(Configuration())).isEmpty
+        do { try variableFace(app,checks:&checks) }
+        catch { print(error); checks["variableFont"] = false }
         let styles = ["Thin","ThinItalic","UltraLight","UltraLightItalic","Light","LightItalic","Regular","Italic","Medium","MediumItalic","SemiBold","SemiBoldItalic","Bold","BoldItalic"]
         let window = NSWindow(contentRect:NSRect(x:0,y:0,width:1100,height:40),styleMask:[.titled],backing:.buffered,defer:false)
         window.isReleasedWhenClosed = false; window.orderFront(nil)
@@ -3479,7 +4823,7 @@ private enum FullFontFamilyChecks {
                 }
             }
             let fontURL = CTFontCopyAttribute(terminal.font,kCTFontURLAttribute) as? URL
-            checks[style+"LoadsBundledLicensedTextFace"] = fontURL?.resolvingSymlinksInPath().path.hasPrefix(Bundle.main.bundleURL.resolvingSymlinksInPath().path+"/") == true
+            checks[style+"LoadsBundledLicensedTextFace"] = bundledFace(terminal.font)
             if style == "Regular" { print("Font origin:",String(describing:fontURL),"bundle:",Bundle.main.bundleURL) }
             let bitmap = terminal.bitmapImageRepForCachingDisplay(in:terminal.bounds)!
             terminal.cacheDisplay(in:terminal.bounds,to:bitmap)

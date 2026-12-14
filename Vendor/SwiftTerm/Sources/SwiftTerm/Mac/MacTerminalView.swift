@@ -111,10 +111,15 @@ open class TerminalView: NSView, NSTextInputClient, NSUserInterfaceValidations, 
     
     var cellDimension: CellDimension!
     var caretView: CaretView!
+    public var springCursor = false {
+        didSet { if !springCursor { caretView?.layer?.removeAnimation(forKey:"motion") } }
+    }
     private var preferredCursorStyle: CursorStyle?
 
     /// Host preferences are independent of the shell's show/hide-cursor requests.
-    public func configureCursor(shape: String, animation: String, period: TimeInterval) {
+    public func configureCursor(shape: String, animation: String, period: TimeInterval, cornerRadius: CGFloat = 0, thickness: CGFloat = 2) {
+        caretView.cornerRadius = cornerRadius
+        caretView.thickness = thickness
         let blinking = animation != "noblink"
         let style: CursorStyle
         switch shape {
@@ -176,6 +181,52 @@ open class TerminalView: NSView, NSTextInputClient, NSUserInterfaceValidations, 
     public private(set) var usesLigatures = false
     public private(set) var usesBoldFont = true
     public private(set) var usesItalicFont = true
+    private(set) var pixelAligned = false
+    private(set) var horizontalPadding:CGFloat = 0
+    private(set) var verticalPadding:CGFloat = 0
+    private(set) var baselineShift:CGFloat = 0
+    private(set) var underlineWeight:CGFloat = 0
+    private(set) var underlineShift:CGFloat = 0
+    private(set) var curlAmplitude:CGFloat = 0
+    private(set) var curlCycles:CGFloat = 1
+    private(set) var strikeWeight:CGFloat = 1
+    private(set) var strikeShift:CGFloat = 0
+    public func configureMetrics(pixelAligned:Bool,horizontalPadding:CGFloat, verticalPadding:CGFloat, baselineShift:CGFloat, underlineWeight:CGFloat, underlineShift:CGFloat, curlAmplitude:CGFloat, curlCycles:CGFloat, strikeWeight:CGFloat, strikeShift:CGFloat) {
+        guard self.pixelAligned != pixelAligned || self.horizontalPadding != horizontalPadding ||
+              self.verticalPadding != verticalPadding ||
+              self.baselineShift != baselineShift ||
+              self.underlineWeight != underlineWeight ||
+              self.underlineShift != underlineShift ||
+              self.curlAmplitude != curlAmplitude ||
+              self.curlCycles != curlCycles ||
+              self.strikeWeight != strikeWeight ||
+              self.strikeShift != strikeShift else { return }
+        self.pixelAligned = pixelAligned
+        self.horizontalPadding = horizontalPadding
+        self.verticalPadding = verticalPadding
+        self.baselineShift = baselineShift
+        self.underlineWeight = underlineWeight
+        self.underlineShift = underlineShift
+        self.curlAmplitude = curlAmplitude
+        self.curlCycles = curlCycles
+        self.strikeWeight = strikeWeight
+        self.strikeShift = strikeShift
+        resetFont()
+        needsDisplay = true
+    }
+    var textBaseline:CGFloat {
+        let descent = CTFontGetDescent(fontSet.normal)+CTFontGetLeading(fontSet.normal)
+        let slack = max(0,cellDimension.height-ceil(CTFontGetAscent(fontSet.normal)+descent))
+        return ceil(descent)+min(slack,max(0,floor(slack/2)+baselineShift))
+    }
+    func decorationMetrics(_ scale:CGFloat) -> TerminalDecorationMetrics {
+        let bottom = -textBaseline, top = bottom+cellDimension.height
+        let thickness = underlineWeight == 0 ? fontSet.underlineThickness() : underlineWeight
+        let position = max(bottom+thickness/2,min(top-thickness/2,fontSet.underlinePosition()+underlineShift))
+        let strike = max(bottom+strikeWeight/2,min(top-strikeWeight/2,CTFontGetXHeight(fontSet.normal)/2+strikeShift))
+        return TerminalDecorationMetrics(scale:scale,cellWidth:cellDimension.width,underlinePosition:position,underlineThickness:thickness,
+            amplitude:curlAmplitude,cycles:curlCycles,strike:strike,strikeWidth:strikeWeight,bottom:bottom,top:top)
+    }
     public func configureTypography(lineHeight: Double,characterSpacing: Double,ligatures: Bool,useBold: Bool,useItalic: Bool,antialias: Bool = true) {
         guard lineHeightMultiplier != CGFloat(lineHeight) || self.characterSpacing != CGFloat(characterSpacing) || usesLigatures != ligatures || usesBoldFont != useBold || usesItalicFont != useItalic || antialiasText != antialias else { return }
         lineHeightMultiplier = CGFloat(lineHeight); self.characterSpacing = CGFloat(characterSpacing)
@@ -187,7 +238,33 @@ open class TerminalView: NSView, NSTextInputClient, NSUserInterfaceValidations, 
     public var fontVariantResolver: ((NSFont,NSFontTraitMask)->NSFont?)? {
         didSet { fontSet = FontSet(font:font,resolver:fontVariantResolver); resetFont() }
     }
-    public var fontVariants: [String:NSFont] { ["regular":fontSet.normal,"bold":fontSet.bold,"italic":fontSet.italic,"boldItalic":fontSet.boldItalic] }
+    var playbackUnderlays:[Int:CGImage] = [:]
+    private(set) var unicodeFonts:[(ClosedRange<UInt32>,NSFont)] = []
+    public func configureUnicodeFonts(_ fonts:[(ClosedRange<UInt32>,NSFont)]) {
+        if unicodeFonts.elementsEqual(fonts,by:{ $0.0 == $1.0 && $0.1.isEqual($1.1) }) { return }
+        unicodeFonts = fonts
+        resetCaches()
+        needsDisplay = true
+    }
+    private var styleOverrides:[String:NSFont] = [:]
+    public func configureStyleFonts(_ fonts:[String:NSFont]) {
+        if fonts.count == styleOverrides.count && fonts.allSatisfy({ key,value in
+            guard let old = styleOverrides[key] else { return false }
+            return old.pointSize == value.pointSize && old.fontDescriptor.isEqual(value.fontDescriptor)
+        }) { return }
+        styleOverrides = fonts
+        resetCaches()
+        needsDisplay = true
+    }
+    func styleFont(bold:Bool,italic:Bool,faint:Bool) -> NSFont? {
+        if styleOverrides.isEmpty { return nil }
+        if faint && !bold { return styleOverrides[italic ? "faintItalic" : "faint"] }
+        if bold { return styleOverrides[italic ? "boldItalic" : "bold"] }
+        return italic ? styleOverrides["italic"] : nil
+    }
+    public var fontVariants: [String:NSFont] {
+        ["regular":fontSet.normal,"bold":fontSet.bold,"italic":fontSet.italic,"boldItalic":fontSet.boldItalic].merging(styleOverrides) { _,override in override }
+    }
     var fontSet: FontSet
 
     /// When true, repeated text keys are left to AppKit so its accent menu can appear.
@@ -231,6 +308,37 @@ open class TerminalView: NSView, NSTextInputClient, NSUserInterfaceValidations, 
         let screen: ObjectIdentifier?
     }
     private var metalVisibilityState: MetalVisibilityState?
+    /// Expand the post-processing surface to the enclosing pane while keeping
+    /// the grid, mouse coordinates and terminal dimensions unchanged.
+    public var effectsFillSuperview = false { didSet { needsDisplay = true } }
+    public var terminalEffect: TerminalEffect? {
+        didSet {
+            decayTimer?.invalidate()
+            decayTimer = nil
+            invalidateRendererVisibility()
+        }
+    }
+    public var effectStrength: Float = 0.8 { didSet { needsDisplay = true } }
+    private var decayTimer: Timer?
+    var effectDecayActive:Bool { decayTimer != nil }
+    private var decayUntil: TimeInterval = 0
+    func scheduleEffectDecay() {
+        guard terminalEffect?.name == TerminalEffect.Preset.phosphor.rawValue, usesGPU,
+              !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return }
+        decayUntil = ProcessInfo.processInfo.systemUptime+0.75
+        guard decayTimer == nil else { return }
+        let t = Timer(timeInterval:1.0/30,repeats:true) { [weak self] timer in
+            guard let self,self.decayTimer === timer else { timer.invalidate(); return }
+            if !self.metalDisplayVisible || ProcessInfo.processInfo.systemUptime >= self.decayUntil {
+                timer.invalidate()
+                self.decayTimer = nil
+            }
+            // One last frame without history clears quantised residual pixels.
+            self.needsDisplay = true
+        }
+        decayTimer = t
+        RunLoop.main.add(t,forMode:.common)
+    }
     public var usesGPU = true {
         didSet {
             guard usesGPU != oldValue else { return }
@@ -253,7 +361,7 @@ open class TerminalView: NSView, NSTextInputClient, NSUserInterfaceValidations, 
     }
     private func prepareMetalController(offscreen: Bool) -> MetalRenderController? {
         precondition(Thread.isMainThread)
-        guard usesGPU,!metalUnavailable,let layer,window != nil,!commandActive,
+        guard usesGPU,!metalUnavailable,let layer,window != nil,
               offscreen || metalDisplayVisible else { return nil }
         if metalNeedsNativeRecovery { metalNeedsNativeRecovery = false;return nil }
         if metalRenderController == nil {
@@ -273,6 +381,38 @@ open class TerminalView: NSView, NSTextInputClient, NSUserInterfaceValidations, 
     public func gpuFrameImage(offscreen: Bool = false) -> CGImage? {
         guard let controller = prepareMetalController(offscreen:offscreen) else { return nil }
         return controller.image(self,offscreen:offscreen)
+    }
+    public var measuresFrames = false {
+        didSet { if !measuresFrames { previousGrid = [] } }
+    }
+    public private(set) var nativeFrames = 0
+    public private(set) var nativeFrameTime: Double?
+    public private(set) var changedCells = 0
+    private var previousGrid: [CharData] = []
+    private func measureChanges() {
+        let b = terminal.displayBuffer
+        guard b.cols*b.rows <= 250000 else { previousGrid = []; changedCells = 0; return }
+        var cells: [CharData] = []
+        cells.reserveCapacity(b.cols*b.rows)
+        var changes = 0
+        for y in b.yDisp..<min(b.lines.count,b.yDisp+b.rows) {
+            let line = b.lines[y]
+            for x in 0..<min(line.count,b.cols) {
+                let cell = line[x], i = cells.count
+                if i >= previousGrid.count || cell.code != previousGrid[i].code || cell.width != previousGrid[i].width || cell.attribute != previousGrid[i].attribute { changes += 1 }
+                cells.append(cell)
+            }
+        }
+        previousGrid = cells
+        changedCells = changes
+    }
+    public var glyphHitRate: Double? {
+        guard let s = metalRenderController?.statistics,s.glyphRequests > 0 else { return nil }
+        return Double(s.glyphHits)/Double(s.glyphRequests)
+    }
+    public var shapeHitRate: Double? {
+        guard let s = metalRenderController?.statistics,s.shapeCacheHits+s.shapedSegments > 0 else { return nil }
+        return Double(s.shapeCacheHits)/Double(s.shapeCacheHits+s.shapedSegments)
     }
     public var gpuPresentedFrames: Int { metalRenderController?.statistics.presentedFrames ?? 0 }
     public var gpuRenderedFrames: Int { metalRenderController?.statistics.renderedFrames ?? 0 }
@@ -320,9 +460,10 @@ open class TerminalView: NSView, NSTextInputClient, NSUserInterfaceValidations, 
             return fontSet.normal
         }
         set {
+            let previous = cellDimension
             fontSet = FontSet (font: newValue,resolver:fontVariantResolver)
             resetFont()
-            selectNone()
+            if previous != cellDimension { selectNone() }
         }
     }
     
@@ -524,6 +665,8 @@ open class TerminalView: NSView, NSTextInputClient, NSUserInterfaceValidations, 
     }
     
     /// Controls weather to use high ansi colors, if false terminal will use bold text instead of high ansi colors
+    public var brightenBold = true { didSet { if oldValue != brightenBold { resetCaches(); needsDisplay = true } } }
+    public var faintColour = "dim" { didSet { if oldValue != faintColour { resetCaches(); needsDisplay = true } } }
     public var useBrightColors: Bool = true { didSet { if oldValue != useBrightColors { resetCaches(); needsDisplay = true } } }
 
     /// When true, block element (U+2580-U+259F) and box drawing (U+2500-U+257F) characters use custom rendering.
@@ -843,10 +986,11 @@ open class TerminalView: NSView, NSTextInputClient, NSUserInterfaceValidations, 
             }
         }
     }
-    public override var wantsUpdateLayer: Bool { usesGPU && !commandActive }
+    public override var wantsUpdateLayer: Bool { usesGPU }
     public override func updateLayer() {
+        if measuresFrames { measureChanges() }
         // Hidden windows keep their completed image and admit no normal work.
-        if usesGPU,!commandActive,!metalDisplayVisible { return }
+        if usesGPU,!metalDisplayVisible { return }
         if renderGPUFrame() { layer?.contents = nil; updateTextBlinkTimer(); return }
         let scale = backingScaleFactor()
         metalRenderController?.layer.isHidden = true
@@ -855,16 +999,21 @@ open class TerminalView: NSView, NSTextInputClient, NSUserInterfaceValidations, 
     }
     /// Completes only the terminal surface in the supplied bitmap context.
     /// Caret, link previews and AppKit timer maintenance are separate UI work.
-    public func renderCPUFrame(in context: CGContext,dirtyRect: NSRect? = nil) {
+    public func renderCPUFrame(in context: CGContext,dirtyRect: NSRect? = nil,inkOnly:Bool = false) {
         let rect = dirtyRect ?? bounds
         let replaceContext = NSGraphicsContext.current?.cgContext !== context
         if replaceContext { NSGraphicsContext.saveGraphicsState(); NSGraphicsContext.current = NSGraphicsContext(cgContext:context,flipped:false) }
         defer { if replaceContext { NSGraphicsContext.restoreGraphicsState() } }
         context.clear(rect)
-        drawTerminalContents(dirtyRect:rect,context:context,bufferOffset:terminal.displayBuffer.yDisp)
+        drawTerminalContents(dirtyRect:rect,context:context,bufferOffset:terminal.displayBuffer.yDisp,inkOnly:inkOnly)
     }
 
     override public func draw (_ dirtyRect: NSRect) {
+        if measuresFrames { measureChanges() }
+        let begin = measuresFrames ? CACurrentMediaTime() : 0
+        defer {
+            if measuresFrames { nativeFrames &+= 1; nativeFrameTime = CACurrentMediaTime()-begin }
+        }
         guard let currentContext = getCurrentGraphicsContext() else {
             return
         }
@@ -980,12 +1129,7 @@ open class TerminalView: NSView, NSTextInputClient, NSUserInterfaceValidations, 
     }
     
     // If true, the Command key has been pressed
-    var commandActive = false {
-        didSet {
-            if commandActive != oldValue { invalidateRendererVisibility() }
-            if commandActive { metalRenderController?.layer.isHidden = true }
-        }
-    }
+    var commandActive = false
     
     // We monitor the flags changed to enable URL previews on mouse-hover like iTerm
     // when the Command key is pressed.
@@ -1001,7 +1145,6 @@ open class TerminalView: NSView, NSTextInputClient, NSUserInterfaceValidations, 
         } else {
             turnOffUrlPreview ()
         }
-        if commandActive { metalRenderController?.layer.isHidden = true }
         needsDisplay = true
         super.flagsChanged(with: event)
     }
@@ -1656,18 +1799,25 @@ open class TerminalView: NSView, NSTextInputClient, NSUserInterfaceValidations, 
         }
         return terminal.detectedLinkMatch(column:hit.col,bufferRow:hit.row).map { [$0.range] } ?? []
     }
-    private func drawLinkUnderline(_ context: CGContext) {
-        context.saveGState(); defer { context.restoreGState() }; context.clip(to:bounds)
-        context.setFillColor(nativeForegroundColor.cgColor)
+    var linkUnderlineRects:[CGRect] {
+        guard commandActive else { return [] }
+        var rects:[CGRect] = []
         let buffer = terminal.displayBuffer
         for range in hoveredLinkRanges {
             let first = max(buffer.yDisp,range.startRow),last = min(buffer.yDisp+terminal.rows-1,range.endRow)
             guard first <= last else { continue }
             for row in first...last {
                 let left = row == range.startRow ? range.startColumn : 0,right = row == range.endRow ? range.endColumn : terminal.cols
-                context.fill(CGRect(x:CGFloat(left)*cellDimension.width,y:bounds.height-CGFloat(row-buffer.yDisp+1)*cellDimension.height+1,width:CGFloat(right-left)*cellDimension.width,height:1/max(1,window?.backingScaleFactor ?? 1)))
+                rects.append(CGRect(x:CGFloat(left)*cellDimension.width,y:bounds.height-CGFloat(row-buffer.yDisp+1)*cellDimension.height+1,width:CGFloat(right-left)*cellDimension.width,height:1/max(1,window?.backingScaleFactor ?? 1)))
             }
         }
+        return rects
+    }
+    private func drawLinkUnderline(_ context: CGContext) {
+        guard commandActive else { return }
+        context.saveGState(); defer { context.restoreGState() }; context.clip(to:bounds)
+        context.setFillColor(nativeForegroundColor.cgColor)
+        for rect in linkUnderlineRects { context.fill(rect) }
     }
     func previewLink(at event: NSEvent) {
         linkHoverPoint = convert(event.locationInWindow,from:nil); needsDisplay = true
@@ -1695,6 +1845,7 @@ open class TerminalView: NSView, NSTextInputClient, NSUserInterfaceValidations, 
                 nup.sizeToFit()
                 nup.frame = CGRect (x: 0, y: 0, width: nup.frame.width, height: nup.frame.height)
                 addSubview(nup)
+                nup.layer?.zPosition = 11
                 urlPreview = nup
             }
         }

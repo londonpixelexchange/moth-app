@@ -132,7 +132,7 @@ enum TOMLDocument {
             let start = try offset(source.begin), end = try offset(source.end)
             edits.append(Edit(range: NSRange(location: start, length: end-start), replacement: value(new)))
         }
-        let ownedDictionaries: [[String]] = [["typography","features"],["environment"],["advanced","environment"],["macros"]]
+        let ownedDictionaries: [[String]] = [["typography","features"],["typography","variations"],["environment"],["advanced","environment"],["macros"]]
         func copyTable(_ table: TOMLTable) -> TOMLTable {
             let copy = TOMLTable(inline:true)
             for name in table.keys {

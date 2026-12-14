@@ -99,9 +99,82 @@ final class TerminalTabButton: NSButton, NSDraggingSource {
         return menu
     }
     @objc private func tearOffTab() { _ = sourceController?.detachTab(workspaceID,at:NSEvent.mouseLocation) }
-    @objc private func closeThisTab() { sourceController?.closeTab(workspaceID) }
+    @objc fileprivate func closeThisTab() { sourceController?.closeTab(workspaceID) }
     deinit { if let escapeMonitor { NSEvent.removeMonitor(escapeMonitor) } }
     func draggingSession(_ session: NSDraggingSession, sourceOperationMaskFor context: NSDraggingContext) -> NSDragOperation { context == .withinApplication ? .move : [] }
+}
+
+final class TabCloseButton: NSButton {
+    private var area: NSTrackingArea?
+    private(set) var hovered = false {
+        didSet {
+            contentTintColor = hovered ? .labelColor : .secondaryLabelColor
+            needsDisplay = true
+        }
+    }
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        if let area { removeTrackingArea(area) }
+        let tracking = NSTrackingArea(rect:.zero,options:[.inVisibleRect,.mouseEnteredAndExited,.activeInActiveApp],owner:self,userInfo:nil)
+        addTrackingArea(tracking)
+        area = tracking
+        hovered = window.map { NSApp.isActive && visibleRect.contains(convert($0.mouseLocationOutsideOfEventStream,from:nil)) } ?? false
+    }
+    override func mouseEntered(with event:NSEvent) { hovered = true }
+    override func mouseExited(with event:NSEvent) { hovered = false }
+    override func draw(_ dirtyRect:NSRect) {
+        if hovered || isHighlighted {
+            let shape = NSBezierPath(roundedRect:bounds.insetBy(dx:1,dy:2),xRadius:5,yRadius:5)
+            NSColor.labelColor.withAlphaComponent(isHighlighted ? 0.30 : 0.17).setFill()
+            shape.fill()
+            if NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast {
+                NSColor.labelColor.setStroke()
+                shape.stroke()
+            }
+        }
+        super.draw(dirtyRect)
+    }
+}
+
+/// Keep selection and closing as separate hit targets and accessibility elements.
+final class TerminalTabItem: NSView {
+    let button: TerminalTabButton
+    let closeButton = TabCloseButton()
+    var workspaceID: UUID { button.workspaceID }
+    var preferredWidth: CGFloat { min(170,max(92,ceil(button.intrinsicContentSize.width)+38)) }
+
+    init(button: TerminalTabButton) {
+        self.button = button
+        super.init(frame:.zero)
+        closeButton.image = NSImage(systemSymbolName:"xmark",accessibilityDescription:"Close Tab")?
+            .withSymbolConfiguration(.init(pointSize:10,weight:.medium))
+        closeButton.isBordered = false
+        closeButton.contentTintColor = .secondaryLabelColor
+        closeButton.toolTip = "Close Tab"
+        closeButton.setAccessibilityLabel("Close tab \(button.title)")
+        closeButton.target = button
+        closeButton.action = #selector(TerminalTabButton.closeThisTab)
+        addSubview(button)
+        addSubview(closeButton)
+        // A reload briefly places the new titles inside the previous strip width.
+        let width = widthAnchor.constraint(equalToConstant:preferredWidth)
+        width.priority = NSLayoutConstraint.Priority(999)
+        width.isActive = true
+        heightAnchor.constraint(equalToConstant:22).isActive = true
+    }
+    override func draw(_ dirtyRect: NSRect) {
+        // A single bezel groups the title and close control, even on inactive tabs.
+        let bezel = NSBezierPath(roundedRect:bounds,xRadius:6,yRadius:6)
+        NSColor.labelColor.withAlphaComponent(button.state == .on ? 0.14 : 0.065).setFill()
+        bezel.fill()
+    }
+    override func layout() {
+        super.layout()
+        let closeX = max(0,bounds.width-24)
+        button.frame = NSRect(x:0,y:0,width:closeX,height:bounds.height)
+        closeButton.frame = NSRect(x:closeX,y:0,width:20,height:bounds.height)
+    }
+    required init?(coder: NSCoder) { fatalError() }
 }
 
 final class TabStrip: NSStackView {
@@ -165,7 +238,7 @@ final class TerminalTabBar: NSView {
     private var previousWidth: CGFloat = -1
     private(set) var isOverflowing = false
     private var boundsObserver: NSObjectProtocol?
-    var buttons: [TerminalTabButton] { strip.arrangedSubviews.compactMap { $0 as? TerminalTabButton } }
+    var buttons: [TerminalTabItem] { strip.arrangedSubviews.compactMap { $0 as? TerminalTabItem } }
     override init(frame: NSRect) {
         super.init(frame:frame)
         registerForDraggedTypes([.mothTab])
@@ -194,7 +267,6 @@ final class TerminalTabBar: NSView {
     override func performDragOperation(_ sender: NSDraggingInfo) -> Bool { strip.controller?.acceptTabDrop(sender.draggingPasteboard) ?? false }
     required init?(coder: NSCoder) { fatalError() }
     deinit { if let boundsObserver { NotificationCenter.default.removeObserver(boundsObserver) } }
-    static func preferredWidth(for button: NSButton) -> CGFloat { min(170,max(92,ceil(button.intrinsicContentSize.width)+10)) }
     func prepareForReload() {
         guard let selectedID,let button = buttons.first(where: { $0.workspaceID == selectedID }) else { return }
         let visible = scrollView.contentView.bounds
@@ -209,7 +281,7 @@ final class TerminalTabBar: NSView {
     override func layout() {
         super.layout()
         let items = buttons
-        let width = items.reduce(CGFloat(0)) { $0+Self.preferredWidth(for:$1) }+CGFloat(max(0,items.count-1))*strip.spacing
+        let width = items.reduce(CGFloat(0)) { $0+$1.preferredWidth }+CGFloat(max(0,items.count-1))*strip.spacing
         isOverflowing = width > bounds.width+0.5
         let height = max(0,min(22,bounds.height)), y = (bounds.height-height)/2
         let leading: CGFloat = isOverflowing ? 22 : 0

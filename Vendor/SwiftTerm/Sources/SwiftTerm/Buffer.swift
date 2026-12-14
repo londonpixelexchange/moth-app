@@ -248,8 +248,8 @@ public final class Buffer {
         _linesWithImagesCount = count
     }
 
-    func copyLinesForSnapshot(from source: Buffer) {
-        _lines.copySnapshot(from:source._lines)
+    func copyLinesForSnapshot(from source: Buffer, detached: Bool = false) {
+        _lines.copySnapshot(from:source._lines, detached:detached)
         _linesWithImagesCount = source._linesWithImagesCount
     }
 

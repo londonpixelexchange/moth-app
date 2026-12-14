@@ -18,7 +18,10 @@ extension Terminal {
         let fields = message.split(separator:";",omittingEmptySubsequences:false)
         guard let marker = fields.first else { return }
         switch marker {
-        case "A": shellState = .prompt; shellInputStart = nil
+        case "A":
+            historyBoundary?(.prompt)
+            appendSemanticMark(prompt:true)
+            shellState = .prompt; shellInputStart = nil
         case "B":
             shellState = .input
             shellInputStart = (buffer.lines[buffer.yBase+buffer.y],buffer.x)
@@ -33,17 +36,30 @@ extension Terminal {
                 }
             }
             if shellCommands.count == 1000 { shellCommands.removeFirst() }
+            historyBoundary?(.command)
+            appendSemanticMark(prompt:false)
             shellCommands.append(ShellCommand(command:command,directory:hostCurrentDirectory,outputLine:buffer.lines[end],outputColumn:buffer.x))
             shellState = .running; shellInputStart = nil
         case "D":
             guard shellState == .running,!shellCommands.isEmpty else { return }
             let last = shellCommands.count-1
             shellCommands[last].exitCode = fields.count > 1 ? Int(fields[1]) : nil
+            historyBoundary?(.completion(shellCommands[last].exitCode))
+            if let i = semanticMarks.indices.last,!semanticMarks[i].prompt {
+                semanticMarks[i].failed = (shellCommands[last].exitCode ?? 0) != 0
+                semanticRevision &+= 1
+            }
             shellCommands[last].endLine = buffer.lines[buffer.yBase+buffer.y]
             shellCommands[last].endColumn = buffer.x
             shellState = .prompt
         default: return
         }
+    }
+    private func appendSemanticMark(prompt:Bool) {
+        let y = buffer.yBase + buffer.y
+        if semanticMarks.count >= 4096 { semanticMarks.removeFirst(512) }
+        semanticMarks.append((buffer.linesTop+y,ObjectIdentifier(buffer.lines[y]),prompt,false))
+        semanticRevision &+= 1
     }
     public func lastCommandOutput() -> String? {
         guard let command = shellCommands.last, let endLine = command.endLine,

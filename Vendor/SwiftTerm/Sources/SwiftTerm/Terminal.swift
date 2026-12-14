@@ -483,6 +483,19 @@ open class Terminal {
     
     public var parser: EscapeSequenceParser
     public internal(set) var shellState = ShellState.unknown
+    // Absolute scrollback coordinates avoid walking the buffer during drawing.
+    var semanticMarks: [(line:Int,identity:ObjectIdentifier,prompt:Bool,failed:Bool)] = []
+    public internal(set) var semanticRevision = 0
+    public var historyRows: Int { displayBuffer.lines.count }
+    public var historyTop: Int { displayBuffer.linesTop }
+    public var semanticRows: [(row:Int,prompt:Bool,failed:Bool)] {
+        guard !isDisplayBufferAlternate else { return [] }
+        return semanticMarks.compactMap { mark in
+            let row = mark.line-buffer.linesTop
+            guard row >= 0,row < buffer.lines.count,ObjectIdentifier(buffer.lines[row]) == mark.identity else { return nil }
+            return (row,mark.prompt,mark.failed)
+        }
+    }
     public internal(set) var shellCommands: [ShellCommand] = []
     var shellInputStart: (BufferLine,Int)?
     var normalKeyboard = KittyKeyboardState()
@@ -2014,6 +2027,7 @@ open class Terminal {
             s = String (bytes:data, encoding: .ascii)
         }
         if let txt = s {
+            if hostCurrentDirectory != txt { historyBoundary?(.directory) }
             hostCurrentDirectory = txt
             tdel?.hostCurrentDirectoryUpdated (source: self)
         }
@@ -5224,10 +5238,30 @@ open class Terminal {
      */
     public private(set) var searchContentVersion: UInt64 = 0
 
+    /// Opt-in notification after a complete input batch or grid resize.
+    /// Display diagnostics only. Never retain incomplete payloads or clipboard data.
+    public var historyRegisters:[UInt16] {
+        let flags = [applicationCursor,applicationKeypad,originMode,marginMode,insertMode,wraparound,
+                     reverseWraparound,bracketedPasteMode,cursorBlink,lineFeedMode,reverseVideo,
+                     buffer.savedOriginMode,buffer.savedMarginMode,buffer.savedWraparound,buffer.savedReverseWraparound]
+        var modes:UInt16 = 0
+        for (i,set) in flags.enumerated() where set { modes |= 1 << i }
+        let parserState = UInt16(parser.currentState.rawValue)
+        let pending = UInt16(clamping:readingBuffer.pointee.putbackBuffer.count)
+        let values = [buffer.scrollTop,buffer.scrollBottom,buffer.marginLeft,buffer.marginRight,
+                      buffer.savedX,buffer.savedY,normalBuffer.x,normalBuffer.y,altBuffer.x,altBuffer.y]
+        return [modes,parserState,pending]+values.map { UInt16(clamping:$0) }
+    }
+    public enum HistoryBoundary { case prompt, command, completion(Int?), directory }
+    public var historyBoundary: ((HistoryBoundary) -> Void)?
+    public var screenChanged: (() -> Void)?
+
     public func parse (buffer: ArraySlice<UInt8>)
     {
         searchContentVersion &+= 1
+        historyInput?(buffer)
         parser.parse(data: buffer)
+        screenChanged?()
     }
      
     /**
@@ -5367,6 +5401,7 @@ open class Terminal {
     public func resetToInitialState ()
     {
         normalKeyboard = KittyKeyboardState(); alternateKeyboard = KittyKeyboardState()
+        semanticMarks.removeAll(); semanticRevision &+= 1
         shellState = .unknown; shellCommands.removeAll(); shellInputStart = nil
         endSynchronizedOutput ()
         options.rows = rows
@@ -5707,6 +5742,7 @@ open class Terminal {
         self.rows = newRows
         options.cols = newCols
         options.rows = newRows
+        defer { screenChanged?() }
         normalBuffer.setupTabStops (index: oldCols, tabStopWidth: tabStopWidth)
         altBuffer.setupTabStops (index: oldCols, tabStopWidth: tabStopWidth)
         refresh (startRow: 0, endRow: self.rows - 1)
@@ -5759,7 +5795,7 @@ open class Terminal {
             synchronizedOutputBuffer = snapshotBuffer(buffer)
             synchronizedOutputBufferIsAlternate = isCurrentBufferAlternate
         }
-        scheduleSynchronizedOutputTimeout()
+        if !replayOnly { scheduleSynchronizedOutputTimeout() }
         if !wasActive {
             tdel?.synchronizedOutputChanged(source: self, active: true)
         }
@@ -5787,12 +5823,111 @@ open class Terminal {
                 return
             }
             self.endSynchronizedOutput()
+            self.screenChanged?()
         }
         synchronizedOutputTimeoutItem = workItem
         DispatchQueue.main.asyncAfter(deadline: .now() + synchronizedOutputTimeoutSeconds, execute: workItem)
     }
 
-    private func snapshotBuffer (_ source: Buffer) -> Buffer
+    private final class HistorySink: TerminalDelegate {
+        func send(source: Terminal, data: ArraySlice<UInt8>) {}
+        func isProcessTrusted(source: Terminal) -> Bool { false }
+    }
+    var replayOnly = false
+    public var historyInput: ((ArraySlice<UInt8>) -> Void)?
+
+    /// Only frozen rows may be shared. Each restore gets independent mutable
+    /// row objects and a fresh parser with callbacks bound to that instance.
+    public func historyCheckpoint() -> (() -> Terminal)? {
+        // DCS handlers own streaming decoders and cannot be moved between parsers.
+        guard parser.activeDcsHandler == nil else { return nil }
+        let frozen = historyCopy(detached:false)
+        return { frozen.historyCopy(detached:true) }
+    }
+
+    private func historyCopy(detached:Bool) -> Terminal {
+        let sink = HistorySink()
+        let t = withExtendedLifetime(sink) { Terminal(delegate:sink,options:options) }
+        t.replayOnly = true
+        t.tdel = nil
+        t.normalBuffer = snapshotBuffer(normalBuffer,detached:detached)
+        t.altBuffer = snapshotBuffer(altBuffer,detached:detached)
+        t.buffer = isCurrentBufferAlternate ? t.altBuffer : t.normalBuffer
+        t.normalBuffer.scroll = { [weak t] wrapped in t?.scroll(isWrapped:wrapped) }
+        t.altBuffer.scroll = { [weak t] wrapped in t?.scroll(isWrapped:wrapped) }
+        t.synchronizedOutputBuffer = synchronizedOutputBuffer.map { snapshotBuffer($0,detached:detached) }
+        t.setMarginMode(marginMode)
+        t.setInsertMode(insertMode)
+        t.setWraparound(wraparound)
+        t.readingBuffer.pointee.putbackBuffer = readingBuffer.pointee.putbackBuffer
+        t.cols = cols
+        t.rows = rows
+        t.tabStopWidth = tabStopWidth
+        t.allowDoubleSizeLines = allowDoubleSizeLines
+        t.synchronizedOutputActive = synchronizedOutputActive
+        t.synchronizedOutputBufferIsAlternate = synchronizedOutputBufferIsAlternate
+        t.applicationKeypad = applicationKeypad
+        t.applicationCursor = applicationCursor
+        t.sendFocus = sendFocus
+        t.cursorHidden = cursorHidden
+        t.originMode = originMode
+        t.charset = charset
+        t.gCharsets = gCharsets
+        t.gcharset = gcharset
+        t.reverseWraparound = reverseWraparound
+        t.curAttr = curAttr
+        t.charToIndexMap = charToIndexMap
+        t.indexToCharMap = indexToCharMap
+        t.lastCharIndex = lastCharIndex
+        t.gLevel = gLevel
+        t.cursorBlink = cursorBlink
+        t.allowsApplicationColumnModeChanges = allowsApplicationColumnModeChanges
+        t.allow80To132 = allow80To132
+        t.reverseVideo = reverseVideo
+        t.backarrowSendsBackspace = backarrowSendsBackspace
+        t.bracketedPasteMode = bracketedPasteMode
+        t.normalKeyboard = normalKeyboard
+        t.alternateKeyboard = alternateKeyboard
+        t.protocolGlyphs = protocolGlyphs
+        t.userScrolling = userScrolling
+        t.lineFeedMode = lineFeedMode
+        t.smoothScroll = smoothScroll
+        t.installedColors = installedColors
+        t.defaultAnsiColors = defaultAnsiColors
+        t.ansiColors = ansiColors
+        t.cc = cc
+        t.mouseProtocol = mouseProtocol
+        t.mouseMode = mouseMode
+        t.alternateScreenScrollback = alternateScreenScrollback
+        t.alternateScrollMode = alternateScrollMode
+        t.foregroundColor = foregroundColor
+        t.backgroundColor = backgroundColor
+        t.cursorColor = cursorColor
+        t.conformance = conformance
+        t.lastBufferCol = lastBufferCol
+        t.hyperLinkTracking = hyperLinkTracking
+        t.terminalTitle = terminalTitle
+        t.iconTitle = iconTitle
+        t.terminalTitleStack = terminalTitleStack
+        t.terminalIconStack = terminalIconStack
+        t.parser.currentState = parser.currentState
+        t.parser._osc = parser._osc
+        t.parser._apc = parser._apc
+        t.parser._pars = parser._pars
+        t.parser._paramSeparators = parser._paramSeparators
+        t.parser._collect = parser._collect
+        t.kittyGraphicsState.imagesById = kittyGraphicsState.imagesById
+        t.kittyGraphicsState.imageNumbers = kittyGraphicsState.imageNumbers
+        t.kittyGraphicsState.nextImageId = kittyGraphicsState.nextImageId
+        t.kittyGraphicsState.nextPlacementId = kittyGraphicsState.nextPlacementId
+        t.kittyGraphicsState.pending = kittyGraphicsState.pending
+        t.kittyGraphicsState.placementsByKey = kittyGraphicsState.placementsByKey
+        t.kittyGraphicsState.totalImageBytes = kittyGraphicsState.totalImageBytes
+        t.kittyGraphicsState.nextImageAccessTick = kittyGraphicsState.nextImageAccessTick
+        return t
+    }
+
+    private func snapshotBuffer (_ source: Buffer, detached: Bool = false) -> Buffer
     {
         let copy = Buffer(cols: source.cols, rows: source.rows, tabStopWidth: tabStopWidth, scrollback: source.scrollback)
         copy.reflowEnabled = source.reflowEnabled
@@ -5818,7 +5953,8 @@ open class Terminal {
         copy.savedCharset = source.savedCharset
         copy.scrollback = source.scrollback
 
-        copy.copyLinesForSnapshot(from:source)
+        copy.copyLinesForSnapshot(from:source, detached:detached)
+        copy.lastBufferStorage = source.lastBufferStorage
         return copy
     }
 

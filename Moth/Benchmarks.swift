@@ -317,6 +317,17 @@ private final class FeatureBenchmark {
     }
     func setupRenderer() {
         var config = app.config; config.typography.ligatures = true
+        if let name = Self.environment["MOTH_FEATURE_FONT"] {
+            config.fontName = name
+            do {
+                if let json = Self.environment["MOTH_FEATURE_AXES"] {
+                    let axes = try JSONDecoder().decode([String:Double].self,from:Data(json.utf8))
+                    for (tag,value) in axes { config.typography.variations[name+"/"+tag] = value }
+                    report["axes"] = axes
+                }
+                try config.validate()
+            } catch { fail("Invalid benchmark font or variation settings") }
+        }
         let pane = Pane(config:config,start:false)
         let window = NSWindow(contentRect:NSRect(x:80,y:80,width:900,height:540),styleMask:[.titled],backing:.buffered,defer:false)
         window.contentView = pane; window.makeKeyAndOrderFront(nil); pane.layoutSubtreeIfNeeded()

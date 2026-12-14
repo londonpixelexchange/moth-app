@@ -21,9 +21,24 @@ extension CaretView {
         context.clip(to: [bounds])
         context.clear(bounds)
         
+        #if os(macOS)
+        func rounded(_ rect: CGRect) -> CGPath {
+            let radius = min(cornerRadius, min(rect.width,rect.height)/2)
+            return CGPath(roundedRect:rect,cornerWidth:radius,cornerHeight:radius,transform:nil)
+        }
+        #else
+        let thickness: CGFloat = 2
+        #endif
         if !hasFocus {
             context.setStrokeColor(bgColor)
             context.setLineWidth(3)
+            #if os(macOS)
+            if cornerRadius > 0 {
+                context.addPath(rounded(bounds))
+                context.strokePath()
+                return
+            }
+            #endif
             context.stroke(bounds)
             return
         }
@@ -31,13 +46,14 @@ extension CaretView {
         let region: CGRect
         switch style {
         case .blinkBar, .steadyBar:
-            region = CGRect (x: 0, y: 0, width: 2, height: bounds.height)
+            region = CGRect (x: 0, y: 0, width: min(thickness,bounds.width), height: bounds.height)
         case .blinkBlock, .steadyBlock:
             region = bounds
         case .blinkUnderline, .steadyUnderline:
-            region = CGRect (x: 0, y: 0, width: bounds.width, height: 2)
+            region = CGRect (x: 0, y: 0, width: bounds.width, height: min(thickness,bounds.height))
         }
         #if os(macOS)
+        if cornerRadius > 0 { context.addPath(rounded(region)); context.clip() }
         fillPaint(in: context, region: region)
         #else
         context.fill([region])

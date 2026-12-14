@@ -70,6 +70,9 @@ extension TerminalView {
     func bidiLayout(line: BufferLine,cols: Int) -> TerminalBidiLayout? {
         // Fast rejection leaves ordinary ASCII output on the worker path.
         let reader = line.cellReader()
+        // A retained row can precede a viewport resize. Decline that stale
+        // width before scanning the immutable cell snapshot.
+        guard cols >= 0,cols <= reader.columnCount else { return nil }
         var needs = false,col = 0
         while col < cols {
             let cell = reader[col]

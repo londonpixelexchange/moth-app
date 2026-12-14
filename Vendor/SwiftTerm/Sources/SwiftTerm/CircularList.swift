@@ -220,7 +220,7 @@ internal class CircularBufferLineList {
     private var array: [BufferLine?]
     private var startIndex: Int
 
-    func copySnapshot(from source: CircularBufferLineList) {
+    func copySnapshot(from source: CircularBufferLineList, detached: Bool = false) {
         // Empty buffers can retain their backing capacity after a resize.
         // Match the actual ring before copying its physical indices.
         if maxLength != source.maxLength {
@@ -228,7 +228,7 @@ internal class CircularBufferLineList {
         }
         for offset in 0..<source._count {
             let index = source.getCyclicIndex(offset)
-            array[index] = source.array[index]?.snapshot()
+            array[index] = source.array[index].map { detached ? BufferLine(from:$0) : $0.snapshot() }
         }
         startIndex = source.startIndex
         _count = source._count

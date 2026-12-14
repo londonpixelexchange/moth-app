@@ -876,6 +876,7 @@ extension Terminal {
 
     #if !os(Windows)
     private func readKittyFileData(path: String, offset: Int, size: Int, deleteAfterRead: Bool) -> Data? {
+        guard !replayOnly else { return nil }
         guard offset >= 0, size >= 0 else {
             return nil
         }
@@ -950,6 +951,7 @@ extension Terminal {
 
     #if !os(Windows)
     private func readKittySharedMemory(name: String, expectedSize: Int?, offset: Int, size: Int) -> Data? {
+        guard !replayOnly else { return nil }
         guard offset >= 0, size >= 0 else {
             return nil
         }

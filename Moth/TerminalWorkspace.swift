@@ -3,6 +3,7 @@
 // Licensed under GNU GPL version 3 or later. See LICENSE.
 
 import AppKit
+import CoreText
 import SwiftTerm
 import QuartzCore
 import Metal
@@ -22,6 +23,8 @@ final class TerminalSplitView: NSSplitView {
 }
 
 class ShellView: LocalProcessTerminalView {
+    weak var inspector:ProtocolInspector?
+    weak var hud: RenderHUD?
     var session: SessionConnection?
     enum RecoveryPresentation { case restoring, ready, disconnected }
     var recoveryPresentationChanged: ((RecoveryPresentation)->Void)?
@@ -59,10 +62,16 @@ class ShellView: LocalProcessTerminalView {
         let tail = transcoder.decode([],final:true); if !tail.isEmpty { feed(byteArray:tail[...]) }
         transcoder = TerminalTranscoder(id); lastEncodingError = nil; toolTip = nil
     }
+    var diagnosticOutput:((ArraySlice<UInt8>)->Void)?
     override func dataReceived(slice: ArraySlice<UInt8>) {
+        diagnosticOutput?(slice)
+        inspector?.receive(slice,outgoing:false)
+        hud?.received += slice.count
         if MothBenchmark.enabled { MothBenchmark.recordReceivedBytes(slice.count) }
         if transcoder.id == "UTF-8" { super.dataReceived(slice:slice); return }
-        let decoded = transcoder.decode(slice); if !decoded.isEmpty { super.dataReceived(slice:decoded[...]) }
+        let decoded = transcoder.decode(slice)
+        if !decoded.isEmpty { super.dataReceived(slice:decoded[...]) }
+        else if diagnosticOutput != nil { getTerminal().screenChanged?() }
     }
     override func processTerminated(_ source: LocalProcess,exitCode: Int32?) {
         let tail = transcoder.decode([],final:true); if !tail.isEmpty { feed(byteArray:tail[...]) }
@@ -109,6 +118,7 @@ class ShellView: LocalProcessTerminalView {
         }
         if userInputDepth > 0 { MacroRecorder.shared.capture(data,source:self) }
         if !forwardingInput && (userInputDepth > 0 || encodingInputDepth > 0) { userInput?(data) }
+        inspector?.receive(data,outgoing:true)
         if transcoder.id == "UTF-8" { super.send(source:source,data:data); return }
         if userInputDepth > 0 || encodingInputDepth > 0 {
             guard let encoded = transcoder.encode(data) else { lastEncodingError = "This text cannot be represented in \(TerminalTextEncoding.title(transcoder.id)). Choose UTF-8 to send it."; toolTip = lastEncodingError; NSSound.beep(); return }
@@ -353,6 +363,9 @@ class ShellView: LocalProcessTerminalView {
             add("Copy Link",#selector(copyContextLink(_:)),value:link.link); menu.addItem(.separator())
         }
         let definition = definitionTarget(at:convert(event.locationInWindow,from:nil))
+        if let cell = inspectCell(at:convert(event.locationInWindow,from:nil)) {
+            add("Inspect Glyph",#selector(inspectContextGlyph(_:)),value:cell)
+        }
         add("Look Up",#selector(lookUpSelection(_:)),enabled:definition != nil)
         add("Open Manual Page",#selector(openManualSelection(_:)),enabled:definition.flatMap { ManualReference($0.text.string) } != nil)
         menu.addItem(.separator())
@@ -367,6 +380,10 @@ class ShellView: LocalProcessTerminalView {
         add("Move Pane to New Window",#selector(contextDetachPane),enabled:owner != nil)
         add("Close Pane",#selector(contextClosePane),enabled:owner != nil)
         return menu
+    }
+    @objc private func inspectContextGlyph(_ item:NSMenuItem) {
+        guard let cell = item.representedObject as? InspectedCell,let owner = contextOwner?.0 else { return }
+        owner.application.glyphInspector.inspect(cell,features:owner.config.typography.features)
     }
     private var contextOwner: (TerminalWindowController,Workspace,Pane)? {
         guard let pane = superview as? Pane,let controller = window?.windowController as? TerminalWindowController else { return nil }
@@ -476,6 +493,8 @@ final class Pane: NSView, LocalProcessTerminalViewDelegate {
     private var closeCenterX: NSLayoutConstraint!
     private var geometryObservers: [NSObjectProtocol] = []
     private var appliedANSI: [String]?
+    private var appliedForeground: NSColor?
+    private var appliedBackground: NSColor?
     private var appliedHistory: Int?
     private var logDirectory: String?
     private let logSession = UUID().uuidString
@@ -523,6 +542,9 @@ final class Pane: NSView, LocalProcessTerminalViewDelegate {
         registerForDraggedTypes([.fileURL,.mothTab,.mothPane])
         terminal.translatesAutoresizingMaskIntoConstraints = false
         addSubview(terminal)
+        terminal.effectsFillSuperview = true
+        if #available(macOS 14.0, *) { terminal.clipsToBounds = false }
+        terminal.layer?.masksToBounds = false
         closeButton.image = NSImage(systemSymbolName:"xmark",accessibilityDescription:"Close pane")
         closeButton.isBordered = false; closeButton.contentTintColor = .secondaryLabelColor
         closeButton.target = self; closeButton.action = #selector(closeThisPane(_:)); closeButton.toolTip = "Close Pane (⌘W)"; closeButton.isHidden = true
@@ -607,6 +629,46 @@ final class Pane: NSView, LocalProcessTerminalViewDelegate {
         }
     }
     required init?(coder: NSCoder) { fatalError() }
+    private var transitionFonts: [NSFont] = []
+    var onTypefaceFrame:(()->Void)?
+    func prepareProfileTransition(from previous:Configuration,to destination:Configuration) {
+        transitionFonts = destination.typography.morphProfiles && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+            ? FontTypography.transition(from:previous,to:destination) : []
+    }
+    private func displayTypeface(_ font:NSFont) {
+        terminal.font = font
+        // A fixed grid can keep exactly the same bounds at every weight.
+        // Invalidate explicitly even when no resize or PTY output follows.
+        terminal.needsDisplay = true
+        onTypefaceFrame?()
+    }
+    private var morphTimer: Timer?
+    private func applyTypeface(_ target:NSFont) {
+        morphTimer?.invalidate()
+        morphTimer = nil
+        let frames = transitionFonts
+        transitionFonts.removeAll()
+        if frames.isEmpty {
+            if terminal.font.pointSize != target.pointSize || !terminal.font.fontDescriptor.isEqual(target.fontDescriptor)
+                || (CTFontCopyVariation(terminal.font) as NSDictionary?) != (CTFontCopyVariation(target) as NSDictionary?) {
+                displayTypeface(target)
+            }
+            return
+        }
+        let start = CACurrentMediaTime()
+        let timer = Timer(timeInterval:0.02,repeats:true) { [weak self] timer in
+            guard let self,self.morphTimer === timer else { timer.invalidate(); return }
+            let i = Int((CACurrentMediaTime()-start)/0.02)
+            if !frames.indices.contains(i) || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+                timer.invalidate()
+                self.morphTimer = nil
+                self.displayTypeface(target)
+            } else { self.displayTypeface(frames[i]) }
+        }
+        timer.fireDate = Date()
+        morphTimer = timer
+        RunLoop.main.add(timer,forMode:.common)
+    }
     func apply(_ config: Configuration) {
         let (bg, fg, accent) = config.colors
         let shortcut = (config.keybindings["closePane"] ?? "").replacingOccurrences(of:"cmd+",with:"⌘").replacingOccurrences(of:"shift+",with:"⇧").replacingOccurrences(of:"alt+",with:"⌥").replacingOccurrences(of:"ctrl+",with:"⌃").uppercased()
@@ -637,7 +699,12 @@ final class Pane: NSView, LocalProcessTerminalViewDelegate {
         }
         layer?.backgroundColor = NSColor.clear.cgColor
         let transparent = (config.background.style != "solid" || !config.background.paint.colors.isEmpty || config.windowBackgroundOpacity < 1) && !NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency
-        terminal.nativeBackgroundColor = transparent ? bg.withAlphaComponent(0) : bg
+        let background = transparent ? bg.withAlphaComponent(0) : bg
+        // Reapplying unrelated settings must preserve application OSC colours.
+        if appliedBackground != background {
+            terminal.nativeBackgroundColor = background
+            appliedBackground = background
+        }
         terminal.layer?.backgroundColor = terminal.nativeBackgroundColor.cgColor
         let ansi = config.resolvedANSIColors
         if appliedANSI != ansi {
@@ -647,17 +714,32 @@ final class Pane: NSView, LocalProcessTerminalViewDelegate {
             })
             appliedANSI = ansi
         }
-        terminal.nativeForegroundColor = fg
+        if appliedForeground != fg {
+            terminal.nativeForegroundColor = fg
+            appliedForeground = fg
+        }
         terminal.caretColor = config.cursor.paint.resolved(accent)[0]
         terminal.configureCursorPaint(type: config.cursor.paint.type, colors: config.cursor.paint.resolved(accent), angle: config.cursor.paint.angle)
         terminal.caretTextColor = bg
         terminal.selectedTextBackgroundColor = accent.withAlphaComponent(0.25)
-        let desiredFont = FontTypography.font(config)
-        if terminal.font.fontName != desiredFont.fontName || terminal.font.pointSize != desiredFont.pointSize || !terminal.font.fontDescriptor.isEqual(desiredFont.fontDescriptor) {
-            terminal.font = desiredFont
-        }
+        terminal.springCursor = config.cursor.springMotion
+        if terminal.customBlockGlyphs != config.typography.proceduralGlyphs { terminal.customBlockGlyphs = config.typography.proceduralGlyphs }
+        applyTypeface(FontTypography.font(config))
+        terminal.brightenBold = config.typography.brightenBold
+        terminal.faintColour = config.typography.faintColour
+        terminal.configureUnicodeFonts((try? FontTypography.rangeFonts(config)) ?? [])
+        terminal.configureStyleFonts((try? FontTypography.styleFonts(config)) ?? [:])
+        terminal.configureMetrics(pixelAligned:config.typography.pixelAligned,horizontalPadding:config.typography.horizontalPadding,
+                                  verticalPadding:config.typography.verticalPadding,
+                                  baselineShift:config.typography.baselineShift,
+                                  underlineWeight:config.typography.underlineWeight,
+                                  underlineShift:config.typography.underlineShift,
+                                  curlAmplitude:config.typography.curlAmplitude,
+                                  curlCycles:config.typography.curlCycles,
+                                  strikeWeight:config.typography.strikeWeight,
+                                  strikeShift:config.typography.strikeShift)
         terminal.configureTypography(lineHeight:config.typography.lineHeight,characterSpacing:config.typography.characterSpacing,ligatures:config.typography.ligatures,useBold:config.typography.useBold,useItalic:config.typography.useItalic,antialias:config.typography.antialias)
-        terminal.configureCursor(shape: config.cursor.shape, animation: config.cursor.animation, period: config.cursor.period)
+        terminal.configureCursor(shape: config.cursor.shape, animation: config.cursor.animation, period: config.cursor.period, cornerRadius: config.cursor.cornerRadius, thickness: config.cursor.thickness)
         terminal.getTerminal().setAlternateScreenScrollback(config.alternateScreenScrollback)
         terminal.optionAsMetaKey = config.optionAsMeta
         terminal.alwaysRepeatHeldKeys = config.alwaysRepeatHeldKeys
@@ -667,9 +749,49 @@ final class Pane: NSView, LocalProcessTerminalViewDelegate {
         terminalPadding = CGFloat(config.window.padding); updateTerminalPadding()
         terminal.needsDisplay = true
     }
+    private(set) var sessionMap: SessionMap?
+    func toggleMap() {
+        if let sessionMap {
+            sessionMap.removeFromSuperview()
+            self.sessionMap = nil
+        } else {
+            let map = SessionMap()
+            map.source = terminal
+            sessionMap = map
+            addSubview(map)
+            map.translatesAutoresizingMaskIntoConstraints = false
+            NSLayoutConstraint.activate([
+                map.topAnchor.constraint(equalTo:terminal.topAnchor),
+                map.bottomAnchor.constraint(equalTo:terminal.bottomAnchor),
+                map.leadingAnchor.constraint(equalTo:terminal.trailingAnchor,constant:2),
+                map.widthAnchor.constraint(equalToConstant:18)
+            ])
+        }
+        updateTerminalPadding()
+    }
+    func toggleHUD() {
+        if let hud = terminal.hud {
+            hud.removeFromSuperview()
+            terminal.hud = nil
+            terminal.measuresFrames = false
+        } else {
+            let hud = RenderHUD()
+            hud.source = terminal
+            terminal.hud = hud
+            terminal.measuresFrames = true
+            addSubview(hud)
+            hud.translatesAutoresizingMaskIntoConstraints = false
+            NSLayoutConstraint.activate([
+                hud.trailingAnchor.constraint(equalTo:terminal.trailingAnchor,constant:-12),
+                hud.topAnchor.constraint(equalTo:terminal.topAnchor,constant:10),
+                hud.widthAnchor.constraint(equalToConstant:192),hud.heightAnchor.constraint(equalToConstant:178)
+            ])
+            terminal.needsDisplay = true
+        }
+    }
     private func updateTerminalPadding() {
         guard terminalTop != nil else { return }
-        terminalLeading.constant = terminalPadding; terminalTrailing.constant = -terminalPadding
+        terminalLeading.constant = terminalPadding; terminalTrailing.constant = -terminalPadding - (sessionMap == nil ? 0 : 20)
         terminalBottom.constant = -terminalPadding
         terminalTop.constant = closeButton.isHidden ? terminalPadding : max(24,terminalPadding)
         let rows = max(1,terminal.getTerminal().rows)

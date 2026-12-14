@@ -10,6 +10,13 @@ struct MetalRenderGeometry: Equatable {
     let columns: Int
     let pixelWidth: Int
     let pixelHeight: Int
+    var effectBounds: CGRect? = nil
+    var needsInk = false
+    var surface:CGRect { effectBounds ?? bounds }
+    var surfaceWidth:Int { Int(ceil(surface.width*scale)) }
+    var surfaceHeight:Int { Int(ceil(surface.height*scale)) }
+    var gridLeft:Int { Int(((bounds.minX-surface.minX)*scale).rounded()) }
+    var gridTop:Int { Int(((surface.maxY-bounds.maxY)*scale).rounded()) }
 }
 
 struct MetalRenderBackground {
@@ -50,6 +57,11 @@ struct MetalRenderRow {
 }
 
 struct MetalRenderFrame {
+    var effect: TerminalEffect? = nil
+    var pixelAligned = false
+    var horizontalPadding:CGFloat = 0
+    var effectOptions = SIMD4<Float>.zero
+    var linkUnderlines:[CGRect] = []
     let capturedAtNanoseconds: UInt64
     let geometry: MetalRenderGeometry
     let rows: [MetalRenderRow]
@@ -103,6 +115,8 @@ final class MetalRenderFrameCapture {
         let ligatures: Bool
         let bold: Bool
         let italic: Bool
+        let brightenBold: Bool
+        let faintColour: String
         let brightColors: Bool
         let reverseVideo: Bool
         let styleGeneration: UInt64
@@ -265,7 +279,10 @@ final class MetalRenderFrameCapture {
 
     private func raster(_ view: TerminalView,geometry: MetalRenderGeometry,rect: CGRect,sourceRow: Int,
                         bufferOffset: Int,remainingBytes: Int) -> (CGImage,Int)? {
-        let height = max(1,Int(ceil(rect.height*geometry.scale)))
+        // For rows requiring native drawing, pack the scene and ink into
+        // the top and bottom of one texture, charged to the same byte limit.
+        let rowHeight = max(1,Int(ceil(rect.height*geometry.scale)))
+        let height = rowHeight * (geometry.needsInk ? 2 : 1)
         guard let bytes = Self.bitmapByteCount(width:geometry.pixelWidth,height:height,limit:remainingBytes) else { return nil }
         // The bound is established before allocation. makeImage owns a frozen
         // snapshot; no mutable bitmap context/NSGraphicsContext is published.
@@ -274,12 +291,18 @@ final class MetalRenderFrameCapture {
                                       bitmapInfo:CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue) else { return nil }
         bitmapAllocations += 1
         context.clear(CGRect(x:0,y:0,width:geometry.pixelWidth,height:height))
-        context.scaleBy(x:geometry.scale,y:geometry.scale);context.translateBy(x:0,y:-rect.minY)
-        context.clip(to:rect)
-        NSGraphicsContext.saveGraphicsState()
-        NSGraphicsContext.current = NSGraphicsContext(cgContext:context,flipped:false)
-        view.drawTerminalContents(dirtyRect:rect,context:context,bufferOffset:bufferOffset,onlyRow:sourceRow)
-        NSGraphicsContext.restoreGraphicsState()
+        for offset in stride(from:height-rowHeight,through:0,by:-rowHeight) {
+            context.saveGState()
+            context.translateBy(x:0,y:CGFloat(offset))
+            context.scaleBy(x:geometry.scale,y:geometry.scale);context.translateBy(x:0,y:-rect.minY)
+            context.clip(to:rect)
+            NSGraphicsContext.saveGraphicsState()
+            NSGraphicsContext.current = NSGraphicsContext(cgContext:context,flipped:false)
+            view.drawTerminalContents(dirtyRect:rect,context:context,bufferOffset:bufferOffset,onlyRow:sourceRow,
+                                      inkOnly:geometry.needsInk && offset == 0)
+            NSGraphicsContext.restoreGraphicsState()
+            context.restoreGState()
+        }
         guard let image = context.makeImage() else { return nil }
         return (image,bytes)
     }
@@ -316,22 +339,27 @@ final class MetalRenderFrameCapture {
               bounds.width > 0,bounds.height > 0 else { return nil }
         let pixelWidth = ceil(bounds.width*scale),pixelHeight = ceil(bounds.height*scale)
         guard pixelWidth > 0,pixelHeight > 0,pixelWidth <= 16384,pixelHeight <= 16384 else { return nil }
-        let geometry = MetalRenderGeometry(bounds:bounds,frameHeight:view.frame.height,scale:scale,cellDimension:cell,
+        var geometry = MetalRenderGeometry(bounds:bounds,frameHeight:view.frame.height,scale:scale,cellDimension:cell,
                                            columns:view.terminal.displayBuffer.cols,
                                            pixelWidth:Int(pixelWidth),pixelHeight:Int(pixelHeight))
+        if view.terminalEffect != nil,view.effectsFillSuperview,let pane = view.superview {
+            let outer = view.convert(pane.bounds,from:pane)
+            if outer.contains(bounds),outer.width*scale <= 16384,outer.height*scale <= 16384 {
+                geometry.effectBounds = outer
+            }
+        }
+        geometry.needsInk = view.terminalEffect?.usesTextInk == true
         let fg = Self.frozenColor(view.nativeForegroundColor),bg = Self.frozenColor(view.nativeBackgroundColor)
         let next = State(geometry:geometry,fonts:[view.fontSet.normal,view.fontSet.bold,view.fontSet.italic,view.fontSet.boldItalic],
                          foreground:fg,background:bg,selection:Self.frozenColor(view.selectedTextBackgroundColor),
                          appearance:view.effectiveAppearance.name.rawValue,antialias:view.antialiasText,
                          customBlocks:view.customBlockGlyphs,customAntialias:view.antiAliasCustomBlockGlyphs,ligatures:view.usesLigatures,
-                         bold:view.usesBoldFont,italic:view.usesItalicFont,brightColors:view.useBrightColors,reverseVideo:view.terminal.reverseVideo,
+                         bold:view.usesBoldFont,italic:view.usesItalicFont,brightenBold:view.brightenBold,faintColour:view.faintColour,brightColors:view.useBrightColors,reverseVideo:view.terminal.reverseVideo,
                          styleGeneration:view.metalCaptureStyleGeneration)
         guard view.terminal.searchContentVersion == version,view.metalCaptureStyleGeneration == style else { return nil }
         if state != next { invalidate();state = next }
-        let metrics = TerminalDecorationMetrics(scale:scale,cellWidth:cell.width,
-                                                underlinePosition:view.fontSet.underlinePosition(),underlineThickness:view.fontSet.underlineThickness())
-        let descent = CTFontGetDescent(view.fontSet.normal),leading = CTFontGetLeading(view.fontSet.normal)
-        let baselineOffset = ceil(descent+leading)+floor((cell.height-ceil(CTFontGetAscent(view.fontSet.normal)+descent+leading))/2)
+        let metrics = view.decorationMetrics(scale)
+        let baselineOffset = view.textBaseline
         let buffer = view.terminal.displayBuffer
         // Native draws the viewport's complete rows plus its inclusive edge
         // row. Model dimensions can temporarily differ during resize; never
@@ -447,7 +475,8 @@ final class MetalRenderFrameCapture {
                                        selection:selection,blinkVisible:view.textBlinkVisible,graphicsVersion:graphicsVersion,
                                        graphicsRow:graphics ? source:0,content:draft.content))
         }
-        return MetalRenderFrame(capturedAtNanoseconds:capturedAt,geometry:geometry,rows:rows,foreground:Self.rgba(fg),background:Self.rgba(bg),
+        let cursor = SIMD4<Float>(Float(geometry.gridLeft)+Float(buffer.x)*Float(cell.width*geometry.scale),Float(geometry.gridTop)+Float(buffer.y)*Float(cell.height*geometry.scale),view.effectStrength,view.effectDecayActive ? 1 : 0)
+        return MetalRenderFrame(effect:view.terminalEffect,pixelAligned:view.pixelAligned,horizontalPadding:view.horizontalPadding,effectOptions:cursor,linkUnderlines:view.linkUnderlineRects,capturedAtNanoseconds:capturedAt,geometry:geometry,rows:rows,foreground:Self.rgba(fg),background:Self.rgba(bg),
                                 decorationMetrics:metrics,antialias:view.antialiasText,cacheEpoch:cacheEpoch,
                                 estimatedBytes:textBytes+bitmapBytes)
     }

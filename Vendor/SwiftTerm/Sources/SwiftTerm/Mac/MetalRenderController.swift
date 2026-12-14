@@ -327,9 +327,9 @@ final class MetalRenderController {
         }
         let geometry = frame.geometry
         CATransaction.begin();CATransaction.setDisableActions(true)
-        layer.frame = geometry.bounds
+        layer.frame = geometry.surface
         layer.contentsScale = geometry.scale
-        layer.drawableSize = CGSize(width:geometry.pixelWidth,height:geometry.pixelHeight)
+        layer.drawableSize = CGSize(width:geometry.surfaceWidth,height:geometry.surfaceHeight)
         CATransaction.commit()
         let request = Request(frame:frame,capture:captureImage,offscreen:offscreen)
         if captureImage {
