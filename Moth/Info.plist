@@ -20,6 +20,44 @@
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>LSMinimumSystemVersion</key>
 	<string>$(MACOSX_DEPLOYMENT_TARGET)</string>
+	<key>NSAppleEventsUsageDescription</key>
+	<string>Programs you run in Moth may control other apps using Apple events.</string>
+	<key>NSAppleMusicUsageDescription</key>
+	<string>Programs you run in Moth may access your media library.</string>
+	<key>NSAudioCaptureUsageDescription</key>
+	<string>Programs you run in Moth may record audio playing on your Mac.</string>
+	<key>NSBluetoothAlwaysUsageDescription</key>
+	<string>Programs you run in Moth may use Bluetooth.</string>
+	<key>NSCalendarsUsageDescription</key>
+	<string>Programs you run in Moth may read and change calendar events.</string>
+	<key>NSCalendarsFullAccessUsageDescription</key>
+	<string>Programs you run in Moth may read and change calendar events.</string>
+	<key>NSCalendarsWriteOnlyAccessUsageDescription</key>
+	<string>Programs you run in Moth may add events to your calendars.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Programs you run in Moth may capture photos and video with your camera.</string>
+	<key>NSContactsUsageDescription</key>
+	<string>Programs you run in Moth may read and change your contacts.</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Programs you run in Moth may find and connect to devices on your local network.</string>
+	<key>NSLocationUsageDescription</key>
+	<string>Programs you run in Moth may use your current location.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Programs you run in Moth may record audio with your microphone.</string>
+	<key>NSMotionUsageDescription</key>
+	<string>Programs you run in Moth may use motion data from connected devices.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Programs you run in Moth may read and change photos and videos in your photo library.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Programs you run in Moth may save photos and videos to your photo library.</string>
+	<key>NSRemindersUsageDescription</key>
+	<string>Programs you run in Moth may read and change your reminders.</string>
+	<key>NSRemindersFullAccessUsageDescription</key>
+	<string>Programs you run in Moth may read and change your reminders.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Programs you run in Moth may convert speech to text using speech recognition.</string>
+	<key>NSSystemAdministrationUsageDescription</key>
+	<string>Programs you run in Moth may request administrator privileges to make system changes.</string>
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
 	<key>NSAppleScriptEnabled</key>

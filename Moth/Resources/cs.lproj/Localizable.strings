@@ -1179,3 +1179,5 @@
 "Drag selected terminal text into Finder to create a text clipping." = "Přetažením vybraného textu z terminálu do Finderu vytvoříte textový výstřižek.";
 "Holding Command over a tab no longer changes the pointer to a text cursor." = "Když je ukazatel nad kartou, podržením klávesy Command se už nezmění na textový kurzor.";
 "Moth uses less memory for scrollback and redraws less often when the cursor moves or logs scroll." = "Moth používá méně paměti pro historii výstupu a při pohybu kurzoru nebo posouvání výpisů méně často překresluje obrazovku.";
+"Selected text now uses native macOS drag previews." = "Při přetahování vybraného textu se nyní používají nativní náhledy macOS.";
+"Programs can now request Bluetooth access without macOS terminating them because of a missing privacy description." = "Programy nyní mohou požádat o přístup k Bluetooth, aniž by je macOS ukončil kvůli chybějícímu popisu účelu přístupu.";

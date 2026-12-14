@@ -30,6 +30,7 @@ build)
   "CODE_SIGN_IDENTITY=$IDENTITY" ENABLE_HARDENED_RUNTIME=YES CODE_SIGN_INJECT_BASE_ENTITLEMENTS=NO \
   OTHER_CODE_SIGN_FLAGS=--timestamp
  ditto "$ROOT/Build/SignedDerivedData/Build/Products/Release/Moth.app" "$APP"
+ python3 -B "$ROOT/scripts/test-privacy.py" "$APP"
  "$ROOT/scripts/sign-app.sh" "$APP" "$IDENTITY"
  codesign --verify --deep --strict --verbose=2 "$APP"
  codesign -d --verbose=4 "$APP" 2> "$RELEASE/signature.txt"
@@ -38,6 +39,7 @@ build)
  echo "Signed app: $APP"
  ;;
 notarize|package)
+ python3 -B "$ROOT/scripts/test-privacy.py" "$APP"
  PROFILE="${2:-${MOTH_NOTARY_PROFILE:-chipset-notary}}"
  VERSION=$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$APP/Contents/Info.plist")
  BUILD=$(python3 - "$APP/Contents/Resources/BuildIdentity.json" <<'PYBUILD'

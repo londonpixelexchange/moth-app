@@ -1179,3 +1179,5 @@
 "Drag selected terminal text into Finder to create a text clipping." = "Húzd a terminálban kijelölt szöveget a Finderbe szövegkivágás létrehozásához.";
 "Holding Command over a tab no longer changes the pointer to a text cursor." = "Ha a mutató egy lapfül fölött van, a Command billentyűt lenyomva tartva már nem vált szövegkurzorra.";
 "Moth uses less memory for scrollback and redraws less often when the cursor moves or logs scroll." = "A Moth kevesebb memóriát használ a visszagörgethető előzményekhez, és ritkábban rajzolja újra a képernyőt a kurzor mozgatásakor vagy a naplók görgetésekor.";
+"Selected text now uses native macOS drag previews." = "A kijelölt szöveg húzásakor mostantól a macOS saját előnézete jelenik meg.";
+"Programs can now request Bluetooth access without macOS terminating them because of a missing privacy description." = "A programok mostantól kérhetnek Bluetooth-hozzáférést anélkül, hogy a macOS a használat céljának hiányzó leírása miatt leállítaná őket.";
