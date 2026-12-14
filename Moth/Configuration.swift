@@ -286,8 +286,8 @@ struct Configuration: Codable {
         }
     }
     static let keyboardSoundOptions: [(id:String,title:String,symbol:String)] = [
-        ("drip","Drips","drop"),("tink","Tinks","sparkles"),("wood","Wood","leaf"),("notes","Soft Keys","pianokeys"),
-        ("glass","Glass","wineglass"),("pluck","Pluck","guitars"),("bells","Bells","bell"),("marimba","Marimba","square.grid.2x2")
+        ("drip",localized("Drips"),"drop"),("tink",localized("Tinks"),"sparkles"),("wood",localized("Wood"),"leaf"),("notes",localized("Soft Keys"),"pianokeys"),
+        ("glass",localized("Glass"),"wineglass"),("pluck",localized("Pluck"),"guitars"),("bells",localized("Bells"),"bell"),("marimba",localized("Marimba"),"square.grid.2x2")
     ]
     static let keyboardSoundStyles = keyboardSoundOptions.map(\.id)
     static let musicalPatterns = ["ascending","descending","random","arpeggiating"]
@@ -396,7 +396,7 @@ struct Configuration: Codable {
     }
     static let darkMothANSI = ["252B36","FF8386","83C35D","D3A813","86ACFF","DD8BE2","13C7C0","D3D8E2","727D90","FFC0BF","AFE592","F2CF6E","BED3FE","FAB8FE","5DECE4","F7F5EF"]
     static let lightMothANSI = ["1F2631","972430","336407","695200","2B4EA7","7C2F82","0A625E","656B76","838994","82031E","275003","534104","183897","6A1571","054E4B","414854"]
-    // GitHub VS Code colourblind themes, using its pinned @primer/primitives 7.10.0 tokens.
+    // GitHub VS Code Colorblind themes, using its pinned @primer/primitives 7.10.0 tokens.
     // Source and MIT licences are included in THIRD-PARTY-NOTICES.
     static let githubDarkColorblindANSI = ["484F58","EC8E2C","58A6FF","D29922","58A6FF","BC8CFF","39C5CF","B1BAC4","6E7681","FDAC54","79C0FF","E3B341","79C0FF","D2A8FF","56D4DD","FFFFFF"]
     static let githubLightColorblindANSI = ["24292F","B35900","0550AE","4D2D00","0969DA","8250DF","1B7C83","6E7781","57606A","8A4600","0969DA","633C01","218BFF","A475F9","3192AA","8C959F"]
@@ -426,7 +426,7 @@ struct Configuration: Codable {
         Theme(name:"tideline",background:0xEAF3F0,foreground:0x205D58,accent:0x396F79,light:true,ansiColors:["1F2631","8C2C33","316106","655008","2E4D99","753479","095F5B","656B76","838994","7A1020","254D02","503F03","1C3989","631D68","034C48","414854"])
     ]
     static func themeTitle(_ name: String) -> String {
-        ["github-dark-colorblind":"GitHub Dark Colourblind","github-light-colorblind":"GitHub Light Colourblind","system":"System","moth-dark":"Moth Dark","moth-light":"Moth Light","fire": "Ember", "dusk": "Afterglow", "snow": "Porcelain", "abyss": "Deepwater", "eclipse": "Obsidian", "wraith": "Lichen"][name] ?? name.capitalized
+        ["github-dark-colorblind":"GitHub Dark Colorblind","github-light-colorblind":"GitHub Light Colorblind","system":localized("System"),"moth-dark":"Moth Dark","moth-light":"Moth Light","fire": "Ember", "dusk": "Afterglow", "snow": "Porcelain", "abyss": "Deepwater", "eclipse": "Obsidian", "wraith": "Lichen"][name] ?? name.capitalized
     }
     static var themeNames: [String] { themes.map(\.name) }
     static var systemIsDark: Bool { NSApp.effectiveAppearance.bestMatch(from:[.aqua,.darkAqua]) == .darkAqua }
@@ -438,8 +438,8 @@ struct Configuration: Codable {
     static let defaultANSIColors = ["000000","C23621","25BC24","ADAD27","492EE1","D338D3","33BBC8","CBCCCD","818383","FC391F","31E722","EAEC23","5833FF","F935F8","14F0F0","E9EBEB"]
     static let ansiPresets: [(String,[String])] = [
         ("Moth Classic",defaultANSIColors),
-        ("GitHub Dark Colourblind",githubDarkColorblindANSI),
-        ("GitHub Light Colourblind",githubLightColorblindANSI),
+        (themeTitle("github-dark-colorblind"),githubDarkColorblindANSI),
+        (themeTitle("github-light-colorblind"),githubLightColorblindANSI),
         ("Lavender Haze",["252635","E8A5AE","B6D5BA","E9D7A5","ACBFE7","D4B2DF","9ED6D2","E0DFE8","77758A","F7C5CD","D0E8D2","F5E8C4","CAD7F7","E8CFF0","C3EEEA","FAF8FF"]),
         ("Sea Glass",["20302F","E7AAA2","ADD2B5","E5D5A9","A6C8DB","CDB9DA","9BD1C7","DCE6E1","70857E","F5CBC4","C9E5CD","F6E8CA","C5DFED","E3D3ED","C0E9DF","F4FCF7"]),
         ("Rose Ash",["302831","DEA1AE","B7C9B0","DDCAA5","ADBBD3","CEACCD","ABCBC9","E3DBDE","857683","F2C1CE","D3E0CC","F1E3C5","CED8EA","E4C9E4","CEE5E0","FFF6FA"])
@@ -582,34 +582,34 @@ struct Configuration: Codable {
     static func load(from url: URL = Configuration.url) throws -> Configuration {
         guard FileManager.default.fileExists(atPath: url.path) else { return Configuration() }
         let data = try Data(contentsOf: url)
-        guard data.count <= 65536 else { throw invalid("Configuration is larger than 64 KB.") }
-        guard let text = String(data: data, encoding: .utf8) else { throw invalid("TOML configuration must be UTF-8.") }
+        guard data.count <= 65536 else { throw invalid(localized("Configuration is larger than 64 KB.")) }
+        guard let text = String(data: data, encoding: .utf8) else { throw invalid(localized("TOML configuration must be UTF-8.")) }
         let table = try TOMLDocument.parse(text)
         let config = try TOMLDecoder().decode(Configuration.self, from: table)
         try config.validate()
         return config
     }
     func validate() throws {
-        guard ["off","definition","manual"].contains(lookup.forceClickAction),["popover","window"].contains(lookup.manualPresentation) else { throw Self.invalid("Choose a valid force-click action and manual-page presentation.") }
+        guard ["off","definition","manual"].contains(lookup.forceClickAction),["popover","window"].contains(lookup.manualPresentation) else { throw Self.invalid(localized("Choose a valid force-click action and manual-page presentation.")) }
         for path in [advanced.workingDirectory,advanced.logDirectory] where !path.isEmpty {
             var directory: ObjCBool = false
-            guard path.hasPrefix("/"), FileManager.default.fileExists(atPath:path,isDirectory:&directory),directory.boolValue else { throw Self.invalid("Advanced directories must be existing absolute folder paths, or empty for defaults.") }
+            guard path.hasPrefix("/"), FileManager.default.fileExists(atPath:path,isDirectory:&directory),directory.boolValue else { throw Self.invalid(localized("Advanced directories must be existing absolute folder paths, or empty for defaults.")) }
         }
-        guard advanced.environment.count <= 128,advanced.environment.allSatisfy({ key,value in !key.isEmpty && !key.contains("=") && !key.contains("\0") && !value.contains("\0") }),advanced.environment.reduce(0,{$0+$1.key.utf8.count+$1.value.utf8.count}) <= 8192 else { throw Self.invalid("Environment overrides must be valid NAME=value entries, up to 8 KB in total.") }
-        guard macros.count <= 64, macros.reduce(0,{$0+$1.key.utf8.count+$1.value.text.utf8.count+$1.value.keys.reduce(0,{$0+$1.utf8.count})}) <= 32768 else { throw Self.invalid("Use up to 64 macros and 32 KB of macro text/keys in total.") }
+        guard advanced.environment.count <= 128,advanced.environment.allSatisfy({ key,value in !key.isEmpty && !key.contains("=") && !key.contains("\0") && !value.contains("\0") }),advanced.environment.reduce(0,{$0+$1.key.utf8.count+$1.value.utf8.count}) <= 8192 else { throw Self.invalid(localized("Environment overrides must be valid NAME=value entries, up to 8 KB in total.")) }
+        guard macros.count <= 64, macros.reduce(0,{$0+$1.key.utf8.count+$1.value.text.utf8.count+$1.value.keys.reduce(0,{$0+$1.utf8.count})}) <= 32768 else { throw Self.invalid(localized("Use up to 64 macros and 32 KB of macro text/keys in total.")) }
         for (name,macro) in macros {
-            guard !name.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty,name.count <= 64,!name.unicodeScalars.contains(where:{$0.value < 32}),macro.text.utf8.count <= 8192,macro.keys.count <= 512,macro.keys.count == macro.delays.count,macro.delays.allSatisfy({$0.isFinite && (0...5).contains($0)}),macro.delays.reduce(0,+) <= 120,macro.text.isEmpty || macro.keys.isEmpty else { throw Self.invalid("Macro ‘\(name)’ needs a name, either text or recorded keys, and matching delays (0–5 seconds, 120 seconds total).") }
+            guard !name.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty,name.count <= 64,!name.unicodeScalars.contains(where:{$0.value < 32}),macro.text.utf8.count <= 8192,macro.keys.count <= 512,macro.keys.count == macro.delays.count,macro.delays.allSatisfy({$0.isFinite && (0...5).contains($0)}),macro.delays.reduce(0,+) <= 120,macro.text.isEmpty || macro.keys.isEmpty else { throw Self.invalid(localized("Macro ‘{0}’ needs a name, either text or recorded keys, and matching delays (0–5 seconds, 120 seconds total).", values: ["\(name)"])) }
         }
 
-        guard (Self.keyboardSoundStyles+["custom"]).contains(keyboardSound.style), (0...1).contains(keyboardSound.volume), (0...1).contains(keyboardSound.reverb), Self.musicalPatterns.contains(keyboardSound.pattern), Self.musicalKeys.contains(keyboardSound.key), Self.musicalModes.contains(where: { $0.0 == keyboardSound.mode }) else { throw Self.invalid("Keyboard sound: choose a built-in style; volume/reverb 0–1; ascending, descending, random or arpeggiating pattern; musical key C–B (use # for sharps), and a diatonic mode such as lydian or locrian.") }
+        guard (Self.keyboardSoundStyles+["custom"]).contains(keyboardSound.style), (0...1).contains(keyboardSound.volume), (0...1).contains(keyboardSound.reverb), Self.musicalPatterns.contains(keyboardSound.pattern), Self.musicalKeys.contains(keyboardSound.key), Self.musicalModes.contains(where: { $0.0 == keyboardSound.mode }) else { throw Self.invalid(localized("Keyboard sound: choose a built-in style; volume/reverb 0–1; ascending, descending, random or arpeggiating pattern; musical key C–B (use # for sharps), and a diatonic mode such as lydian or locrian.")) }
 
-        guard keyboardSound.files.count <= 16, keyboardSound.files.allSatisfy({ $0.hasPrefix("/") && !$0.contains("\0") }) else { throw Self.invalid("Use up to 16 absolute audio-file paths for keyboard sounds.") }
+        guard keyboardSound.files.count <= 16, keyboardSound.files.allSatisfy({ $0.hasPrefix("/") && !$0.contains("\0") }) else { throw Self.invalid(localized("Use up to 16 absolute audio-file paths for keyboard sounds.")) }
         if keyboardSound.style == "custom" {
-            guard !keyboardSound.files.isEmpty else { throw Self.invalid("Choose at least one custom keyboard sound file.") }
+            guard !keyboardSound.files.isEmpty else { throw Self.invalid(localized("Choose at least one custom keyboard sound file.")) }
             for path in keyboardSound.files { _ = try KeyboardSoundPlayer.audioFile(path) }
         }
-        guard (ansiColors.isEmpty || ansiColors.count == 16), ansiColors.allSatisfy(Self.validHex) else { throw Self.invalid("ANSI colours must contain 16 six-digit colours (normal 0–7, then bright 8–15), or [] for defaults.") }
-        guard window.borderPaint.valid, background.paint.valid, cursor.paint.valid else { throw Self.invalid("Paint type: solid or linear. Use 2–6 six-digit colours for gradients, or an empty list to inherit; angle: 0–360 degrees.") }
+        guard (ansiColors.isEmpty || ansiColors.count == 16), ansiColors.allSatisfy(Self.validHex) else { throw Self.invalid(localized("ANSI colours must contain 16 six-digit colours (normal 0–7, then bright 8–15), or [] for defaults.")) }
+        guard window.borderPaint.valid, background.paint.valid, cursor.paint.valid else { throw Self.invalid(localized("Paint type: solid or linear. Use 2–6 six-digit colours for gradients, or an empty list to inherit; angle: 0–360 degrees.")) }
         guard (0...6).contains(typography.horizontalPadding),
               (0...8).contains(typography.verticalPadding),
               (-8...8).contains(typography.baselineShift),
@@ -619,68 +619,68 @@ struct Configuration: Codable {
               (1...4).contains(typography.curlCycles),
               (0.5...4).contains(typography.strikeWeight),
               (-6...6).contains(typography.strikeShift),typography.curlCycles.rounded() == typography.curlCycles else {
-            throw Self.invalid("Check the cell padding, baseline and decoration settings.")
+            throw Self.invalid(localized("Check the cell padding, baseline and decoration settings."))
         }
         guard (1...2).contains(typography.lineHeight), (0...6).contains(typography.characterSpacing), typography.features.count <= 128,
               typography.features.allSatisfy({ $0.key.utf8.count == 4 && $0.key.utf8.allSatisfy { (32...126).contains($0) } && (0...99).contains($0.value) }) else {
-            throw Self.invalid("Typography: line height 1–2, character spacing 0–6 pt, and four-character OpenType tags with values 0–99.")
+            throw Self.invalid(localized("Typography: line height 1–2, character spacing 0–6 pt, and four-character OpenType tags with values 0–99."))
         }
-        guard TerminalTextEncoding.choices.contains(where: { $0.id == textEncoding }),!enabledEncodings.isEmpty,Set(enabledEncodings).count == enabledEncodings.count,enabledEncodings.allSatisfy({ id in TerminalTextEncoding.choices.contains { $0.id == id } }) else { throw Self.invalid("Choose a supported text encoding and enable at least one encoding for the menus.") }
-        guard defaultProfileID.isEmpty || UUID(uuidString:defaultProfileID) != nil else { throw Self.invalid("Default profile must be empty or a valid profile ID.") }
-        guard (0.2...1).contains(dropDown.height), Configuration.shortcut(dropDown.shortcut) != nil else { throw Self.invalid("Drop-down height must be 0.2–1, with a Command shortcut.") }
+        guard TerminalTextEncoding.choices.contains(where: { $0.id == textEncoding }),!enabledEncodings.isEmpty,Set(enabledEncodings).count == enabledEncodings.count,enabledEncodings.allSatisfy({ id in TerminalTextEncoding.choices.contains { $0.id == id } }) else { throw Self.invalid(localized("Choose a supported text encoding and enable at least one encoding for the menus.")) }
+        guard defaultProfileID.isEmpty || UUID(uuidString:defaultProfileID) != nil else { throw Self.invalid(localized("Default profile must be empty or a valid profile ID.")) }
+        guard (0.2...1).contains(dropDown.height), Configuration.shortcut(dropDown.shortcut) != nil else { throw Self.invalid(localized("Drop-down height must be 0.2–1, with a Command shortcut.")) }
         guard palette?.valid != false, (9...32).contains(fontSize), (0...100000).contains(scrollback), Self.themeNames.contains(theme), FileManager.default.isExecutableFile(atPath: shell), NSFont(name: fontName, size: fontSize) != nil else {
-            throw Self.invalid("Check the theme, font, font size (9–32), history limit (0–100000), and executable shell path.")
+            throw Self.invalid(localized("Check the theme, font, font size (9–32), history limit (0–100000), and executable shell path."))
         }
         guard ["dim","opacity","unchanged"].contains(typography.faintColour) else {
-            throw Self.invalid("Choose dim, opacity or unchanged for faint text.")
+            throw Self.invalid(localized("Choose dim, opacity or unchanged for faint text."))
         }
         _ = try FontTypography.rangeFonts(self)
         guard typography.fallbackFonts.count <= 12,Set(typography.fallbackFonts).count == typography.fallbackFonts.count,
               typography.fallbackFonts.allSatisfy({ !$0.isEmpty && $0.utf8.count <= 255 && NSFont(name:$0,size:fontSize) != nil }) else {
-            throw Self.invalid("Choose up to twelve installed fallback fonts by PostScript name without duplicates.")
+            throw Self.invalid(localized("Choose up to twelve installed fallback fonts by PostScript name without duplicates."))
         }
         if !typography.variations.isEmpty || typography.opticalSizing {
             guard typography.variations.count <= 256, typography.variations.allSatisfy({ key,value in
                 let bytes = key.utf8
                 return value.isFinite && (6...260).contains(bytes.count) && bytes.suffix(5).first == 47
                     && bytes.suffix(4).allSatisfy { (32...126).contains($0) }
-            }) else { throw Self.invalid("Use at most 256 finite font coordinates keyed by font name and axis tag.") }
+            }) else { throw Self.invalid(localized("Use at most 256 finite font coordinates keyed by font name and axis tag.")) }
             _ = try FontTypography.resolvedFont(self)
             _ = try FontTypography.styleFonts(self)
         }
-        guard window.padding.isFinite,(0...64).contains(window.padding) else { throw Self.invalid("Window padding must be between 0 and 64 points. Zero removes terminal padding.") }
+        guard window.padding.isFinite,(0...64).contains(window.padding) else { throw Self.invalid(localized("Window padding must be between 0 and 64 points. Zero removes terminal padding.")) }
         guard ["bottom","titlebar"].contains(window.chromePosition),Self.validHex(window.borderColor), (0...6).contains(window.borderWidth), (0...1).contains(window.opacity), (0...1).contains(window.frostIntensity), (0...1).contains(window.liquidGlassIntensity), (0...1).contains(window.glassTintStrength), Self.validHex(window.glassTintColor), Self.backgroundStyles.contains(background.style), (background.effectColors.isEmpty || (2...6).contains(background.effectColors.count)), background.effectColors.allSatisfy(Self.validHex), (2...6).contains(background.colors.count), background.colors.allSatisfy(Self.validHex), (0...1).contains(background.intensity), (0.05...3).contains(background.speed) else {
-            throw Self.invalid("Check the window border and background settings. Window opacity must be 0–1. Colours need six hexadecimal digits, without #.")
+            throw Self.invalid(localized("Check the window border and background settings. Window opacity must be 0–1. Colours need six hexadecimal digits, without #."))
         }
         guard background.effectOpacities.isEmpty || (background.effectOpacities.count == background.resolvedColors.count && background.effectOpacities.allSatisfy({ $0.isFinite && (0...1).contains($0) })) else {
-            throw Self.invalid("Dynamic colour opacities must match the colour count and be between 0 and 1.")
+            throw Self.invalid(localized("Dynamic colour opacities must match the colour count and be between 0 and 1."))
         }
-        guard ["fill","fit"].contains(background.imageScale),(0...1).contains(background.imageOpacity),background.imagePath.utf8.count <= 4096,!background.imagePath.contains("\0") else { throw Self.invalid("Background image: use fit or fill, strength 0–1 and a local file path.") }
+        guard ["fill","fit"].contains(background.imageScale),(0...1).contains(background.imageOpacity),background.imagePath.utf8.count <= 4096,!background.imagePath.contains("\0") else { throw Self.invalid(localized("Background image: use fit or fill, strength 0–1 and a local file path.")) }
         guard (0...16).contains(cursor.cornerRadius), (0.5...8).contains(cursor.thickness) else {
-            throw Self.invalid("Cursor radius must be 0–16 points and thickness 0.5–8 points.")
+            throw Self.invalid(localized("Cursor radius must be 0–16 points and thickness 0.5–8 points."))
         }
         guard ["block", "underline", "bar"].contains(cursor.shape), ["blink", "breathe", "noblink"].contains(cursor.animation), (0.2...5).contains(cursor.period) else {
-            throw Self.invalid("Cursor shape: block, underline, or bar. Animation: blink, breathe, or noblink. Period: 0.2–5 seconds.")
+            throw Self.invalid(localized("Cursor shape: block, underline, or bar. Animation: blink, breathe, or noblink. Period: 0.2–5 seconds."))
         }
         guard ["off","visual","sound","both"].contains(bell.mode), Self.bellStyles.contains(bell.style), (0...1).contains(bell.intensity), (1...12).contains(bell.thickness), (0...1).contains(bell.volume), (0.08...1).contains(bell.duration), bell.color.isEmpty || Self.validHex(bell.color),
               BellSounds.sound(for:bell.sound) != nil else {
-            throw Self.invalid("Bell mode: off, visual, sound, or both. Style: border, flash, or window-border; intensity 0–1; thickness 1–12 points. Use a macOS sound name, a bundled Moth sound, or an absolute audio file path, volume 0–1, duration 0.08–1 seconds, and an optional six-digit colour.")
+            throw Self.invalid(localized("Bell mode: off, visual, sound, or both. Style: border, flash, or window-border; intensity 0–1; thickness 1–12 points. Use a macOS sound name, a bundled Moth sound, or an absolute audio file path, volume 0–1, duration 0.08–1 seconds, and an optional six-digit colour."))
         }
         guard closeConfirmation.ignorePrograms.count <= 128, closeConfirmation.ignorePrograms.allSatisfy({ !$0.isEmpty && !$0.contains("*") && !$0.contains("?") && (!$0.contains("/") || $0.hasPrefix("/")) && !$0.unicodeScalars.contains(where: { $0.value < 32 }) }) else {
-            throw Self.invalid("Close confirmation exceptions must be exact program names or absolute executable paths, without wildcards.")
+            throw Self.invalid(localized("Close confirmation exceptions must be exact program names or absolute executable paths, without wildcards."))
         }
         var shortcuts = Set<String>()
         for (action, binding) in keybindings {
-            guard Self.actions.contains(action) else { throw Self.invalid("Unknown shortcut action: \(action)") }
+            guard Self.actions.contains(action) else { throw Self.invalid(localized("Unknown shortcut action: {0}", values: ["\(action)"])) }
             if binding.isEmpty { continue }
-            guard let shortcut = Self.shortcut(binding) else { throw Self.invalid("Invalid shortcut: \(action) = \(binding)") }
+            guard let shortcut = Self.shortcut(binding) else { throw Self.invalid(localized("Invalid shortcut: {0} = {1}", values: ["\(action)", "\(binding)"])) }
             let normalized = "\(shortcut.1.rawValue):\(shortcut.0)"
-            guard shortcuts.insert(normalized).inserted else { throw Self.invalid("Shortcuts must be unique.") }
+            guard shortcuts.insert(normalized).inserted else { throw Self.invalid(localized("Shortcuts must be unique.")) }
         }
         let reserved = ["cmd+,","cmd+q","cmd+h","cmd+m","cmd+c","cmd+v","cmd+a","cmd+f","cmd+g","cmd+shift+g","cmd+s","cmd+p","cmd+shift+p","cmd+ctrl+f","cmd++","cmd+-"]
         for binding in reserved { if let key = Self.shortcut(binding) { shortcuts.insert("\(key.1.rawValue):\(key.0)") } }
         for (name,macro) in macros where !macro.shortcut.isEmpty {
-            guard let key = Self.shortcut(macro.shortcut),shortcuts.insert("\(key.1.rawValue):\(key.0)").inserted else { throw Self.invalid("Macro ‘\(name)’ has an invalid, duplicate or reserved shortcut.") }
+            guard let key = Self.shortcut(macro.shortcut),shortcuts.insert("\(key.1.rawValue):\(key.0)").inserted else { throw Self.invalid(localized("Macro ‘{0}’ has an invalid, duplicate or reserved shortcut.", values: ["\(name)"])) }
         }
     }
     static func invalid(_ text: String) -> Error { NSError(domain: "Moth", code: 1, userInfo: [NSLocalizedDescriptionKey: text]) }
@@ -882,10 +882,10 @@ enum FontTypography {
         return tags.sorted()
     }
     static func label(_ tag: String) -> String {
-        let names = ["zero":"Slashed zero","calt":"Contextual alternates","liga":"Standard ligatures","dlig":"Discretionary ligatures","hlig":"Historical ligatures","salt":"Stylistic alternates","aalt":"All alternates","case":"Case-sensitive forms","cpsp":"Capital spacing","frac":"Fractions","ordn":"Ordinals","tnum":"Tabular numbers","pnum":"Proportional numbers","lnum":"Lining numbers","onum":"Old-style numbers","kern":"Kerning","locl":"Localised forms"]
+        let names = ["zero":localized("Slashed zero"),"calt":localized("Contextual alternates"),"liga":localized("Standard ligatures"),"dlig":localized("Discretionary ligatures"),"hlig":localized("Historical ligatures"),"salt":localized("Stylistic alternates"),"aalt":localized("All alternates"),"case":localized("Case-sensitive forms"),"cpsp":localized("Capital spacing"),"frac":localized("Fractions"),"ordn":localized("Ordinals"),"tnum":localized("Tabular numbers"),"pnum":localized("Proportional numbers"),"lnum":localized("Lining numbers"),"onum":localized("Old-style numbers"),"kern":localized("Kerning"),"locl":localized("Localised forms")]
         if let name = names[tag] { return name }
-        if tag.hasPrefix("ss"),let n = Int(tag.suffix(2)) { return "Stylistic set \(n)" }
-        if tag.hasPrefix("cv"),let n = Int(tag.suffix(2)) { return "Character variant \(n)" }
+        if tag.hasPrefix("ss"),let n = Int(tag.suffix(2)) { return localized("Stylistic set {0}", values: ["\(n)"]) }
+        if tag.hasPrefix("cv"),let n = Int(tag.suffix(2)) { return localized("Character variant {0}", values: ["\(n)"]) }
         return tag
     }
     struct Axis {
@@ -970,7 +970,7 @@ enum FontTypography {
     static func rangeFonts(_ c:Configuration) throws -> [(ClosedRange<UInt32>,NSFont)] {
         let input = c.typography.unicodeFonts.trimmingCharacters(in:.whitespacesAndNewlines)
         guard !input.isEmpty else { return [] }
-        let invalid = Configuration.invalid("Use up to 32 non-overlapping Unicode ranges and installed PostScript names, for example U+2190-21FF=Menlo-Regular.")
+        let invalid = Configuration.invalid(localized("Use up to 32 non-overlapping Unicode ranges and installed PostScript names, for example U+2190-21FF=Menlo-Regular."))
         guard input.utf8.count <= 8192 else { throw invalid }
         var rules:[(ClosedRange<UInt32>,NSFont)] = []
         for item in input.components(separatedBy:",") {
@@ -998,7 +998,7 @@ enum FontTypography {
             let path = String(key.dropFirst(prefix.count))
             if path.utf8.count == 4 { continue }
             guard let style = styles.first(where:{ path.hasPrefix($0+"/") && path.utf8.count == $0.utf8.count+5 }) else {
-                throw Configuration.invalid("Unknown typography style or variation axis.")
+                throw Configuration.invalid(localized("Unknown typography style or variation axis."))
             }
             stylesUsed.insert(style)
         }
@@ -1023,13 +1023,13 @@ enum FontTypography {
         for (name,value) in selected {
             let tag = String(name.dropFirst(prefix.count))
             guard let axis = axes.first(where:{ $0.tag == tag }), axis.range.contains(value) else {
-                throw Configuration.invalid("The selected font does not support \(tag) at \(value).")
+                throw Configuration.invalid(localized("The selected font does not support {0} at {1}.", values: ["\(tag)", "\(value)"]))
             }
             coordinates[axis.id] = NSNumber(value:value)
         }
         let descriptor = base.fontDescriptor.addingAttributes([.variation:coordinates])
         guard let font = NSFont(descriptor:descriptor,size:base.pointSize), preservesGrid(base,font) else {
-            throw Configuration.invalid("These font coordinates change the terminal grid. Choose a different value.")
+            throw Configuration.invalid(localized("These font coordinates change the terminal grid. Choose a different value."))
         }
         instances.setObject(font,forKey:key)
         return font

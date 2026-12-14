@@ -20,7 +20,7 @@ struct TypePreset:Codable {
         guard version == 1,!fontName.isEmpty,fontName.utf8.count <= 255,
               typography.variations.keys.allSatisfy({ $0.hasPrefix(fontName+"/") }),
               NSFont(name:fontName,size:14) != nil else {
-            throw Configuration.invalid("Check the typography preset version and install its font before applying it.")
+            throw Configuration.invalid(localized("Check the typography preset version and install its font before applying it."))
         }
         var c = base
         c.fontName = fontName
@@ -45,9 +45,9 @@ struct MetalPreset:Codable {
         source = TerminalEffect.Preset(rawValue:name) == nil ? effect.fragmentBody : nil
     }
     func makeEffect(allowSource:Bool) throws -> TerminalEffect {
-        guard version == 1,(0...1).contains(strength) else { throw Configuration.invalid("Invalid effect strength or preset version.") }
+        guard version == 1,(0...1).contains(strength) else { throw Configuration.invalid(localized("Invalid effect strength or preset version.")) }
         if let preset = TerminalEffect.Preset(rawValue:name),source == nil { return try TerminalEffect(preset) }
-        guard name == "Local shader",let source,allowSource else { throw Configuration.invalid("Unsupported or unapproved shader.") }
+        guard name == "Local shader",let source,allowSource else { throw Configuration.invalid(localized("Unsupported or unapproved shader.")) }
         return try TerminalEffect(name:name,body:source)
     }
 }
@@ -66,7 +66,7 @@ extension App {
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [.json]
         guard panel.runModal() == .OK,let url = panel.url else { return nil }
-        let invalid = Configuration.invalid("Choose a JSON preset of up to 512 KiB.")
+        let invalid = Configuration.invalid(localized("Choose a JSON preset of up to 512 KiB."))
         guard try url.resourceValues(forKeys:[.isRegularFileKey]).isRegularFile == true else { throw invalid }
         let file = try FileHandle(forReadingFrom:url)
         defer { try? file.close() }
@@ -83,14 +83,14 @@ extension App {
             let target = active
             let c = try preset.applying(to:target?.baseConfiguration ?? config)
             let alert = NSAlert()
-            alert.messageText = "Apply typography to \(target?.profileSnapshot?.name ?? "Default")?"
-            alert.informativeText = "\(c.fontName) · \(c.fontSize) pt\nThis replaces the profile’s type settings and saves the change."
+            alert.messageText = localized("Apply typography to {0}?", values: ["\(target?.profileSnapshot?.name ?? "Default")"])
+            alert.informativeText = localized("{0} · {1} pt\nThis replaces the profile’s type settings and saves the change.", values: ["\(c.fontName)", "\(c.fontSize)"])
             let sample = NSTextField(labelWithString:"Aa 0O 1Il  →  !=  <=  { Moth }")
             sample.font = FontTypography.font(c)
             sample.sizeToFit()
             alert.accessoryView = sample
-            alert.addButton(withTitle:"Apply and Save")
-            alert.addButton(withTitle:"Cancel")
+            alert.addButton(withTitle:localized("Apply and Save"))
+            alert.addButton(withTitle:localized("Cancel"))
             guard alert.runModal() == .alertFirstButtonReturn,active === target else { return }
             target?.zoomFontSize = nil
             changeActiveSettings {
@@ -112,10 +112,10 @@ extension App {
             var approved = false
             if preset.source != nil {
                 let alert = NSAlert()
-                alert.messageText = "Run a custom Metal shader?"
-                alert.informativeText = "This preset contains code that will run on the GPU. Only load presets from a source you trust."
-                alert.addButton(withTitle:"Cancel")
-                alert.addButton(withTitle:"Compile and Apply")
+                alert.messageText = localized("Run a custom Metal shader?")
+                alert.informativeText = localized("This preset contains code that will run on the GPU. Only load presets from a source you trust.")
+                alert.addButton(withTitle:localized("Cancel"))
+                alert.addButton(withTitle:localized("Compile and Apply"))
                 guard alert.runModal() == .alertSecondButtonReturn else { return }
                 approved = true
             }

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.34.0
+
+### Added
+
+- Moth now supports 14 languages. The Find bar, Settings sidebar and command history adapt to longer labels.
+
 ## 0.33.0
 
 ### Added

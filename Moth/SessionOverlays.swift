@@ -19,8 +19,8 @@ final class SessionMap: NSView {
     override func viewDidMoveToWindow() {
         timer?.invalidate()
         guard window != nil else { return }
-        toolTip = "Prompt · grey    Command · blue    Failed · red    Find · yellow"
-        setAccessibilityLabel("Scrollback overview")
+        toolTip = localized("Prompt · grey    Command · blue    Failed · red    Find · yellow")
+        setAccessibilityLabel(localized("Scrollback overview"))
         let t = Timer(timeInterval:0.12,repeats:true) { [weak self] _ in
             guard let self,let term = self.source?.getTerminal() else { return }
             let next = [term.historyRows,term.buffer.yDisp,term.rows,term.historyTop,term.semanticRevision]
@@ -69,7 +69,15 @@ final class RenderHUD: NSView {
     var received = 0
     private var timer: Timer?
     private var stamp = CACurrentMediaTime()
-    private(set) var summary = ""
+    private var rows: [(String, String)] = []
+    private let font = NSFont.monospacedSystemFont(ofSize: 11, weight: .medium)
+    private var labelWidth: CGFloat = 0
+    private var valueWidth: CGFloat = 0
+    private var lineHeight: CGFloat = 16
+    var summary: String { rows.map { $0.0 + " " + $0.1 }.joined(separator: "\n") }
+    override var intrinsicContentSize: NSSize {
+        NSSize(width: max(192, labelWidth + valueWidth + 36), height: CGFloat(rows.count) * lineHeight + 40)
+    }
     private var samples: [Double] = []
     override func hitTest(_ point:NSPoint) -> NSView? { nil }
     override func viewDidMoveToWindow() {
@@ -93,27 +101,46 @@ final class RenderHUD: NSView {
         func percent(_ rate:Double?) -> String { rate.map { String(format:"%.1f%%",$0*100) } ?? "—" }
         let queue = source.gpuFrameQueueStatistics
         let age = queue["lastCompletionAgeNanoseconds"].flatMap { $0 > 0 ? Double($0)/1e9 : nil }
-        var rows = [gpu ? "METAL   \(source.gpuRenderedFrames) frames" : "NATIVE  \(source.nativeFrames) frames",
-                    (gpu ? "Device      " : "CPU draw    ")+ms(elapsed),
-                    String(format:"PTY         %.1f KiB/s",rate),
-                    "Changed     \(source.changedCells) cells"]
+        let count = gpu ? String(source.gpuRenderedFrames) : String(source.nativeFrames)
+        rows = [
+            (gpu ? localized("METAL") : localized("NATIVE"), localized("{0} frames", values: [count])),
+            (gpu ? localized("Device") : localized("CPU draw"), ms(elapsed)),
+            (localized("PTY"), String(format: localized("%.1f KiB/s"), rate)),
+            (localized("Changed cells"), localized("{0} cells", values: [String(source.changedCells)]))
+        ]
         if gpu {
-            rows += ["Submit      "+ms(source.gpuLastSubmissionSeconds),
-                     "Completion  "+ms(age),"Glyph hits  "+percent(source.glyphHitRate),
-                     "Shape hits  "+percent(source.shapeHitRate),
-                     String(format:"Atlas       %.1f MiB",Double(source.gpuAtlasBytes)/1048576)]
+            rows += [
+                (localized("Submit"), ms(source.gpuLastSubmissionSeconds)),
+                (localized("Completion"), ms(age)),
+                (localized("Glyph hits"), percent(source.glyphHitRate)),
+                (localized("Shape hits"), percent(source.shapeHitRate)),
+                (localized("Atlas"), String(format: localized("%.1f MiB"), Double(source.gpuAtlasBytes)/1048576))
+            ]
         }
-        summary = rows.joined(separator:"\n")
+        func size(_ text: String) -> NSSize { (text as NSString).size(withAttributes: [.font: font]) }
+        labelWidth = ceil(rows.map { size($0.0).width }.max() ?? 0)
+        valueWidth = ceil(rows.map { size($0.1).width }.max() ?? 0)
+        lineHeight = max(16, ceil(rows.map { max(size($0.0).height, size($0.1).height) }.max() ?? 0))
+        invalidateIntrinsicContentSize()
         samples.append(elapsed ?? 0)
         if samples.count > 48 { samples.removeFirst() }
         needsDisplay = true
     }
     override func draw(_ dirtyRect:NSRect) {
-        let height: CGFloat = summary.contains("METAL") ? 178 : 102
+        let height = intrinsicContentSize.height
         let rect = CGRect(x:0,y:bounds.height-height,width:bounds.width,height:height)
         NSColor.black.withAlphaComponent(0.83).setFill()
         NSBezierPath(roundedRect:rect,xRadius:10,yRadius:10).fill()
-        (summary as NSString).draw(in:rect.insetBy(dx:12,dy:9),withAttributes:[.font:NSFont.monospacedSystemFont(ofSize:11,weight:.medium),.foregroundColor:NSColor.white])
+        let paragraph = NSMutableParagraphStyle()
+        paragraph.lineBreakMode = .byTruncatingTail
+        let attributes: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: NSColor.white, .paragraphStyle: paragraph]
+        let available = max(0, bounds.width - 36)
+        let left = min(labelWidth, max(available * 0.45, available - valueWidth))
+        for (index, row) in rows.enumerated() {
+            let y = rect.maxY - 9 - CGFloat(index + 1) * lineHeight
+            (row.0 as NSString).draw(in: NSRect(x: 12, y: y, width: left, height: lineHeight), withAttributes: attributes)
+            (row.1 as NSString).draw(in: NSRect(x: 24 + left, y: y, width: available - left, height: lineHeight), withAttributes: attributes)
+        }
         NSColor.systemMint.setFill()
         for (i,s) in samples.enumerated() {
             NSRect(x:12+CGFloat(i)*3.5,y:rect.minY+9,width:2.5,height:min(19,max(1,s*1000))).fill()

@@ -37,7 +37,7 @@ import UniformTypeIdentifiers
     let border:PrintArtwork
     var progress:(Double)->Void = { _ in }
     var top:CGFloat { size.height-options.padding-(options.chrome ? 32 : 0) }
-    static let limit = Configuration.invalid("Choose a shorter range, smaller grid or lower output scale.")
+    static let limit = Configuration.invalid(localized("Choose a shorter range, smaller grid or lower output scale."))
     init(_ film:Recording,font:NSFont,options:Options) throws {
         self.options = options
         let mask = Recording.Redaction(rows:options.masked,literal:options.literal,stripGraphics:options.stripGraphics)
@@ -97,7 +97,7 @@ import UniformTypeIdentifiers
         for part in text.components(separatedBy:",") {
             let ends = part.components(separatedBy:"-").map { $0.trimmingCharacters(in:.whitespaces) }
             guard ends.count <= 2,let a = Int(ends[0]),let b = Int(ends.last!),a >= 1,b >= a,b <= 250 else {
-                throw Configuration.invalid("Use row numbers from 1 to 250, for example 1, 4-6.")
+                throw Configuration.invalid(localized("Use row numbers from 1 to 250, for example 1, 4-6."))
             }
             result.insert(integersIn:(a-1)..<b)
         }
@@ -256,7 +256,7 @@ extension Movie {
         let gif = options.format == .gif
         guard w > 0,h > 0,w <= 8192,h <= 8192,w*h <= 16_000_000,
               !gif || w*h*frames.count <= 100_000_000 else { throw Self.limit }
-        let failed = Configuration.invalid("The movie encoder could not write this recording. Try a smaller output scale.")
+        let failed = Configuration.invalid(localized("The movie encoder could not write this recording. Try a smaller output scale."))
         let space = CGColorSpace(name:CGColorSpace.sRGB)!
         let inset = Int(options.padding*scale)
         let topInset = Int((options.padding+(options.chrome ? 32 : 0))*scale)

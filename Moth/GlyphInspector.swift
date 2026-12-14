@@ -55,12 +55,12 @@ final class GlyphInspector: NSWindowController {
     init() {
         let panel = NSPanel(contentRect:NSRect(x:0,y:0,width:530,height:600),styleMask:[.titled,.closable,.resizable,.utilityWindow],backing:.buffered,defer:false)
         super.init(window:panel)
-        panel.title = "Glyph Inspector"
+        panel.title = localized("Glyph Inspector")
         panel.isReleasedWhenClosed = false
         panel.minSize = NSSize(width:480,height:510)
         panel.center()
         let root = panel.contentView!
-        let legend = NSTextField(labelWithString:"Blue grid    Orange baseline    Teal ascent/descent    Pink ink    Green advance")
+        let legend = NSTextField(labelWithString:localized("Blue grid    Orange baseline    Teal ascent/descent    Pink ink    Green advance"))
         legend.font = .systemFont(ofSize:11)
         legend.textColor = .secondaryLabelColor
         let scroll = NSScrollView()
@@ -72,7 +72,7 @@ final class GlyphInspector: NSWindowController {
         report.textContainerInset = NSSize(width:10,height:10)
         report.font = .monospacedSystemFont(ofSize:12,weight:.regular)
         scroll.documentView = report
-        let copy = NSButton(title:"Copy JSON",target:self,action:#selector(copyJSON))
+        let copy = NSButton(title:localized("Copy JSON"),target:self,action:#selector(copyJSON))
         let stack = NSStackView(views:[proof,legend,scroll,copy])
         stack.orientation = .vertical
         stack.spacing = 10
@@ -116,16 +116,16 @@ final class GlyphInspector: NSWindowController {
             "attributes":attrs,"configuredFeatures":features,"glyphs":glyphs]
         json = (try? String(decoding:JSONSerialization.data(withJSONObject:data,options:[.prettyPrinted,.sortedKeys]),as:UTF8.self)) ?? ""
         var lines = [cell.character+"   "+scalars.joined(separator:" · "),"UTF-8  "+bytes,
-            "Cell  \(cell.column+1), \(cell.row+1)    Width  \(cell.width)    Cluster  \(cell.span.lowerBound+1)–\(cell.span.upperBound)",
-            "Requested  \(cell.font.fontName)  \(cell.font.pointSize) pt",
-            "Baseline  \(cell.baseline) pt from bottom", "Ink / paper  "+colours.joined(separator:" / "),
+            localized("Cell  {0}, {1}    Width  {2}    Cluster  {3}–{4}", values: ["\(cell.column+1)", "\(cell.row+1)", "\(cell.width)", "\(cell.span.lowerBound+1)", "\(cell.span.upperBound)"]),
+            localized("Requested  {0}  {1} pt", values: ["\(cell.font.fontName)", "\(cell.font.pointSize)"]),
+            localized("Baseline  {0} pt from bottom", values: ["\(cell.baseline)"]), localized("Ink / paper  ")+colours.joined(separator:" / "),
             "ANSI  "+(attrs.isEmpty ? "normal" : attrs.joined(separator:", ")),
-            "Configured features  "+(features.isEmpty ? "defaults" : features.keys.sorted().map { "\($0)=\(features[$0]!)" }.joined(separator:"  "))]
-        if glyphs.isEmpty { lines.append("No font glyph in the prepared text runs.") }
+            localized("Configured features  ")+(features.isEmpty ? "defaults" : features.keys.sorted().map { "\($0)=\(features[$0]!)" }.joined(separator:"  "))]
+        if glyphs.isEmpty { lines.append(localized("No font glyph in the prepared text runs.")) }
         for g in cell.glyphs {
-            lines.append("\nGlyph \(g.id)   "+g.font.fontName+(g.font.fontName != cell.font.fontName ? "  (fallback)" : ""))
-            lines.append(String(format:"Advance %.2f    Bearings %.2f / %.2f",g.advance,g.box.minX,g.advance-g.box.maxX))
-            lines.append(String(format:"Ink  x %.2f  y %.2f  w %.2f  h %.2f",g.box.minX,g.box.minY,g.box.width,g.box.height))
+            lines.append(localized("\nGlyph {0}   ", values: ["\(g.id)"])+g.font.fontName+(g.font.fontName != cell.font.fontName ? "  (fallback)" : ""))
+            lines.append(String(format:localized("Advance %.2f    Bearings %.2f / %.2f"),g.advance,g.box.minX,g.advance-g.box.maxX))
+            lines.append(String(format:localized("Ink  x %.2f  y %.2f  w %.2f  h %.2f"),g.box.minX,g.box.minY,g.box.width,g.box.height))
             let axes = FontTypography.axes(g.font)
             if !axes.isEmpty { lines.append(axes.map { "\($0.tag) \($0.current)" }.joined(separator:"   ")) }
         }

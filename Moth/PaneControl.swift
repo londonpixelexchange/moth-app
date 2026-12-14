@@ -355,21 +355,21 @@ enum CommandLineToolInstaller {
         guard let script = NSAppleScript(source:"do shell script \""+literal+"\" with administrator privileges") else { throw Configuration.invalid("The command-line installer could not be started.") }
         var error: NSDictionary?
         script.executeAndReturnError(&error)
-        if let error { throw NSError(domain:NSOSStatusErrorDomain,code:(error[NSAppleScript.errorNumber] as? Int) ?? -1,userInfo:[NSLocalizedDescriptionKey:(error[NSAppleScript.errorMessage] as? String) ?? "The command-line tool could not be installed."]) }
+        if let error { throw NSError(domain:NSOSStatusErrorDomain,code:(error[NSAppleScript.errorNumber] as? Int) ?? -1,userInfo:[NSLocalizedDescriptionKey:(error[NSAppleScript.errorMessage] as? String) ?? localized("The command-line tool could not be installed.")]) }
     }
 }
 
 extension App {
     @objc func installCommandLineTool(_ sender: Any?) {
         guard let executable = Bundle.main.executableURL else { return }
-        let alert = NSAlert(); alert.messageText = "Install Command Line Tool?"
-        alert.informativeText = "Install moth in /usr/local/bin, linked to this app:\n\(Bundle.main.bundlePath)\n\nmacOS may ask for an administrator password. Existing tools from other applications will be preserved."
-        alert.addButton(withTitle:"Install"); alert.addButton(withTitle:"Cancel")
+        let alert = NSAlert(); alert.messageText = localized("Install Command Line Tool?")
+        alert.informativeText = localized("Install moth in /usr/local/bin, linked to this app:\n{0}\n\nmacOS may ask for an administrator password. Existing tools from other applications will be preserved.", values: ["\(Bundle.main.bundlePath)"])
+        alert.addButton(withTitle:localized("Install")); alert.addButton(withTitle:localized("Cancel"))
         guard alert.runModal() == .alertFirstButtonReturn else { return }
         do {
             try CommandLineToolInstaller.install(executable:executable,authorize:CommandLineToolInstaller.authorize)
-            let success = NSAlert(); success.messageText = "Command Line Tool Installed"
-            success.informativeText = "You can now run moth --help from your terminal.\n\nIf you use a custom PATH, make sure it includes /usr/local/bin."
+            let success = NSAlert(); success.messageText = localized("Command Line Tool Installed")
+            success.informativeText = localized("You can now run moth --help from your terminal.\n\nIf you use a custom PATH, make sure it includes /usr/local/bin.")
             success.addButton(withTitle:"OK"); success.runModal()
         } catch let error as NSError where error.domain == NSOSStatusErrorDomain && error.code == -128 { return }
         catch { showError(error) }

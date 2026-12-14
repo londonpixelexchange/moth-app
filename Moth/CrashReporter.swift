@@ -93,8 +93,8 @@ final class CrashReporter {
                 guard let report else {
                     if !automatically {
                         let alert = NSAlert()
-                        alert.messageText = "No recent Moth crash report"
-                        alert.informativeText = "No readable Moth crash report was found from the last seven days. macOS may take a moment to finish writing a new report."
+                        alert.messageText = localized("No recent Moth crash report")
+                        alert.informativeText = localized("No readable Moth crash report was found from the last seven days. macOS may take a moment to finish writing a new report.")
                         alert.runModal()
                     }
                     return
@@ -103,11 +103,11 @@ final class CrashReporter {
                 defer { self.presenting = false }
                 if automatically {
                     let alert = NSAlert()
-                    alert.messageText = "Moth quit unexpectedly"
-                    alert.informativeText = "A diagnostic report is available for review. Sharing it with Moth Support is optional."
-                    alert.addButton(withTitle: "Review Report…")
-                    alert.addButton(withTitle: "Not Now")
-                    alert.addButton(withTitle: "Don’t Ask Again for This Crash")
+                    alert.messageText = localized("Moth quit unexpectedly")
+                    alert.informativeText = localized("A diagnostic report is available for review. Sharing it with Moth Support is optional.")
+                    alert.addButton(withTitle: localized("Review Report…"))
+                    alert.addButton(withTitle: localized("Not Now"))
+                    alert.addButton(withTitle: localized("Don’t Ask Again for This Crash"))
                     let response = alert.runModal()
                     if response == .alertSecondButtonReturn { return }
                     if response == .alertThirdButtonReturn { self.acknowledge(report); return }
@@ -163,8 +163,8 @@ final class CrashReporter {
     private func prepareEmail(_ text: String) -> Bool {
         guard let service = NSSharingService(named: .composeEmail), service.canPerform(withItems: [text]) else {
             let error = NSAlert()
-            error.messageText = "Email is unavailable"
-            error.informativeText = "Use Save Report to save a copy, then attach it to an email to support@getmoth.dev."
+            error.messageText = localized("Email is unavailable")
+            error.informativeText = localized("Use Save Report to save a copy, then attach it to an email to support@getmoth.dev.")
             error.runModal()
             return false
         }
@@ -194,7 +194,7 @@ final class CrashReviewPanel: NSPanel {
                    styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
         isReleasedWhenClosed = false
         hidesOnDeactivate = false
-        title = "Crash Report"
+        title = localized("Crash Report")
         titleVisibility = .hidden
         titlebarAppearsTransparent = true
         contentMinSize = NSSize(width: 560, height: 470)
@@ -204,9 +204,9 @@ final class CrashReviewPanel: NSPanel {
         icon.image = NSApp.applicationIconImage
         icon.imageScaling = .scaleProportionallyUpOrDown
         icon.setAccessibilityElement(false)
-        let heading = NSTextField(labelWithString: "Review Crash Report")
+        let heading = NSTextField(labelWithString: localized("Review Crash Report"))
         heading.font = .systemFont(ofSize: 21, weight: .semibold)
-        let subtitle = NSTextField(labelWithString: "Email drafts are addressed to support@getmoth.dev.")
+        let subtitle = NSTextField(labelWithString: localized("Email drafts are addressed to support@getmoth.dev."))
         subtitle.textColor = .secondaryLabelColor
         let labels = NSStackView(views: [heading, subtitle])
         labels.orientation = .vertical
@@ -216,9 +216,9 @@ final class CrashReviewPanel: NSPanel {
         header.spacing = 12
         header.alignment = .centerY
 
-        let prompt = NSTextField(labelWithString: "What happened before the crash?")
+        let prompt = NSTextField(labelWithString: localized("What happened before the crash?"))
         prompt.font = .systemFont(ofSize: 13, weight: .semibold)
-        let optional = NSTextField(labelWithString: "Optional")
+        let optional = NSTextField(labelWithString: localized("Optional"))
         optional.font = .systemFont(ofSize: 12)
         optional.textColor = .secondaryLabelColor
         let question = NSStackView(views: [prompt, NSView(), optional])
@@ -237,7 +237,7 @@ final class CrashReviewPanel: NSPanel {
         comments.isHorizontallyResizable = false
         comments.autoresizingMask = [.width]
         comments.textContainer?.widthTracksTextView = true
-        comments.setAccessibilityLabel("What happened before the crash? Optional")
+        comments.setAccessibilityLabel(localized("What happened before the crash? Optional"))
         notes.documentView = comments
 
         let scroll = NSScrollView()
@@ -259,7 +259,7 @@ final class CrashReviewPanel: NSPanel {
         editor.isHorizontallyResizable = false
         editor.autoresizingMask = [.width]
         editor.textContainer?.widthTracksTextView = true
-        editor.setAccessibilityLabel("Crash report text")
+        editor.setAccessibilityLabel(localized("Crash report text"))
         editor.string = report.text
         scroll.documentView = editor
 
@@ -267,17 +267,17 @@ final class CrashReviewPanel: NSPanel {
         shield.image = NSImage(systemSymbolName: "lock", accessibilityDescription: nil)
         shield.contentTintColor = .secondaryLabelColor
         let note = NSTextField(wrappingLabelWithString:
-            "Diagnostics exclude terminal output, settings and machine identifiers.")
+            localized("Diagnostics exclude terminal output, settings and machine identifiers."))
         note.font = .systemFont(ofSize: 12)
         note.textColor = .secondaryLabelColor
         let privacy = NSStackView(views: [shield, note])
         privacy.alignment = .top
         privacy.spacing = 7
 
-        let save = NSButton(title: "Save Report…", target: self, action: #selector(saveReport))
-        let cancel = NSButton(title: "Cancel", target: self, action: #selector(cancelOperation(_:)))
+        let save = NSButton(title: localized("Save Report…"), target: self, action: #selector(saveReport))
+        let cancel = NSButton(title: localized("Cancel"), target: self, action: #selector(cancelOperation(_:)))
         cancel.keyEquivalent = "\u{1b}"
-        let draft = NSButton(title: "Prepare Email…", target: self, action: #selector(draftEmail))
+        let draft = NSButton(title: localized("Prepare Email…"), target: self, action: #selector(draftEmail))
         draft.image = NSImage(systemSymbolName: "envelope", accessibilityDescription: nil)
         draft.imagePosition = .imageLeading
         draft.keyEquivalent = "\r"

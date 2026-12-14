@@ -114,7 +114,7 @@ struct TerminalProfile: Codable {
         return result
     }
     func validate(base: Configuration) throws {
-        guard version == 1,UUID(uuidString:id) != nil,!name.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty,name.count <= 80,!name.unicodeScalars.contains(where:CharacterSet.controlCharacters.contains) else { throw Configuration.invalid("Profiles need a name (up to 80 characters), valid ID and supported version.") }
+        guard version == 1,UUID(uuidString:id) != nil,!name.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty,name.count <= 80,!name.unicodeScalars.contains(where:CharacterSet.controlCharacters.contains) else { throw Configuration.invalid(localized("Profiles need a name (up to 80 characters), valid ID and supported version.")) }
         try applying(to:base).validate()
     }
 }
@@ -126,9 +126,9 @@ enum ProfileStore {
         ((try? FileManager.default.contentsOfDirectory(at:directory,includingPropertiesForKeys:nil)) ?? []).filter { $0.pathExtension.lowercased() == "toml" }.sorted { $0.lastPathComponent < $1.lastPathComponent }
     }
     static func load(_ file: URL,base: Configuration) throws -> TerminalProfile {
-        let data = try Data(contentsOf:file); guard data.count <= 262144 else { throw Configuration.invalid("Profile exceeds 256 KB.") }
+        let data = try Data(contentsOf:file); guard data.count <= 262144 else { throw Configuration.invalid(localized("Profile exceeds 256 KB.")) }
         let profile = try TOMLDecoder().decode(TerminalProfile.self,from:String(decoding:data,as:UTF8.self))
-        guard profile.id == file.deletingPathExtension().lastPathComponent else { throw Configuration.invalid("The profile ID must match its file name.") }
+        guard profile.id == file.deletingPathExtension().lastPathComponent else { throw Configuration.invalid(localized("The profile ID must match its file name.")) }
         var result = profile; if result.palette?.enabled == false { result.palette = nil }
         try result.validate(base:base); return result
     }
@@ -146,7 +146,7 @@ enum ProfileStore {
         try TOMLDocument.write(text,to:file)
     }
     static func remove(_ id: String,in directory: URL = directory) throws {
-        guard UUID(uuidString:id) != nil else { throw Configuration.invalid("Invalid profile ID.") }
+        guard UUID(uuidString:id) != nil else { throw Configuration.invalid(localized("Invalid profile ID.")) }
         let file = url(id,in:directory)
         guard FileManager.default.fileExists(atPath:file.path) else { return }
         let backup = file.appendingPathExtension("before-delete-"+UUID().uuidString.prefix(6))
@@ -186,7 +186,7 @@ extension App {
     func reloadProfiles() {
         var loaded: [TerminalProfile] = [], errors: [String] = []
         let files = ProfileStore.files(in:profileDirectory)
-        if files.count > 64 { profileError = Configuration.invalid("Up to 64 profiles are supported."); return }
+        if files.count > 64 { profileError = Configuration.invalid(localized("Up to 64 profiles are supported.")); return }
         for file in files {
             do { loaded.append(try ProfileStore.load(file,base:config)) }
             catch { errors.append(file.lastPathComponent+": "+error.localizedDescription); if let old = profiles.first(where: { $0.id == file.deletingPathExtension().lastPathComponent }) { loaded.append(old) } }

@@ -23,13 +23,13 @@ final class AboutWindowController: NSWindowController {
     ]
     static let horizontalPadding: CGFloat = 32
     static let verticalPadding: CGFloat = 24
-    let websites = [("getmoth.dev","https://getmoth.dev")]
+    let websites = [("getmoth.dev",mothWebsite("").absoluteString)]
     init() {
         let window = NSWindow(contentRect:NSRect(x:0,y:0,width:480,height:460),styleMask:[.titled,.closable],backing:.buffered,defer:false)
         super.init(window:window)
         window.appearance = NSAppearance(named:.darkAqua)
         window.backgroundColor = AboutContentView.background
-        window.title = "About Moth"; window.titleVisibility = .hidden; window.titlebarAppearsTransparent = true; window.isReleasedWhenClosed = false
+        window.title = localized("About Moth"); window.titleVisibility = .hidden; window.titlebarAppearsTransparent = true; window.isReleasedWhenClosed = false
         let root = AboutContentView(); window.contentView = root
         let stack = contentStack; stack.orientation = .vertical; stack.alignment = .centerX; stack.spacing = 6; stack.translatesAutoresizingMaskIntoConstraints = false; root.addSubview(stack)
         NSLayoutConstraint.activate([
@@ -38,13 +38,13 @@ final class AboutWindowController: NSWindowController {
             stack.trailingAnchor.constraint(equalTo:root.trailingAnchor,constant:-Self.horizontalPadding),
             stack.bottomAnchor.constraint(lessThanOrEqualTo:root.bottomAnchor,constant:-Self.verticalPadding)
         ])
-        let icon = MothLogoView(); logoView = icon; icon.reveal = { [weak self] in self?.startMothFlight() }; icon.setAccessibilityRole(.button); icon.image = Bundle.main.url(forResource:"AboutMoth",withExtension:"png").flatMap { NSImage(contentsOf:$0) } ?? NSApp.applicationIconImage; icon.imageScaling = .scaleProportionallyUpOrDown; icon.setAccessibilityLabel("White moth logo")
+        let icon = MothLogoView(); logoView = icon; icon.reveal = { [weak self] in self?.startMothFlight() }; icon.setAccessibilityRole(.button); icon.image = Bundle.main.url(forResource:"AboutMoth",withExtension:"png").flatMap { NSImage(contentsOf:$0) } ?? NSApp.applicationIconImage; icon.imageScaling = .scaleProportionallyUpOrDown; icon.setAccessibilityLabel(localized("White moth logo"))
         stack.addArrangedSubview(icon); icon.widthAnchor.constraint(equalToConstant:128).isActive = true; icon.heightAnchor.constraint(equalToConstant:128).isActive = true
         stack.setCustomSpacing(10,after:icon)
         let title = NSTextField(labelWithString:"Moth"); title.font = .systemFont(ofSize:25,weight:.semibold); stack.addArrangedSubview(title)
         let version = Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? ""
         let build = MothBuild.identifier
-        versionText.stringValue = "Version \(version) (\(build))"; versionText.font = .systemFont(ofSize:11); versionText.textColor = .secondaryLabelColor; stack.addArrangedSubview(versionText)
+        versionText.stringValue = localized("Version {0} ({1})", values: ["\(version)", "\(build)"]); versionText.font = .systemFont(ofSize:11); versionText.textColor = .secondaryLabelColor; stack.addArrangedSubview(versionText)
         let websiteRow = NSStackView(); websiteRow.alignment = .centerY; websiteRow.spacing = 10
         for (index,site) in websites.enumerated() {
             if index > 0 { let dot = NSTextField(labelWithString:"·"); dot.textColor = .tertiaryLabelColor; websiteRow.addArrangedSubview(dot) }
@@ -57,9 +57,9 @@ final class AboutWindowController: NSWindowController {
             stack.setCustomSpacing(12,after:line)
         }
         func heading(_ text: String) { let label = NSTextField(labelWithString:text); label.font = .systemFont(ofSize:13,weight:.semibold); stack.addArrangedSubview(label) }
-        separator(); heading("Thanks")
+        separator(); heading(localized("Thanks"))
         thanksText.font = .systemFont(ofSize:13); thanksText.alignment = .center; thanksText.maximumNumberOfLines = 0; stack.addArrangedSubview(thanksText)
-        separator(); heading("Credits")
+        separator(); heading(localized("Credits"))
         func creditLink(_ index: Int, prominent: Bool = false) -> NSButton {
             let link = NSButton(title:projects[index].0,target:self,action:#selector(openProject(_:)))
             link.tag = index; link.isBordered = false
@@ -78,7 +78,7 @@ final class AboutWindowController: NSWindowController {
                 row.addArrangedSubview(creditLink(index))
             }
         }
-        let notices = NSButton(title:"Licences…",target:self,action:#selector(showLicences(_:))); notices.bezelStyle = .inline; notices.font = .systemFont(ofSize:11); styleLink(notices); stack.addArrangedSubview(notices)
+        let notices = NSButton(title:localized("Licences…"),target:self,action:#selector(showLicences(_:))); notices.bezelStyle = .inline; notices.font = .systemFont(ofSize:11); styleLink(notices); stack.addArrangedSubview(notices)
         root.layoutSubtreeIfNeeded()
         window.setContentSize(NSSize(width:480,height:ceil(stack.fittingSize.height)+Self.verticalPadding*2))
         root.layoutSubtreeIfNeeded(); window.center()
@@ -116,7 +116,7 @@ final class AboutWindowController: NSWindowController {
     @objc func showLicences(_ sender: Any?) {
         if licences == nil {
             let window = NSWindow(contentRect:NSRect(x:0,y:0,width:650,height:470),styleMask:[.titled,.closable,.resizable],backing:.buffered,defer:false)
-            window.appearance = NSAppearance(named:.darkAqua); window.title = "Licences"; window.isReleasedWhenClosed = false; window.center()
+            window.appearance = NSAppearance(named:.darkAqua); window.title = localized("Licences"); window.isReleasedWhenClosed = false; window.center()
             let scroll = NSScrollView(); scroll.hasVerticalScroller = true; window.contentView = scroll
             let text = NSTextView(frame:NSRect(x:0,y:0,width:650,height:470)); text.isEditable = false; text.isRichText = false; text.font = .monospacedSystemFont(ofSize:11,weight:.regular); text.isVerticallyResizable = true; text.isHorizontallyResizable = false; text.autoresizingMask = [.width]; text.textContainer?.widthTracksTextView = true; text.textContainerInset = NSSize(width:16,height:16)
             let documents = ["NOTICE", "LICENSE", "THIRD-PARTY-NOTICES", "FONT-PERMISSION", "TRADEMARKS"]
@@ -152,7 +152,7 @@ struct MothReleaseNotes: Decodable {
     let status:String
     let commit:String?
     let sections:[Section]
-    static let historyURL = URL(string:"https://getmoth.dev/docs/changelog/")!
+    static let historyURL = mothWebsite("docs/changelog/")
     static func load() throws -> [Self] {
         guard let url = Bundle.main.url(forResource:"ReleaseNotes",withExtension:"json") else {
             throw CocoaError(.fileNoSuchFile)
@@ -166,7 +166,7 @@ final class ReleaseNotesWindowController: NSWindowController {
     init() {
         let window = NSWindow(contentRect:NSRect(x:0,y:0,width:600,height:570),styleMask:[.titled,.closable,.resizable],backing:.buffered,defer:false)
         super.init(window:window)
-        window.title = "What’s New in Moth"; window.isReleasedWhenClosed = false
+        window.title = localized("What’s New in Moth"); window.isReleasedWhenClosed = false
         window.minSize = NSSize(width:440,height:360)
         window.appearance = NSAppearance(named:.darkAqua)
         window.backgroundColor = NSColor(white:0.065,alpha:1)
@@ -178,7 +178,7 @@ final class ReleaseNotesWindowController: NSWindowController {
         textView.autoresizingMask = [.width]; textView.textContainer?.widthTracksTextView = true
         textView.textContainerInset = NSSize(width:24,height:24)
         scroll.documentView = textView
-        let link = NSButton(title:"Full changelog on getmoth.dev",target:self,action:#selector(openHistory(_:)))
+        let link = NSButton(title:localized("Full changelog on getmoth.dev"),target:self,action:#selector(openHistory(_:)))
         link.bezelStyle = .rounded; link.translatesAutoresizingMaskIntoConstraints = false; root.addSubview(link)
         NSLayoutConstraint.activate([
             scroll.leadingAnchor.constraint(equalTo:root.leadingAnchor),scroll.trailingAnchor.constraint(equalTo:root.trailingAnchor),
@@ -195,15 +195,15 @@ final class ReleaseNotesWindowController: NSWindowController {
                 append("Moth \(release.version)",size:23,weight:.semibold,space:4)
                 let currentVersion=Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String
                 let buildIdentity=release.version == currentVersion ? MothBuild.identifier:release.commit
-                let metadata=[buildIdentity.map { "Build \($0)" },release.status == "unreleased" ? "Unreleased":nil].compactMap{$0}.joined(separator:" · ")
+                let metadata=[buildIdentity.map { localized("Build {0}", values: ["\($0)"]) },release.status == "unreleased" ? localized("Unreleased"):nil].compactMap{$0}.joined(separator:" · ")
                 if !metadata.isEmpty { append(metadata,secondary:true,space:18) }
                 for section in release.sections {
-                    append(section.title,size:14,weight:.semibold)
-                    for item in section.items { append("• "+item) }
+                    append(localized(section.title),size:14,weight:.semibold)
+                    for item in section.items { append("• "+localized(item)) }
                 }
                 append("",space:18)
             }
-        } catch { append("Release notes could not be loaded. The full changelog is available on getmoth.dev.") }
+        } catch { append(localized("Release notes could not be loaded. The full changelog is available on getmoth.dev.")) }
         textView.textStorage?.setAttributedString(output)
         window.center()
     }

@@ -88,6 +88,70 @@ enum SelfTest {
         }
     }
 
+    private static func checkLocalizedLayout(_ panel: AppearancePanel, checks: inout [String:Bool]) {
+        func snapshot(_ view: NSView, _ name: String, area: NSRect? = nil) {
+            guard CommandLine.arguments.contains("--capture-layout"),
+                  let path = ProcessInfo.processInfo.environment["MOTH_TEST_RESULT"] else { return }
+            view.window?.displayIfNeeded()
+            let bounds = area ?? view.bounds
+            guard let bitmap = view.bitmapImageRepForCachingDisplay(in: bounds) else { return }
+            view.cacheDisplay(in: bounds, to: bitmap)
+            let url = URL(fileURLWithPath: path).deletingLastPathComponent().appendingPathComponent(name + ".png")
+            try? bitmap.representation(using: .png, properties: [:])?.write(to: url)
+        }
+
+        panel.window?.contentView?.layoutSubtreeIfNeeded()
+        let nav = panel.navigation
+        checks["sidebarLabelsFit"] = (0..<nav.numberOfRows).allSatisfy { row in
+            nav.scrollRowToVisible(row)
+            nav.layoutSubtreeIfNeeded()
+            guard let cell = nav.view(atColumn: 0, row: row, makeIfNecessary: true) as? NSTableCellView,
+                  let label = cell.textField else { return false }
+            cell.layoutSubtreeIfNeeded()
+            return label.frame.width >= label.intrinsicContentSize.width
+        }
+        if let root = panel.window?.contentView, nav.numberOfRows > 12 {
+            nav.scrollRowToVisible(12)
+            snapshot(root, "Sidebar", area: root.convert(nav.rect(ofRow: 10).union(nav.rect(ofRow: 12)), from: nav))
+        }
+
+        let fixture = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 720, height: 110),
+                               styleMask: [.titled], backing: .buffered, defer: false)
+        defer { fixture.orderOut(nil) }
+        let host = fixture.contentView!
+        fixture.orderFront(nil)
+        let bar = FindBar(frame: .zero)
+        bar.translatesAutoresizingMaskIntoConstraints = false
+        host.addSubview(bar)
+        NSLayoutConstraint.activate([bar.leadingAnchor.constraint(equalTo: host.leadingAnchor),
+                                     bar.trailingAnchor.constraint(equalTo: host.trailingAnchor),
+                                     bar.topAnchor.constraint(equalTo: host.topAnchor)])
+        bar.resultText = "2 / 12"
+        for width in [720, 420, 520, 560, 720] {
+            fixture.setContentSize(NSSize(width: width, height: 110))
+            host.layoutSubtreeIfNeeded()
+            let controls = bar.subviews
+            let fits = controls.allSatisfy { view in
+                bar.bounds.contains(view.frame) && !controls.contains { $0 !== view && $0.frame.intersects(view.frame) }
+            }
+            let key = "findLayout.\(width)"
+            checks[key] = (checks[key] ?? true) && fits && bar.frame.height == bar.intrinsicContentSize.height &&
+                bar.field.frame.width >= 120 && bar.count.frame.width >= bar.count.intrinsicContentSize.width &&
+                bar.matchCase.frame.width >= bar.matchCase.intrinsicContentSize.width &&
+                bar.regex.frame.width >= bar.regex.intrinsicContentSize.width
+            snapshot(bar, "Find-\(width)")
+        }
+        bar.removeFromSuperview()
+        let history = CommandHistory([Recording.Command(index: 0, start: 1200, elapsed: 320, status: 0),
+                                      Recording.Command(index: 1, start: 2540, elapsed: 115, status: 1)])
+        fixture.setContentSize(NSSize(width: 530, height: 90))
+        history.scroll.frame = host.bounds
+        host.addSubview(history.scroll)
+        host.layoutSubtreeIfNeeded()
+        checks["historyHeadingsFit"] = history.table.tableColumns.allSatisfy { $0.width >= $0.headerCell.cellSize.width + 12 }
+        snapshot(host, "History")
+    }
+
     private static func settingsSearchChecks(_ app: App) {
         var checks: [String:Bool] = [:]
         let original = try? Data(contentsOf:Configuration.url)
@@ -110,6 +174,28 @@ enum SelfTest {
             root.cacheDisplay(in:root.bounds,to:bitmap)
             let output = URL(fileURLWithPath:ProcessInfo.processInfo.environment["MOTH_TEST_RESULT"]!)
             try? bitmap.representation(using:.png,properties:[:])?.write(to:output.deletingLastPathComponent().appendingPathComponent(name+".png"))
+        }
+        if let index = CommandLine.arguments.firstIndex(of:"--check-language"),
+           CommandLine.arguments.indices.contains(index+1) {
+            let language = CommandLine.arguments[index+1]
+            checkLocalizedLayout(panel, checks: &checks)
+            checks["preferredLanguage"] = Bundle.main.preferredLocalizations.first == language
+            checks["translatedMenu"] = NSApp.mainMenu?.items.contains { $0.title == localized("File") } == true
+            checks["settingsTitle"] = panel.window?.title == localized("Settings")
+            checks["translatedSearch"] = query(localized("Colours")).first == "section.Colours"
+            let prefix = language == "en-GB" ? "/" : "/" + language.lowercased() + "/"
+            checks["manualLanguage"] = mothWebsite("docs/").path == prefix + "docs"
+            checks["releaseNotesLanguage"] = MothReleaseNotes.historyURL.path == prefix + "docs/changelog"
+            let name = "Project {1} $3"
+            checks["preserveUserText"] = localized("Delete {0}?",values:[name]).contains(name)
+            checks["configurationFallback"] = localized("missing.setting.identifier") == "missing.setting.identifier"
+            checks["translatedSettingsControl"] = (panel.fields["window.showStatusBar"] as? NSButton)?.title == localized("Show status bar")
+            checks["tabNumber"] = String(format:localized("Tab %d"),3).contains("3")
+            let output = URL(fileURLWithPath:ProcessInfo.processInfo.environment["MOTH_TEST_RESULT"]!)
+            try! JSONSerialization.data(withJSONObject:checks,options:[.prettyPrinted,.sortedKeys]).write(to:output)
+            panel.close()
+            app.windows.forEach { $0.stop() }
+            exit(checks.values.allSatisfy { $0 } ? 0 : 1)
         }
         let savedCursor = app.config.cursor
         panel.tabs.selectTabViewItem(withIdentifier:"Cursor")
@@ -614,7 +700,7 @@ enum SelfTest {
         t.feed(text:"\r\n\u{1b}]133;A\u{7}$ \u{1b}]133;B\u{7}false\u{1b}]133;C\u{7}\r\n\u{1b}]133;D;1\u{7}")
         let _ = t.renderGPUFrame(waitForCompletion:true,offscreen:true)
         t.hud?.sample()
-        checks["gpuMetrics"] = t.glyphHitRate != nil && t.hud?.summary.contains("Glyph hits") == true
+        checks["gpuMetrics"] = t.glyphHitRate != nil && t.hud?.summary.contains(localized("Glyph hits")) == true
         if let root = window.contentView,let rep = root.bitmapImageRepForCachingDisplay(in:root.bounds) {
             root.cacheDisplay(in:root.bounds,to:rep)
             try? rep.representation(using:.png,properties:[:])?.write(to:output.deletingLastPathComponent().appendingPathComponent("Overlays.png"))
@@ -1310,7 +1396,7 @@ enum SelfTest {
         proof.dataReceived(slice:[65,66,67][...])
         checks["hudCountsInput"] = proof.hud?.received == 3 && proof.measuresFrames
         proof.hud?.sample()
-        checks["hudSummary"] = proof.hud?.summary.contains("KiB/s") == true
+        checks["hudSummary"] = proof.hud?.summary.contains(localized("PTY")) == true
         proofPane.toggleHUD()
         proofPane.toggleMap()
         checks["overlaysRemoved"] = proofPane.sessionMap == nil && proof.hud == nil && !proof.measuresFrames

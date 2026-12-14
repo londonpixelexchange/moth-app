@@ -93,7 +93,7 @@ class ShellView: LocalProcessTerminalView {
     @discardableResult func sendPaneText(_ text: String,submit: Bool) -> Bool {
         guard !readOnly,!sessionEnded,process.running,!replayingSession else { return false }
         guard transcoder.encode(Array(text.utf8)[...]) != nil else {
-            lastEncodingError = "This text cannot be represented in \(TerminalTextEncoding.title(transcoder.id)). Choose UTF-8 to send it."; toolTip = lastEncodingError; NSSound.beep(); return false
+            lastEncodingError = localized("This text cannot be represented in {0}. Choose UTF-8 to send it.", values: ["\(TerminalTextEncoding.title(transcoder.id))"]); toolTip = lastEncodingError; NSSound.beep(); return false
         }
         forwardingInput = true
         defer { forwardingInput = false }
@@ -121,7 +121,7 @@ class ShellView: LocalProcessTerminalView {
         inspector?.receive(data,outgoing:true)
         if transcoder.id == "UTF-8" { super.send(source:source,data:data); return }
         if userInputDepth > 0 || encodingInputDepth > 0 {
-            guard let encoded = transcoder.encode(data) else { lastEncodingError = "This text cannot be represented in \(TerminalTextEncoding.title(transcoder.id)). Choose UTF-8 to send it."; toolTip = lastEncodingError; NSSound.beep(); return }
+            guard let encoded = transcoder.encode(data) else { lastEncodingError = localized("This text cannot be represented in {0}. Choose UTF-8 to send it.", values: ["\(TerminalTextEncoding.title(transcoder.id))"]); toolTip = lastEncodingError; NSSound.beep(); return }
             lastEncodingError = nil; toolTip = nil; super.send(source:source,data:encoded[...])
         } else { super.send(source:source,data:data) }
     }
@@ -359,26 +359,26 @@ class ShellView: LocalProcessTerminalView {
             let item = NSMenuItem(title:title,action:action,keyEquivalent:""); item.target = self; item.isEnabled = enabled; item.representedObject = value; menu.addItem(item)
         }
         if let link = link(at:event) {
-            add("Open Link",#selector(openContextLink(_:)),value:link.link)
-            add("Copy Link",#selector(copyContextLink(_:)),value:link.link); menu.addItem(.separator())
+            add(localized("Open Link"),#selector(openContextLink(_:)),value:link.link)
+            add(localized("Copy Link"),#selector(copyContextLink(_:)),value:link.link); menu.addItem(.separator())
         }
         let definition = definitionTarget(at:convert(event.locationInWindow,from:nil))
         if let cell = inspectCell(at:convert(event.locationInWindow,from:nil)) {
-            add("Inspect Glyph",#selector(inspectContextGlyph(_:)),value:cell)
+            add(localized("Inspect Glyph"),#selector(inspectContextGlyph(_:)),value:cell)
         }
-        add("Look Up",#selector(lookUpSelection(_:)),enabled:definition != nil)
-        add("Open Manual Page",#selector(openManualSelection(_:)),enabled:definition.flatMap { ManualReference($0.text.string) } != nil)
+        add(localized("Look Up"),#selector(lookUpSelection(_:)),enabled:definition != nil)
+        add(localized("Open Manual Page"),#selector(openManualSelection(_:)),enabled:definition.flatMap { ManualReference($0.text.string) } != nil)
         menu.addItem(.separator())
-        add("Copy Last Command Output",#selector(copyLastCommandOutput(_:)),enabled:getTerminal().lastCommandOutput() != nil)
-        add("Copy",#selector(copy(_:)),enabled:!(getSelection() ?? "").isEmpty)
-        add("Paste",#selector(paste(_:)),enabled:!readOnly && NSPasteboard.general.string(forType:.string) != nil)
-        add("Select All",#selector(selectAll(_:))); menu.addItem(.separator())
+        add(localized("Copy Last Command Output"),#selector(copyLastCommandOutput(_:)),enabled:getTerminal().lastCommandOutput() != nil)
+        add(localized("Copy"),#selector(copy(_:)),enabled:!(getSelection() ?? "").isEmpty)
+        add(localized("Paste"),#selector(paste(_:)),enabled:!readOnly && NSPasteboard.general.string(forType:.string) != nil)
+        add(localized("Select All"),#selector(selectAll(_:))); menu.addItem(.separator())
         let owner = contextOwner
-        add("Split Pane Right",#selector(contextSplitRight),enabled:owner.map { $0.1.panes.count < Workspace.maximumPanes && $0.2.bounds.width >= 420 } ?? false)
-        add("Split Pane Below",#selector(contextSplitBelow),enabled:owner.map { $0.1.panes.count < Workspace.maximumPanes && $0.2.bounds.height >= 280 } ?? false)
-        add(owner?.1.isPaneMaximized == true ? "Restore Split Layout":"Maximise Pane",#selector(contextMaximizePane),enabled:owner.map{$0.1.panes.count>1} ?? false)
-        add("Move Pane to New Window",#selector(contextDetachPane),enabled:owner != nil)
-        add("Close Pane",#selector(contextClosePane),enabled:owner != nil)
+        add(localized("Split Pane Right"),#selector(contextSplitRight),enabled:owner.map { $0.1.panes.count < Workspace.maximumPanes && $0.2.bounds.width >= 420 } ?? false)
+        add(localized("Split Pane Below"),#selector(contextSplitBelow),enabled:owner.map { $0.1.panes.count < Workspace.maximumPanes && $0.2.bounds.height >= 280 } ?? false)
+        add(owner?.1.isPaneMaximized == true ? localized("Restore Split Layout"):localized("Maximise Pane"),#selector(contextMaximizePane),enabled:owner.map{$0.1.panes.count>1} ?? false)
+        add(localized("Move Pane to New Window"),#selector(contextDetachPane),enabled:owner != nil)
+        add(localized("Close Pane"),#selector(contextClosePane),enabled:owner != nil)
         return menu
     }
     @objc private func inspectContextGlyph(_ item:NSMenuItem) {
@@ -480,7 +480,7 @@ final class Pane: NSView, LocalProcessTerminalViewDelegate {
     private var stopping = false
     let closeButton = NSButton()
     let recoveryIndicator = NSStackView()
-    let recoveryMessage = NSTextField(labelWithString:"Restoring session…")
+    let recoveryMessage = NSTextField(labelWithString:localized("Restoring session…"))
     private let recoverySpinner = NSProgressIndicator()
     private var terminalTop: NSLayoutConstraint!
     private var terminalLeading: NSLayoutConstraint!
@@ -545,14 +545,14 @@ final class Pane: NSView, LocalProcessTerminalViewDelegate {
         terminal.effectsFillSuperview = true
         if #available(macOS 14.0, *) { terminal.clipsToBounds = false }
         terminal.layer?.masksToBounds = false
-        closeButton.image = NSImage(systemSymbolName:"xmark",accessibilityDescription:"Close pane")
+        closeButton.image = NSImage(systemSymbolName:"xmark",accessibilityDescription:localized("Close pane"))
         closeButton.isBordered = false; closeButton.contentTintColor = .secondaryLabelColor
-        closeButton.target = self; closeButton.action = #selector(closeThisPane(_:)); closeButton.toolTip = "Close Pane (⌘W)"; closeButton.isHidden = true
+        closeButton.target = self; closeButton.action = #selector(closeThisPane(_:)); closeButton.toolTip = localized("Close Pane (⌘W)"); closeButton.isHidden = true
         closeButton.translatesAutoresizingMaskIntoConstraints = false; addSubview(closeButton)
-        dragHandle.paneID = id; dragHandle.image = NSImage(systemSymbolName:"line.3.horizontal",accessibilityDescription:"Move pane")
+        dragHandle.paneID = id; dragHandle.image = NSImage(systemSymbolName:"line.3.horizontal",accessibilityDescription:localized("Move pane"))
         dragHandle.isBordered = false; dragHandle.contentTintColor = .secondaryLabelColor
-        dragHandle.toolTip = "Drag to move pane. Drop at an edge to split, or in the centre to swap."
-        dragHandle.setAccessibilityLabel("Move pane"); dragHandle.translatesAutoresizingMaskIntoConstraints = false; addSubview(dragHandle)
+        dragHandle.toolTip = localized("Drag to move pane. Drop at an edge to split, or in the centre to swap.")
+        dragHandle.setAccessibilityLabel(localized("Move pane")); dragHandle.translatesAutoresizingMaskIntoConstraints = false; addSubview(dragHandle)
         dropPreview.backgroundColor = NSColor.controlAccentColor.withAlphaComponent(0.16).cgColor
         dropPreview.borderColor = NSColor.controlAccentColor.withAlphaComponent(0.7).cgColor
         dropPreview.borderWidth = 1; dropPreview.cornerRadius = 5; dropPreview.isHidden = true; dropPreview.zPosition = 100
@@ -591,12 +591,12 @@ final class Pane: NSView, LocalProcessTerminalViewDelegate {
             switch state {
             case .restoring:
                 terminal.isHidden = true; recoveryIndicator.isHidden = false
-                recoveryMessage.stringValue = "Restoring session…"; recoverySpinner.isHidden = false; recoverySpinner.startAnimation(nil)
+                recoveryMessage.stringValue = localized("Restoring session…"); recoverySpinner.isHidden = false; recoverySpinner.startAnimation(nil)
             case .ready:
                 recoverySpinner.stopAnimation(nil); recoveryIndicator.isHidden = true; terminal.isHidden = false
             case .disconnected:
                 terminal.isHidden = true; recoveryIndicator.isHidden = false
-                recoveryMessage.stringValue = "Session disconnected"; recoverySpinner.stopAnimation(nil); recoverySpinner.isHidden = true
+                recoveryMessage.stringValue = localized("Session disconnected"); recoverySpinner.stopAnimation(nil); recoverySpinner.isHidden = true
             }
             CATransaction.commit()
             if case .ready = state { changed?(); if NSApp.isActive { (window?.windowController as? TerminalWindowController)?.finishInitialFocus() } }
@@ -620,7 +620,7 @@ final class Pane: NSView, LocalProcessTerminalViewDelegate {
                     terminal.beginSession(connection,restoring:recovering != nil)
                 } catch {
                     if let recovering { SessionRecovery.removeRecord(recovering) }
-                    ended = true; title = "Session unavailable"; terminal.readOnly = true
+                    ended = true; title = localized("Session unavailable"); terminal.readOnly = true
                     terminal.feed(text:"Session unavailable\r\n\r\n"+error.localizedDescription+"\r\n\r\nNo commands were rerun. Close this pane and open a new session to continue.")
                 }
             } else {
@@ -672,7 +672,7 @@ final class Pane: NSView, LocalProcessTerminalViewDelegate {
     func apply(_ config: Configuration) {
         let (bg, fg, accent) = config.colors
         let shortcut = (config.keybindings["closePane"] ?? "").replacingOccurrences(of:"cmd+",with:"⌘").replacingOccurrences(of:"shift+",with:"⇧").replacingOccurrences(of:"alt+",with:"⌥").replacingOccurrences(of:"ctrl+",with:"⌃").uppercased()
-        closeButton.toolTip = shortcut.isEmpty ? "Close Pane" : "Close Pane (\(shortcut))"
+        closeButton.toolTip = shortcut.isEmpty ? localized("Close Pane") : localized("Close Pane ({0})", values: ["\(shortcut)"])
         bellLayer.stopPulse()
         (window?.mothBackgroundView)?.windowBellLayer.stopPulse()
         terminal.keyboardSound = config.keyboardSound
@@ -784,7 +784,7 @@ final class Pane: NSView, LocalProcessTerminalViewDelegate {
             NSLayoutConstraint.activate([
                 hud.trailingAnchor.constraint(equalTo:terminal.trailingAnchor,constant:-12),
                 hud.topAnchor.constraint(equalTo:terminal.topAnchor,constant:10),
-                hud.widthAnchor.constraint(equalToConstant:192),hud.heightAnchor.constraint(equalToConstant:178)
+                hud.widthAnchor.constraint(lessThanOrEqualTo:terminal.widthAnchor)
             ])
             terminal.needsDisplay = true
         }
@@ -827,7 +827,9 @@ final class Pane: NSView, LocalProcessTerminalViewDelegate {
     func processTerminated(source: TerminalView, exitCode: Int32?) {
         guard Thread.isMainThread else { DispatchQueue.main.async { [weak self] in self?.processTerminated(source:source,exitCode:exitCode) }; return }
         guard !ended else { return }
-        ended = true; title = "Exited · \(exitCode.map(String.init) ?? "unknown")"; changed?()
+        ended = true
+        title = exitCode.map { localized("Exited · {0}", values: [String($0)]) } ?? localized("Exited · Unknown status")
+        changed?()
         // Defer removal until the PTY delegate has finished updating its state.
         DispatchQueue.main.async { [weak self] in guard let self,!self.stopping else { return }; self.onExit?() }
     }
@@ -938,8 +940,8 @@ final class Workspace {
         split.layoutSubtreeIfNeeded()
     }
     func resizePane(_ pane: Pane,width: Double?,height: Double?) throws {
-        guard panes.contains(where: { $0 === pane }),width != nil || height != nil else { throw Configuration.invalid("Choose --width-percent or --height-percent.") }
-        for fraction in [width,height].compactMap({ $0 }) { guard fraction.isFinite,(0.05...0.95).contains(fraction) else { throw Configuration.invalid("Pane percentages must be between 5 and 95.") } }
+        guard panes.contains(where: { $0 === pane }),width != nil || height != nil else { throw Configuration.invalid(localized("Choose --width-percent or --height-percent.")) }
+        for fraction in [width,height].compactMap({ $0 }) { guard fraction.isFinite,(0.05...0.95).contains(fraction) else { throw Configuration.invalid(localized("Pane percentages must be between 5 and 95.")) } }
         restoreSplitLayout(); root.layoutSubtreeIfNeeded(); applyRestoredGeometry()
         func enclosing(vertical: Bool) -> (NSSplitView,Bool)? {
             var child: NSView = pane
@@ -950,13 +952,13 @@ final class Workspace {
             return nil
         }
         let horizontal = width == nil ? nil : enclosing(vertical:true),vertical = height == nil ? nil : enclosing(vertical:false)
-        guard width == nil || horizontal != nil,height == nil || vertical != nil else { throw Configuration.invalid("This pane has no split on the requested axis.") }
+        guard width == nil || horizontal != nil,height == nil || vertical != nil else { throw Configuration.invalid(localized("This pane has no split on the requested axis.")) }
         if let width,let (split,first) = horizontal { position(split,fraction:first ? width : 1-width) }
         if let height,let (split,first) = vertical { position(split,fraction:first ? height : 1-height) }
         changed?()
     }
     func equalPanes(axis: String = "both") throws {
-        guard ["both","width","height"].contains(axis) else { throw Configuration.invalid("Axis must be both, width or height.") }
+        guard ["both","width","height"].contains(axis) else { throw Configuration.invalid(localized("Axis must be both, width or height.")) }
         restoreSplitLayout(); root.layoutSubtreeIfNeeded(); applyRestoredGeometry()
         func weight(_ view: NSView,vertical: Bool) -> Double {
             guard let split = view as? NSSplitView,split.arrangedSubviews.count == 2 else { return 1 }
@@ -978,13 +980,13 @@ final class Workspace {
         func capture(_ view: NSView) throws -> SavedSplit {
             if view === maximizedPlaceholder,let pane = maximizedPane { leaves.append(pane);return .pane }
             if let pane = view as? Pane { leaves.append(pane); return .pane }
-            guard let split = view as? NSSplitView,split.arrangedSubviews.count == 2 else { throw Configuration.invalid("Cannot save an incomplete split layout.") }
+            guard let split = view as? NSSplitView,split.arrangedSubviews.count == 2 else { throw Configuration.invalid(localized("Cannot save an incomplete split layout.")) }
             let length = (split.isVertical ? split.bounds.width : split.bounds.height)-split.dividerThickness
             let size = split.isVertical ? split.arrangedSubviews[0].frame.width : split.arrangedSubviews[0].frame.height
             let fraction=maximizedFractions[ObjectIdentifier(split)] ?? restoredFractions[ObjectIdentifier(split)] ?? Double(size/max(1,length))
             return .split(vertical:split.isVertical,fraction:max(0.05,min(0.95,fraction)),first:try capture(split.arrangedSubviews[0]),second:try capture(split.arrangedSubviews[1]))
         }
-        guard let view = maximizedLayout ?? root.subviews.first else { throw Configuration.invalid("Cannot save an empty tab.") }
+        guard let view = maximizedLayout ?? root.subviews.first else { throw Configuration.invalid(localized("Cannot save an empty tab.")) }
         let node = try capture(view); return SavedTab(root:node,activePane:leaves.firstIndex(where: { $0 === active }) ?? 0)
     }
     func makePane(_ config: Configuration,directory: String? = nil) -> Pane {

@@ -11,12 +11,12 @@ enum TOMLDocument {
     static func parse(_ text: String) throws -> TOMLTable {
         do { return try TOMLTable(string: text) }
         catch let error as TOMLParseError {
-            throw Configuration.invalid("TOML line \(error.source.begin.line), column \(error.source.begin.column): \(error.description)")
+            throw Configuration.invalid(localized("TOML line {0}, column {1}: {2}", values: ["\(error.source.begin.line)", "\(error.source.begin.column)", "\(error.description)"]))
         }
     }
     static func validateWriteDestination(_ url: URL) throws {
         let validating = ["--self-test","--benchmark","--external-benchmark","--site-screenshots","--recovery-test-host"].contains { CommandLine.arguments.contains($0) }
-        guard !validating || !Configuration.isLivePreferences(url) else { throw Configuration.invalid("Validation cannot write to live Moth preferences. Use an isolated fixture.") }
+        guard !validating || !Configuration.isLivePreferences(url) else { throw Configuration.invalid(localized("Validation cannot write to live Moth preferences. Use an isolated fixture.")) }
     }
     static func write(_ text: String, to url: URL) throws {
         try validateWriteDestination(url)
@@ -124,7 +124,7 @@ enum TOMLDocument {
                 if scalar == "\n" { line += 1; column = 1 } else { column += 1 }
             }
             if line == position.line && column == position.column { return utf16 }
-            throw Configuration.invalid("Cannot locate a TOML value to update; the original file was left unchanged.")
+            throw Configuration.invalid(localized("Cannot locate a TOML value to update; the original file was left unchanged."))
         }
         func replacement(_ old: TOMLValueConvertible, _ new: TOMLValueConvertible) throws {
             if old.tomlValue == new.tomlValue { return }
@@ -209,7 +209,7 @@ enum TOMLDocument {
                         return
                     }
                     index = line.location+line.length
-                } else { throw Configuration.invalid("Cannot locate the TOML section to update.") }
+                } else { throw Configuration.invalid(localized("Cannot locate the TOML section to update.")) }
                 let separator = index == ns.length && index > 0 && !text.hasSuffix("\n") ? "\n" : ""
                 inserts[index, default: ""] += separator + missing.joined()
             }

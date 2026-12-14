@@ -1,5 +1,18 @@
 [
   {
+    "version": "0.34.0",
+    "build": 88,
+    "status": "released",
+    "sections": [
+      {
+        "title": "Added",
+        "items": [
+          "Moth now supports 14 languages. The Find bar, Settings sidebar and command history adapt to longer labels."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.33.0",
     "build": 87,
     "status": "released",

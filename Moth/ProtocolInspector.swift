@@ -48,25 +48,25 @@ private struct ControlReader {
         let label:String
         switch state {
         case .csi:
-            let names:[UInt8:String] = [65:"Cursor up",66:"Cursor down",67:"Cursor right",68:"Cursor left",71:"Cursor column",
-                72:"Cursor position",102:"Cursor position",74:"Erase display",75:"Erase line",104:"Set mode",108:"Reset mode",
-                109:"SGR · text attributes",110:"Device status query",82:"Cursor report",99:"Device attributes",
-                114:"Scrolling region",116:"Window operation",126:"Key or paste boundary"]
+            let names:[UInt8:String] = [65:localized("Cursor up"),66:localized("Cursor down"),67:localized("Cursor right"),68:localized("Cursor left"),71:localized("Cursor column"),
+                72:localized("Cursor position"),102:localized("Cursor position"),74:localized("Erase display"),75:localized("Erase line"),104:localized("Set mode"),108:localized("Reset mode"),
+                109:localized("SGR · text attributes"),110:localized("Device status query"),82:localized("Cursor report"),99:localized("Device attributes"),
+                114:localized("Scrolling region"),116:localized("Window operation"),126:localized("Key or paste boundary")]
             let params = String(decoding:bytes.dropFirst(2).dropLast().filter { (48...63).contains($0) },as:UTF8.self)
-            label = "CSI · "+(names[final] ?? "Control")+" "+params
+            label = "CSI · "+(names[final] ?? localized("Control"))+" "+params
         case .string:
             switch bytes[1] {
             case 93:
                 let code = String(decoding:bytes.dropFirst(2).prefix { (48...57).contains($0) },as:UTF8.self)
-                let names = ["0":"Title","2":"Title","4":"Palette","7":"Directory","8":"Hyperlink","52":"Clipboard","133":"Shell integration"]
-                label = "OSC "+code+" · "+(names[code] ?? "Operating system command")
-            case 80: label = "DCS · Device control string"
-            case 95: label = "APC · Application command"
-            case 94: label = "PM · Privacy message"
-            default: label = "SOS · String"
+                let names = ["0":localized("Title"),"2":localized("Title"),"4":localized("Palette"),"7":localized("Directory"),"8":localized("Hyperlink"),"52":localized("Clipboard"),"133":localized("Shell integration")]
+                label = "OSC "+code+" · "+(names[code] ?? localized("Operating system command"))
+            case 80: label = localized("DCS · Device control string")
+            case 95: label = localized("APC · Application command")
+            case 94: label = localized("PM · Privacy message")
+            default: label = localized("SOS · String")
             }
         default:
-            label = "ESC · "+([55:"Save cursor",56:"Restore cursor",68:"Index",77:"Reverse index",99:"Reset"][Int(final)] ?? "Escape")
+            label = "ESC · "+([55:localized("Save cursor"),56:localized("Restore cursor"),68:localized("Index"),77:localized("Reverse index"),99:localized("Reset")][Int(final)] ?? localized("Escape"))
         }
         return label+"    "+raw
     }
@@ -89,18 +89,18 @@ final class ProtocolInspector:NSWindowController,NSWindowDelegate,NSSearchFieldD
         w.delegate = self
         w.isReleasedWhenClosed = false
         w.minSize = NSSize(width:560,height:260)
-        w.title = "Protocol Inspector"
+        w.title = localized("Protocol Inspector")
         w.center()
-        search.placeholderString = "Filter sequences"
+        search.placeholderString = localized("Filter sequences")
         search.delegate = self
-        direction.addItems(withTitles:["Both directions","Incoming","Outgoing"])
+        direction.addItems(withTitles:[localized("Both directions"),localized("Incoming"),localized("Outgoing")])
         direction.target = self
         direction.action = #selector(refresh)
-        pause.title = "Pause"
+        pause.title = localized("Pause")
         pause.bezelStyle = .rounded
         pause.target = self
         pause.action = #selector(toggle)
-        let controls = NSStackView(views:[search,direction,pause,NSButton(title:"Clear",target:self,action:#selector(clear))])
+        let controls = NSStackView(views:[search,direction,pause,NSButton(title:localized("Clear Trace"),target:self,action:#selector(clear))])
         let scroll = NSScrollView()
         scroll.hasVerticalScroller = true
         text.isEditable = false
@@ -126,8 +126,8 @@ final class ProtocolInspector:NSWindowController,NSWindowDelegate,NSSearchFieldD
         source = view
         view.inspector = self
         paused = false
-        pause.title = "Pause"
-        window?.title = "Protocol Inspector · Live"
+        pause.title = localized("Pause")
+        window?.title = localized("Protocol Inspector · Live")
         showWindow(nil)
     }
     func windowWillClose(_ notification:Notification) {
@@ -145,8 +145,8 @@ final class ProtocolInspector:NSWindowController,NSWindowDelegate,NSSearchFieldD
     @objc func toggle() {
         paused.toggle()
         readers = [ControlReader(),ControlReader()]
-        pause.title = paused ? "Resume" : "Pause"
-        window?.title = paused ? "Protocol Inspector · Paused" : "Protocol Inspector · Live"
+        pause.title = paused ? localized("Resume") : localized("Pause")
+        window?.title = paused ? localized("Protocol Inspector · Paused") : localized("Protocol Inspector · Live")
     }
     func receive(_ bytes:ArraySlice<UInt8>,outgoing:Bool) {
         guard !paused else { return }
@@ -175,10 +175,10 @@ extension App {
         guard let t = active?.workspace.active?.terminal else { return }
         if t.inspector != nil { protocolInspector.showWindow(nil); return }
         let alert = NSAlert()
-        alert.messageText = "Inspect terminal control sequences?"
-        alert.informativeText = "Incoming and outgoing controls can contain private paths, clipboard contents or input. This replaces any previous trace. Closing the inspector clears its in-memory history."
-        alert.addButton(withTitle:"Cancel")
-        alert.addButton(withTitle:"Start Inspecting")
+        alert.messageText = localized("Inspect terminal control sequences?")
+        alert.informativeText = localized("Incoming and outgoing controls can contain private paths, clipboard contents or input. This replaces any previous trace. Closing the inspector clears its in-memory history.")
+        alert.addButton(withTitle:localized("Cancel"))
+        alert.addButton(withTitle:localized("Start Inspecting"))
         if alert.runModal() == .alertSecondButtonReturn { protocolInspector.attach(t) }
     }
 }

@@ -7,6 +7,31 @@ import SwiftTerm
 import UserNotifications
 import Carbon
 
+/// English source strings also serve as the fallback for untranslated controls.
+func localized(_ source: String) -> String {
+    Bundle.main.localizedString(forKey: source, value: source, table: nil)
+}
+
+/// Substitute in one pass so braces in user content remain literal.
+func localized(_ source: String, values: [String]) -> String {
+    let template = localized(source)
+    let tokens = try! NSRegularExpression(pattern: #"\{([0-9]+)\}"#)
+    let result = NSMutableString(string: template)
+    for match in tokens.matches(in: template, range: NSRange(location: 0, length: result.length)).reversed() {
+        let digits = (template as NSString).substring(with: match.range(at: 1))
+        if let index = Int(digits), values.indices.contains(index) {
+            result.replaceCharacters(in: match.range, with: values[index])
+        }
+    }
+    return result as String
+}
+
+func mothWebsite(_ path: String) -> URL {
+    let language = Bundle.main.preferredLocalizations.first ?? "en-GB"
+    let prefix = ["en", "en-GB", "Base"].contains(language) ? "" : language.lowercased() + "/"
+    return URL(string: "https://getmoth.dev/" + prefix + path)!
+}
+
 @main
 final class App: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     lazy var dropDownController = DropDownController(application:self)
@@ -63,7 +88,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         pane.terminal.needsDisplay = true
         active?.refreshSearch()
     }
-    @objc func showDocumentation(_ sender: Any?) { NSWorkspace.shared.open(URL(string:"https://getmoth.dev/docs/")!) }
+    @objc func showDocumentation(_ sender: Any?) { NSWorkspace.shared.open(mothWebsite("docs/")) }
 
     @objc func showReleaseNotes(_ sender: Any?) {
         if releaseNotesWindow == nil { releaseNotesWindow = ReleaseNotesWindowController() }
@@ -134,7 +159,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         }
         if !reviewing {
             do { paneControlServer = try PaneControlServer(path:PaneControl.socketPath) { [weak self] request in
-                guard let self else { throw Configuration.invalid("Moth is closing.") }; return try self.handlePaneControl(request)
+                guard let self else { throw Configuration.invalid(localized("Moth is closing.")) }; return try self.handlePaneControl(request)
             } } catch { showError(error) }
         }
         if !reviewing,restoreSessions() { }
@@ -188,7 +213,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             if keepingSessions { shuttingDown = true; return .terminateNow }
         }
         let programs = Array(Set(windows.flatMap(\.confirmationPrograms))).sorted()
-        if !updateRelaunchPending && !programs.isEmpty && !confirm("Quit Moth?", detail: "Running programs: \(programs.joined(separator: ", ")). Closing will end their sessions.", button: "Quit") { return .terminateCancel }
+        if !updateRelaunchPending && !programs.isEmpty && !confirm(localized("Quit Moth?"), detail: localized("Running programs: {0}. Closing will end their sessions.", values: ["\(programs.joined(separator: ", "))"]), button: localized("Quit")) { return .terminateCancel }
         shuttingDown = true; recoveryTimer?.invalidate(); windows.forEach { $0.stop() }
         if SessionRecovery.enabled { try? FileManager.default.removeItem(at:SessionRecovery.manifestURL) }
         return .terminateNow
@@ -197,17 +222,17 @@ final class App: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     func updateCycleDidFinish() { updateRelaunchPending = false }
     static func updateSessionAlert(canKeepSessions: Bool) -> NSAlert {
         let alert = NSAlert()
-        alert.messageText = "Keep your sessions while updating?"
+        alert.messageText = localized("Keep your sessions while updating?")
         if canKeepSessions {
-            alert.informativeText = "Moth will install the update and relaunch. Keep Sessions preserves your windows, tabs, splits and running programs. End Sessions closes them before relaunching."
-            alert.addButton(withTitle:"Keep Sessions & Relaunch")
-            alert.addButton(withTitle:"End Sessions & Relaunch")
-            alert.addButton(withTitle:"Cancel").keyEquivalent = "\u{1b}"
+            alert.informativeText = localized("Moth will install the update and relaunch. Keep Sessions preserves your windows, tabs, splits and running programs. End Sessions closes them before relaunching.")
+            alert.addButton(withTitle:localized("Keep Sessions & Relaunch"))
+            alert.addButton(withTitle:localized("End Sessions & Relaunch"))
+            alert.addButton(withTitle:localized("Cancel")).keyEquivalent = "\u{1b}"
         } else {
-            alert.messageText = "Some sessions cannot be kept during this update"
-            alert.informativeText = "Some running panes cannot be preserved because session recovery is unavailable for them. Cancel to leave them running, or end all sessions to install the update and relaunch."
-            alert.addButton(withTitle:"Cancel").keyEquivalent = "\r"
-            alert.addButton(withTitle:"End Sessions & Relaunch")
+            alert.messageText = localized("Some sessions cannot be kept during this update")
+            alert.informativeText = localized("Some running panes cannot be preserved because session recovery is unavailable for them. Cancel to leave them running, or end all sessions to install the update and relaunch.")
+            alert.addButton(withTitle:localized("Cancel")).keyEquivalent = "\r"
+            alert.addButton(withTitle:localized("End Sessions & Relaunch"))
         }
         alert.buttons[1].hasDestructiveAction = true
         return alert
@@ -226,7 +251,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     }
     func confirm(_ title: String, detail: String, button: String) -> Bool {
         let alert = NSAlert(); alert.messageText = title; alert.informativeText = detail
-        alert.addButton(withTitle: button); alert.addButton(withTitle: "Cancel")
+        alert.addButton(withTitle: button); alert.addButton(withTitle: localized("Cancel"))
         return alert.runModal() == .alertFirstButtonReturn
     }
     @objc func newTab(_ sender: Any?) { if let active { active.newTab(nil) } else { newWindow(nil) } }
@@ -250,26 +275,26 @@ final class App: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         let destinations = windows.enumerated().flatMap { windowIndex,window in
             window.workspaces.enumerated().flatMap { tabIndex,tab in
                 tab.orderedPanes.enumerated().filter { _,pane in tab.inputPanes.contains(where: { $0 === pane }) }.map { paneIndex,pane in
-                    (pane,"Window \(windowIndex+1) · Tab \(tabIndex+1) · Pane \(paneIndex+1) — \(pane.title) · \(pane.id.uuidString.prefix(8))")
+                    (pane,localized("Window {0} · Tab {1} · Pane {2} — {3} · {4}", values: ["\(windowIndex+1)", "\(tabIndex+1)", "\(paneIndex+1)", "\(pane.title)", "\(pane.id.uuidString.prefix(8))"]))
                 }
             }
         }
         guard !destinations.isEmpty else { return }
-        let alert = NSAlert(); alert.messageText = "Send Text to Pane"
-        alert.informativeText = "Send text to a terminal without changing focus. Pane numbers follow their position in the layout."
-        alert.addButton(withTitle:"Send"); alert.addButton(withTitle:"Cancel")
+        let alert = NSAlert(); alert.messageText = localized("Send Text to Pane")
+        alert.informativeText = localized("Send text to a terminal without changing focus. Pane numbers follow their position in the layout.")
+        alert.addButton(withTitle:localized("Send")); alert.addButton(withTitle:localized("Cancel"))
         let content = NSView(frame:NSRect(x:0,y:0,width:480,height:220))
         let target = NSPopUpButton(frame:NSRect(x:0,y:188,width:480,height:26))
-        target.addItem(withTitle:"All live panes in the current tab")
-        target.setAccessibilityLabel("Destination pane")
+        target.addItem(withTitle:localized("All live panes in the current tab"))
+        target.setAccessibilityLabel(localized("Destination pane"))
         for (_,title) in destinations { target.addItem(withTitle:title) }
         if let index = destinations.firstIndex(where: { $0.0 !== workspace.active }) { target.selectItem(at:index+1) }
         else { target.selectItem(at:1) }
         let scroll = NSScrollView(frame:NSRect(x:0,y:36,width:480,height:142)); scroll.hasVerticalScroller = true; scroll.borderType = .bezelBorder
         let text = NSTextView(frame:scroll.bounds); text.isRichText = false; text.isAutomaticQuoteSubstitutionEnabled = false; text.isAutomaticDashSubstitutionEnabled = false
-        text.setAccessibilityLabel("Text to send")
+        text.setAccessibilityLabel(localized("Text to send"))
         text.autoresizingMask = [.width]; text.isVerticallyResizable = true; scroll.documentView = text
-        let submit = NSButton(checkboxWithTitle:"Send Return after text",target:nil,action:nil); submit.frame = NSRect(x:0,y:0,width:480,height:24)
+        let submit = NSButton(checkboxWithTitle:localized("Send Return after text"),target:nil,action:nil); submit.frame = NSRect(x:0,y:0,width:480,height:24)
         content.addSubview(target); content.addSubview(scroll); content.addSubview(submit); alert.accessoryView = content
         alert.window.initialFirstResponder = text
         guard alert.runModal() == .alertFirstButtonReturn,!text.string.isEmpty else { return }
@@ -282,7 +307,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         if menuItem.action == #selector(saveMetalPreset(_:)) { return active?.workspace.active?.terminal.terminalEffect != nil }
         if menuItem.action == #selector(editShader(_:)) {
             let enabled = active?.workspace.active?.terminal.usesGPU == true
-            menuItem.toolTip = enabled ? "Write a Metal fragment for the active pane" : "Enable Metal in Settings → Advanced"
+            menuItem.toolTip = enabled ? localized("Write a Metal fragment for the active pane") : localized("Enable Metal in Settings → Advanced")
             return enabled
         }
         if menuItem.action == #selector(loadMetalPreset(_:)) { return active?.workspace.active?.terminal.usesGPU == true }
@@ -303,11 +328,11 @@ final class App: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         }
         if menuItem.action == #selector(sendTextToPane(_:)) { return windows.flatMap(\.workspaces).contains { !$0.inputPanes.isEmpty } }
         if menuItem.action == #selector(checkForUpdates(_:)) {
-            menuItem.title = updateChecker.isChecking ? "Checking for Updates…":"Check for Updates…"
+            menuItem.title = localized(updateChecker.isChecking ? "Checking for Updates…":"Check for Updates…")
             return !updateChecker.isChecking
         }
         if menuItem.action == #selector(toggleMaximizePane(_:)) {
-            menuItem.title=active?.workspace.isPaneMaximized == true ? "Restore Split Layout":"Maximise Pane"
+            menuItem.title=localized(active?.workspace.isPaneMaximized == true ? "Restore Split Layout":"Maximise Pane")
             return (active?.workspace.panes.count ?? 0)>1
         }
         if menuItem.action == #selector(changeTheme(_:)) {
@@ -403,13 +428,13 @@ final class App: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     func showError(_ error: Error) { NSAlert(error: error).runModal() }
     func buildMenu() {
         let main = NSMenu()
-        func menu(_ title: String) -> NSMenu { let item = NSMenuItem(); item.title = title; let sub = NSMenu(title: title); item.submenu = sub; main.addItem(item); return sub }
-        func item(_ menu: NSMenu, _ title: String, _ selector: Selector, _ key: String = "", _ flags: NSEvent.ModifierFlags = .command, action: String? = nil, target: AnyObject? = nil) {
+        func menu(_ title: String) -> NSMenu { let item = NSMenuItem(); item.title = localized(title); let sub = NSMenu(title: localized(title)); item.submenu = sub; main.addItem(item); return sub }
+        func item(_ menu: NSMenu, _ title: String, _ selector: Selector, _ key: String = "", _ flags: NSEvent.ModifierFlags = .command, action: String? = nil, target: AnyObject? = nil, localize: Bool = true) {
             let shortcut = action.flatMap { config.keybindings[$0] }.flatMap(Configuration.shortcut)
             let modifiers = shortcut?.1 ?? flags
             let equivalent = shortcut?.0 ?? key
             // AppKit represents shifted letters with uppercase key equivalents.
-            let item = NSMenuItem(title: title, action: selector, keyEquivalent: modifiers.contains(.shift) ? equivalent.uppercased() : equivalent)
+            let item = NSMenuItem(title: localize ? localized(title) : title, action: selector, keyEquivalent: modifiers.contains(.shift) ? equivalent.uppercased() : equivalent)
             item.keyEquivalentModifierMask = modifiers; item.target = target ?? self
             menu.addItem(item)
         }
@@ -457,14 +482,14 @@ final class App: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         item(shell,"Broadcast Input to Tab",#selector(toggleBroadcastInput(_:)))
         shell.addItem(.separator())
         item(shell,"Detach Session",#selector(detachCurrentSession(_:)))
-        shell.items.last?.toolTip = "Keep this pane’s shell and jobs running. Available for sessions created with session persistence enabled in Advanced settings."
+        shell.items.last?.toolTip = localized("Keep this pane’s shell and jobs running. Available for sessions created with session persistence enabled in Advanced settings.")
         appendDetachedSessionMenu(to:shell)
         shell.addItem(.separator()); item(shell, "Reset Terminal", #selector(resetTerminal(_:)), action: "resetTerminal")
         item(shell, "Close Pane", #selector(closePane(_:)), action: "closePane")
         let edit = menu("Edit")
         // nil targets follow the responder chain to the focused terminal.
         for (title, selector, key) in [("Copy", #selector(NSText.copy(_:)), "c"), ("Paste", #selector(NSText.paste(_:)), "v"), ("Select All", #selector(NSText.selectAll(_:)), "a")] {
-            let entry = NSMenuItem(title: title, action: selector, keyEquivalent: key); edit.addItem(entry)
+            let entry = NSMenuItem(title: localized(title), action: selector, keyEquivalent: key); edit.addItem(entry)
         }
         edit.addItem(.separator())
         item(edit,"Open Manual Page",#selector(openManualPage(_:)),action:"openManualPage")
@@ -476,10 +501,10 @@ final class App: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         item(view,"Maximise Pane",#selector(toggleMaximizePane(_:)),action:"toggleMaximizePane")
         item(view, "Next Pane", #selector(nextPane(_:)), action: "nextPane")
         item(view, "Next Tab", #selector(nextTab(_:)), action: "nextTab")
-        let tabsItem = NSMenuItem(title: "Select Tab", action: nil, keyEquivalent: "")
-        let tabsMenu = NSMenu(title: "Select Tab"); tabsItem.submenu = tabsMenu; view.addItem(tabsItem)
+        let tabsItem = NSMenuItem(title: localized("Select Tab"), action: nil, keyEquivalent: "")
+        let tabsMenu = NSMenu(title: localized("Select Tab")); tabsItem.submenu = tabsMenu; view.addItem(tabsItem)
         for number in 1...9 {
-            item(tabsMenu, "Tab \(number)", #selector(selectTabNumber(_:)), action: "selectTab\(number)")
+            item(tabsMenu, String(format:localized("Tab %d"),number), #selector(selectTabNumber(_:)), action: "selectTab\(number)")
             tabsMenu.items.last?.tag = number-1
         }
         item(view, "Move Tab Left", #selector(moveTabLeft(_:)), "[", [.command, .control, .shift])
@@ -487,7 +512,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         item(view, "Increase Font Size", #selector(zoomIn(_:)), "+")
         item(view, "Decrease Font Size", #selector(zoomOut(_:)), "-")
         view.addItem(.separator())
-        let fullscreen = FullscreenMenuItem(title:"Toggle Full Screen",action:#selector(toggleNativeFullScreen(_:)),keyEquivalent:"f")
+        let fullscreen = FullscreenMenuItem(title:localized("Toggle Full Screen"),action:#selector(toggleNativeFullScreen(_:)),keyEquivalent:"f")
         fullscreen.target = self; fullscreen.allowsAutomaticKeyEquivalentLocalization = false; fullscreen.keyEquivalentModifierMask = [.command,.control]; view.addItem(fullscreen)
         addEffects(to:view)
         item(view,"Scrollback Minimap",#selector(toggleMap(_:)))
@@ -496,34 +521,34 @@ final class App: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         item(view,"Inspect Glyph at Cursor",#selector(inspectCursorGlyph(_:)))
         item(view, "Settings…", #selector(showSettings(_:)))
         view.addItem(.separator())
-        let cursorItem = NSMenuItem(title: "Cursor", action: nil, keyEquivalent: "")
-        let cursorMenu = NSMenu(title: "Cursor"); cursorItem.submenu = cursorMenu; view.addItem(cursorItem)
+        let cursorItem = NSMenuItem(title: localized("Cursor"), action: nil, keyEquivalent: "")
+        let cursorMenu = NSMenu(title: localized("Cursor")); cursorItem.submenu = cursorMenu; view.addItem(cursorItem)
         for shape in ["block", "underline", "bar"] {
-            let entry = NSMenuItem(title: shape.capitalized, action: #selector(selectCursorShape(_:)), keyEquivalent: "")
+            let entry = NSMenuItem(title: localized(shape.capitalized), action: #selector(selectCursorShape(_:)), keyEquivalent: "")
             entry.representedObject = shape; entry.target = self; entry.state = current.cursor.shape == shape ? .on : .off
             cursorMenu.addItem(entry)
         }
         cursorMenu.addItem(.separator())
         for (animation, title) in [("breathe", "Breathe"), ("blink", "Blink"), ("noblink", "No Blink")] {
-            let entry = NSMenuItem(title: title, action: #selector(selectCursorAnimation(_:)), keyEquivalent: "")
+            let entry = NSMenuItem(title: localized(title), action: #selector(selectCursorAnimation(_:)), keyEquivalent: "")
             entry.representedObject = animation; entry.target = self; entry.state = current.cursor.animation == animation ? .on : .off
             cursorMenu.addItem(entry)
         }
         view.addItem(.separator())
         item(view,"Keyboard Sounds",#selector(toggleKeyboardSounds(_:)),action:"toggleKeyboardSounds")
         view.items.last?.state = current.keyboardSound.enabled ? .on : .off
-        let bellItem = NSMenuItem(title: "Bell", action: nil, keyEquivalent: "")
-        let bellMenu = NSMenu(title: "Bell"); bellItem.submenu = bellMenu; view.addItem(bellItem)
+        let bellItem = NSMenuItem(title: localized("Bell"), action: nil, keyEquivalent: "")
+        let bellMenu = NSMenu(title: localized("Bell")); bellItem.submenu = bellMenu; view.addItem(bellItem)
         for (mode,title) in [("visual","Visual"),("sound","Sound"),("both","Visual and Sound"),("off","Off")] {
-            let entry = NSMenuItem(title: title, action: #selector(selectBellMode(_:)), keyEquivalent: "")
+            let entry = NSMenuItem(title: localized(title), action: #selector(selectBellMode(_:)), keyEquivalent: "")
             entry.target = self; entry.representedObject = mode; entry.state = current.bell.mode == mode ? .on : .off
             bellMenu.addItem(entry)
         }
         bellMenu.addItem(.separator())
-        let effectItem = NSMenuItem(title: "Visual Effect", action: nil, keyEquivalent: "")
-        let effectMenu = NSMenu(title: "Visual Effect"); effectItem.submenu = effectMenu; bellMenu.addItem(effectItem)
+        let effectItem = NSMenuItem(title: localized("Visual Effect"), action: nil, keyEquivalent: "")
+        let effectMenu = NSMenu(title: localized("Visual Effect")); effectItem.submenu = effectMenu; bellMenu.addItem(effectItem)
         for (style,title) in [("border","Pane Border"),("flash","Soft Pane Flash"),("window-border","Window Border")] {
-            let entry = NSMenuItem(title: title, action: #selector(selectBellStyle(_:)), keyEquivalent: "")
+            let entry = NSMenuItem(title: localized(title), action: #selector(selectBellStyle(_:)), keyEquivalent: "")
             entry.target = self; entry.representedObject = style; entry.state = current.bell.style == style ? .on : .off
             effectMenu.addItem(entry)
         }
@@ -540,21 +565,21 @@ final class App: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         item(macrosMenu,"Stop Playback",#selector(stopMacro(_:))); macrosMenu.addItem(.separator())
         for name in config.macros.keys.sorted() {
             let macro = config.macros[name]!, key = Configuration.shortcut(macro.shortcut)
-            item(macrosMenu,name,#selector(runMacro(_:)),key?.0 ?? "",key?.1 ?? .command)
+            item(macrosMenu,name,#selector(runMacro(_:)),key?.0 ?? "",key?.1 ?? .command,localize:false)
             macrosMenu.items.last?.representedObject = name
         }
         let windowsMenu = menu("Window")
-        let newProfileItem = NSMenuItem(title:"New Window with Profile",action:nil,keyEquivalent:"")
-        let newProfileMenu = NSMenu(title:"New Window with Profile"); newProfileItem.submenu = newProfileMenu; windowsMenu.addItem(newProfileItem)
-        let assignItem = NSMenuItem(title:"Window Profile",action:nil,keyEquivalent:"")
-        let assignMenu = NSMenu(title:"Window Profile"); assignItem.submenu = assignMenu; windowsMenu.addItem(assignItem)
-        for (name,id) in [("Default",Optional<String>.none)]+profiles.map({ ($0.name,Optional($0.id)) }) {
-            item(newProfileMenu,name,#selector(newProfileWindow(_:))); newProfileMenu.items.last?.representedObject = id
-            item(assignMenu,name,#selector(assignWindowProfile(_:))); assignMenu.items.last?.representedObject = id
+        let newProfileItem = NSMenuItem(title:localized("New Window with Profile"),action:nil,keyEquivalent:"")
+        let newProfileMenu = NSMenu(title:localized("New Window with Profile")); newProfileItem.submenu = newProfileMenu; windowsMenu.addItem(newProfileItem)
+        let assignItem = NSMenuItem(title:localized("Window Profile"),action:nil,keyEquivalent:"")
+        let assignMenu = NSMenu(title:localized("Window Profile")); assignItem.submenu = assignMenu; windowsMenu.addItem(assignItem)
+        for (name,id) in [(localized("Default"),Optional<String>.none)]+profiles.map({ ($0.name,Optional($0.id)) }) {
+            item(newProfileMenu,name,#selector(newProfileWindow(_:)),localize:false); newProfileMenu.items.last?.representedObject = id
+            item(assignMenu,name,#selector(assignWindowProfile(_:)),localize:false); assignMenu.items.last?.representedObject = id
         }
         item(windowsMenu,"Manage Profiles…",#selector(showProfiles(_:)))
-        let encodingItem = NSMenuItem(title:"Text Encoding",action:nil,keyEquivalent:"")
-        let encodingMenu = NSMenu(title:"Text Encoding"); encodingItem.submenu = encodingMenu; windowsMenu.addItem(encodingItem)
+        let encodingItem = NSMenuItem(title:localized("Text Encoding"),action:nil,keyEquivalent:"")
+        let encodingMenu = NSMenu(title:localized("Text Encoding")); encodingItem.submenu = encodingMenu; windowsMenu.addItem(encodingItem)
         for encoding in TerminalTextEncoding.available(active?.config ?? config) { item(encodingMenu,encoding.title+(config.enabledEncodings.contains(encoding.id) ? "" : " (current)"),#selector(changeTextEncoding(_:))); encodingMenu.items.last?.representedObject = encoding.id }
         windowsMenu.addItem(.separator())
         item(windowsMenu, "Saved Layouts…", #selector(showSavedLayouts(_:)), action:"openLayouts")
@@ -756,11 +781,11 @@ final class TerminalWindowController: NSWindowController, NSWindowDelegate {
         footer.isHidden = !showFooter; footerHeight.constant = showFooter ? 28 : 0
         placeChrome(height:showFooter ? 28 : 0)
         let error = application.configError ?? application.profileError ?? application.recoveryError
-        status.stringValue = !config.window.showStatusBar ? "" : error == nil ? "\(workspace.title)   ·   \(workspace.active.dimensions.stringValue)" : (application.recoveryError != nil && application.configError == nil && application.profileError == nil ? "Session recovery unavailable" : "Configuration error · using last valid settings")
-        if MacroRecorder.shared.source === workspace.active.terminal { status.stringValue = "● Recording macro · Stop from the Macros menu" }
-        if broadcasting { status.stringValue = "● Broadcasting input to \(workspace.inputPanes.count) panes" }
+        status.stringValue = !config.window.showStatusBar ? "" : error == nil ? "\(workspace.title)   ·   \(workspace.active.dimensions.stringValue)" : (application.recoveryError != nil && application.configError == nil && application.profileError == nil ? localized("Session recovery unavailable") : localized("Configuration error · using last valid settings"))
+        if MacroRecorder.shared.source === workspace.active.terminal { status.stringValue = localized("● Recording macro · Stop from the Macros menu") }
+        if broadcasting { status.stringValue = localized("● Broadcasting input to {0} panes", values: ["\(workspace.inputPanes.count)"]) }
         status.textColor = broadcasting ? .systemOrange : .secondaryLabelColor
-        status.toolTip = broadcasting ? "Input goes to every live pane in this tab. Turn off Shell → Broadcast Input to Tab to stop." : error?.localizedDescription ?? workspace.title
+        status.toolTip = broadcasting ? localized("Input goes to every live pane in this tab. Turn off Shell → Broadcast Input to Tab to stop.") : error?.localizedDescription ?? workspace.title
         window?.title = workspace.title+(profileSnapshot.map { " — "+$0.name } ?? "")
         if !findBar.isHidden && searchPane !== workspace.active { refreshSearch() }
         let signature = "\(index):" + workspaces.map { "\($0.id):\($0.title)" }.joined(separator: "|")
@@ -771,10 +796,10 @@ final class TerminalWindowController: NSWindowController, NSWindowDelegate {
         for (i, ws) in workspaces.enumerated() {
             let button = TerminalTabButton(title: "\(i+1)  \(ws.title)", target: self, action: #selector(selectTab(_:)))
             button.workspaceID = ws.id; button.sourceController = self
-            button.toolTip = "\(ws.title) · Drag to reorder or move to another window"
+            button.toolTip = localized("{0} · Drag to reorder or move to another window", values: ["\(ws.title)"])
             button.tag = i; button.isBordered = false; button.state = i == index ? .on : .off
             button.font = .systemFont(ofSize: 11, weight: i == index ? .medium : .regular)
-            button.lineBreakMode = .byTruncatingMiddle; button.setAccessibilityLabel("Tab \(i+1): \(ws.title)")
+            button.lineBreakMode = .byTruncatingMiddle; button.setAccessibilityLabel(localized("Tab {0}: {1}", values: ["\(i+1)", "\(ws.title)"]))
             button.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
             tabs.addArrangedSubview(TerminalTabItem(button:button))
         }
@@ -819,7 +844,7 @@ final class TerminalWindowController: NSWindowController, NSWindowDelegate {
     func nextTab() { index = (index+1)%workspaces.count; showWorkspace() }
     func closePane() {
         let programs = workspace.active.closeWarningPrograms(config.closeConfirmation)
-        guard programs.isEmpty || application.confirm("Close this shell session?", detail: "Running programs: \(programs.joined(separator: ", ")). The session will end.", button: "Close Session") else { return }
+        guard programs.isEmpty || application.confirm(localized("Close this shell session?"), detail: localized("Running programs: {0}. The session will end.", values: ["\(programs.joined(separator: ", "))"]), button: localized("Close Session")) else { return }
         removeSession(workspace.active,from:workspace)
     }
     func removeSession(_ pane: Pane,from ws: Workspace) {
@@ -887,7 +912,7 @@ final class TerminalWindowController: NSWindowController, NSWindowDelegate {
     func closeTab(_ id: UUID) {
         guard let ws = workspaces.first(where: { $0.id == id }) else { return }
         let programs = Array(Set(ws.panes.flatMap { $0.closeWarningPrograms(config.closeConfirmation) })).sorted()
-        guard programs.isEmpty || application.confirm("Close this tab?",detail:"Running programs: "+programs.joined(separator:", ")+". Their sessions will end.",button:"Close Tab") else { return }
+        guard programs.isEmpty || application.confirm(localized("Close this tab?"),detail:localized("Running programs: ")+programs.joined(separator:", ")+localized(". Their sessions will end."),button:localized("Close Tab")) else { return }
         guard let removed = takeWorkspace(id) else { return }; removed.stop()
         if workspaces.isEmpty { window?.close() }
         application.checkpointTransferredSessions()
@@ -899,7 +924,7 @@ final class TerminalWindowController: NSWindowController, NSWindowDelegate {
     }
     func showFind() {
         pendingInitialFocus = false
-        findBar.isHidden = false; findHeight.constant = 38
+        findHeight.isActive = false; findBar.isHidden = false
         content.layoutSubtreeIfNeeded()
         refreshSearch(); window?.makeFirstResponder(findBar.field)
         if searchTimer == nil {
@@ -913,7 +938,7 @@ final class TerminalWindowController: NSWindowController, NSWindowDelegate {
     func hideFind() {
         searchPane?.sessionMap?.matches = []
         searchDebounce?.cancel(); searchTimer?.invalidate(); searchTimer = nil
-        findBar.isHidden = true; findHeight.constant = 0
+        findBar.isHidden = true; findHeight.isActive = true
         content.layoutSubtreeIfNeeded(); if !workspaces.isEmpty { pendingInitialFocus = workspace.active.terminal.replayingSession; window?.makeFirstResponder(workspace.active.terminal) }
     }
     private func scheduleSearch() {
@@ -934,8 +959,7 @@ final class TerminalWindowController: NSWindowController, NSWindowDelegate {
         searchIndex = old.flatMap { searchMatches.firstIndex(of: $0) } ?? (searchMatches.isEmpty ? -1 : 0)
         revealFind()
         findBar.count.textColor = result.error == nil ? .secondaryLabelColor : .systemRed
-        findBar.count.toolTip = result.error ?? (result.truncated ? "Search stopped at its result or time limit; these are partial results." : nil)
-        if result.error != nil { findBar.count.stringValue = "Invalid regex" }
+        findBar.count.toolTip = result.error ?? (result.truncated ? localized("Search stopped at its result or time limit; these are partial results.") : nil)
     }
     func stepFind(_ direction: Int) {
         if findBar.isHidden { showFind() }
@@ -947,13 +971,13 @@ final class TerminalWindowController: NSWindowController, NSWindowDelegate {
     }
     private func revealFind() {
         if searchMatches.indices.contains(searchIndex) { _ = searchPane?.terminal.revealSearchMatch(searchMatches[searchIndex]) }
-        if searchError != nil { findBar.count.stringValue = "Invalid regex"; return }
-        findBar.count.stringValue = findBar.field.stringValue.isEmpty ? "" : searchMatches.isEmpty ? (searchTruncated ? "Search limit reached" : "No matches") : "\(searchIndex+1) of \(searchMatches.count)\(searchTruncated ? "+" : "")"
+        if searchError != nil { findBar.resultText = localized("Invalid regex"); return }
+        findBar.resultText = findBar.field.stringValue.isEmpty ? "" : searchMatches.isEmpty ? (searchTruncated ? localized("Search limit reached") : localized("No matches")) : "\(searchIndex+1) / \(searchMatches.count)\(searchTruncated ? "+" : "")"
     }
     func stop() { searchDebounce?.cancel(); searchTimer?.invalidate(); searchTimer = nil; workspaces.forEach { $0.stop() } }
     func windowShouldClose(_ sender: NSWindow) -> Bool {
         let programs = confirmationPrograms
-        guard programs.isEmpty || application.confirm("Close this window?", detail: "Running programs: \(programs.joined(separator: ", ")). Their sessions will end.", button: "Close Window") else { return false }
+        guard programs.isEmpty || application.confirm(localized("Close this window?"), detail: localized("Running programs: {0}. Their sessions will end.", values: ["\(programs.joined(separator: ", "))"]), button: localized("Close Window")) else { return false }
         stop(); return true
     }
     func windowWillClose(_ notification: Notification) { if !application.keepingSessions { stop() }; application.windows.removeAll { $0 === self }; if SessionRecovery.enabled && !application.keepingSessions && !application.shuttingDown { try? SessionRecovery.save(application.windows) } }
@@ -1096,19 +1120,19 @@ final class PaintControls: NSStackView {
             line.heightAnchor.constraint(greaterThanOrEqualToConstant:30).isActive = true
             addArrangedSubview(line); line.widthAnchor.constraint(equalTo:widthAnchor).isActive = true; return controls
         }
-        let header = row(title); type.addItems(withTitles:["Single colour","Gradient"]); type.target = self; type.action = #selector(edited(_:)); header.addArrangedSubview(type)
-        header.addArrangedSubview(NSView()); header.addArrangedSubview(NSButton(title:"Reset colours",target:self,action:#selector(inherit(_:))))
-        let colours = row("Colours"); colourRow.orientation = .horizontal; colourRow.spacing = 6; colourRow.setContentHuggingPriority(.required,for:.horizontal); colours.addArrangedSubview(colourRow)
+        let header = row(title); type.addItems(withTitles:[localized("Single colour"),localized("Gradient")]); type.target = self; type.action = #selector(edited(_:)); header.addArrangedSubview(type)
+        header.addArrangedSubview(NSView()); header.addArrangedSubview(NSButton(title:localized("Reset colours"),target:self,action:#selector(inherit(_:))))
+        let colours = row(localized("Colours")); colourRow.orientation = .horizontal; colourRow.spacing = 6; colourRow.setContentHuggingPriority(.required,for:.horizontal); colours.addArrangedSubview(colourRow)
         for (i,well) in wells.enumerated() {
             if #available(macOS 14.0,*) { well.supportsAlpha = false }
             well.widthAnchor.constraint(equalToConstant:32).isActive = true; well.target = self; well.action = #selector(edited(_:)); well.setAccessibilityLabel("\(title) colour \(i+1)"); colourRow.addArrangedSubview(well)
         }
         for button in [add,remove] { button.target = self; button.action = #selector(changeCount(_:)); button.widthAnchor.constraint(equalToConstant:24).isActive = true; colours.addArrangedSubview(button) }
-        add.toolTip = "Add gradient colour (up to six)"; remove.toolTip = "Remove last gradient colour (at least two)"; colours.addArrangedSubview(NSView())
-        let direction = row("Direction"); angleRow.orientation = .horizontal; angleRow.spacing = 10; direction.addArrangedSubview(angleRow)
+        add.toolTip = localized("Add gradient colour (up to six)"); remove.toolTip = localized("Remove last gradient colour (at least two)"); colours.addArrangedSubview(NSView())
+        let direction = row(localized("Direction")); angleRow.orientation = .horizontal; angleRow.spacing = 10; direction.addArrangedSubview(angleRow)
         angle.sliderType = .circular; angle.isContinuous = true; angle.widthAnchor.constraint(equalToConstant:48).isActive = true; angle.heightAnchor.constraint(equalToConstant:48).isActive = true
-        angle.toolTip = "Turn or scroll to change direction; wraps at 360°."
-        angle.target = self; angle.action = #selector(edited(_:)); angle.setAccessibilityLabel("\(title) gradient direction")
+        angle.toolTip = localized("Turn or scroll to change direction; wraps at 360°.")
+        angle.target = self; angle.action = #selector(edited(_:)); angle.setAccessibilityLabel(localized("{0} gradient direction", values: ["\(title)"]))
         angleRow.addArrangedSubview(angle); angleRow.addArrangedSubview(angleValue); angleValue.widthAnchor.constraint(equalToConstant:45).isActive = true; angleRow.addArrangedSubview(NSView())
     }
     required init?(coder: NSCoder) { fatalError() }
@@ -1161,26 +1185,26 @@ final class AnimatedBackgroundControls: NSStackView {
             line.heightAnchor.constraint(greaterThanOrEqualToConstant:30).isActive = true
             addArrangedSubview(line); line.widthAnchor.constraint(equalTo:widthAnchor).isActive = true; return controls
         }
-        let colours = row("Colours"); colourRow.orientation = .horizontal; colourRow.spacing = 6; colourRow.setContentHuggingPriority(.required, for: .horizontal); colours.addArrangedSubview(colourRow)
+        let colours = row(localized("Colours")); colourRow.orientation = .horizontal; colourRow.spacing = 6; colourRow.setContentHuggingPriority(.required, for: .horizontal); colours.addArrangedSubview(colourRow)
         for index in 0..<6 {
             let well = NSColorWell()
             if #available(macOS 14.0, *) { well.supportsAlpha = true }
             well.widthAnchor.constraint(equalToConstant: 32).isActive = true; well.target = self; well.action = #selector(edited(_:))
             well.isContinuous = true
-            well.setAccessibilityLabel("Animation colour \(index+1)"); colourRow.addArrangedSubview(well); wells.append(well)
+            well.setAccessibilityLabel(localized("Animation colour {0}", values: ["\(index+1)"])); colourRow.addArrangedSubview(well); wells.append(well)
         }
         for button in [addColour, removeColour] { button.target = self; button.action = #selector(changeColourCount(_:)); colours.addArrangedSubview(button); button.widthAnchor.constraint(equalToConstant: 24).isActive = true }
         let spacer = NSView(); spacer.setContentHuggingPriority(.defaultLow, for: .horizontal); colours.addArrangedSubview(spacer)
-        addColour.toolTip = "Add a colour (up to six)"; addColour.setAccessibilityLabel("Add animation colour")
-        removeColour.toolTip = "Remove the last colour (at least two)"; removeColour.setAccessibilityLabel("Remove last animation colour")
-        for (title, slider, value) in [("Strength", strength, strengthValue), ("Speed", speed, speedValue)] {
+        addColour.toolTip = localized("Add a colour (up to six)"); addColour.setAccessibilityLabel(localized("Add animation colour"))
+        removeColour.toolTip = localized("Remove the last colour (at least two)"); removeColour.setAccessibilityLabel(localized("Remove last animation colour"))
+        for (title, slider, value) in [(localized("Strength"), strength, strengthValue), (localized("Speed"), speed, speedValue)] {
             let line = row(title); slider.target = self; slider.action = #selector(edited(_:)); slider.isContinuous = true
-            slider.setAccessibilityLabel("Background \(title.lowercased())")
+            slider.setAccessibilityLabel(localized("Background {0}", values: ["\(title.lowercased())"]))
             line.addArrangedSubview(slider); line.addArrangedSubview(value)
             value.font = .monospacedDigitSystemFont(ofSize: 12, weight: .regular); value.alignment = .right
             value.widthAnchor.constraint(equalToConstant: 50).isActive = true
         }
-        addArrangedSubview(NSButton(title: "Reset to Defaults", target: self, action: #selector(resetDefaults(_:))))
+        addArrangedSubview(NSButton(title: localized("Reset to Defaults"), target: self, action: #selector(resetDefaults(_:))))
     }
     required init?(coder: NSCoder) { fatalError() }
     deinit { pending?.cancel() }
@@ -1259,7 +1283,7 @@ final class TerminalPreviewView: FlowBackgroundView {
         }
         glyphImage.imageScaling = .scaleAxesIndependently; glyphImage.translatesAutoresizingMaskIntoConstraints = false; addSubview(glyphImage)
         NSLayoutConstraint.activate([glyphImage.leadingAnchor.constraint(equalTo:terminalPane.terminal.leadingAnchor),glyphImage.trailingAnchor.constraint(equalTo:terminalPane.terminal.trailingAnchor),glyphImage.topAnchor.constraint(equalTo:terminalPane.terminal.topAnchor),glyphImage.bottomAnchor.constraint(equalTo:terminalPane.terminal.bottomAnchor)])
-        setAccessibilityLabel("Terminal preview")
+        setAccessibilityLabel(localized("Terminal preview"))
     }
     required init?(coder: NSCoder) { fatalError() }
     override func layout() {
@@ -1362,7 +1386,7 @@ final class DropDownController {
         configured = value; hotkeyRegistered = false
         if let hotkey { UnregisterEventHotKey(hotkey); self.hotkey = nil }
         guard config.enabled else { hide(); return }
-        guard let (key,flags) = Configuration.shortcut(config.shortcut), let code = Self.keyCodes[key] else { application.showError(Configuration.invalid("Choose a letter, number, punctuation, Space or Return for the drop-down shortcut.")); return }
+        guard let (key,flags) = Configuration.shortcut(config.shortcut), let code = Self.keyCodes[key] else { application.showError(Configuration.invalid(localized("Choose a letter, number, punctuation, Space or Return for the drop-down shortcut."))); return }
         if handler == nil {
             var type = EventTypeSpec(eventClass:OSType(kEventClassKeyboard),eventKind:UInt32(kEventHotKeyPressed))
             InstallEventHandler(GetApplicationEventTarget(), { _,_,pointer in
@@ -1377,7 +1401,7 @@ final class DropDownController {
         if flags.contains(.shift) { modifiers |= UInt32(shiftKey) }
         let result = RegisterEventHotKey(code,modifiers,EventHotKeyID(signature:0x4d4f5448,id:1),GetApplicationEventTarget(),0,&hotkey)
         hotkeyRegistered = result == noErr
-        if result != noErr { application.showError(Configuration.invalid("The drop-down shortcut is unavailable. Choose another shortcut in Settings.")) }
+        if result != noErr { application.showError(Configuration.invalid(localized("The drop-down shortcut is unavailable. Choose another shortcut in Settings."))) }
     }
     func toggle() {
         if controller?.window?.isVisible != true { shown = false }

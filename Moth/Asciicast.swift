@@ -74,7 +74,7 @@ enum Asciicast {
         }
     }
     @MainActor static func read(_ data:Data) throws -> Recording {
-        let invalid = Configuration.invalid("Choose a valid asciicast v2 or v3 file within the recording limits.")
+        let invalid = Configuration.invalid(localized("Choose a valid asciicast v2 or v3 file within the recording limits."))
         guard data.count <= Recording.limit else { throw invalid }
         let lines = data.split(separator:10,maxSplits:100001)
         guard let first = lines.first,first.count <= 65536,lines.count <= 100001 else { throw invalid }
