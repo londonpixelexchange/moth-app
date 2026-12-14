@@ -1226,6 +1226,7 @@ enum SelfTest {
         if CommandLine.arguments.contains("--fonts-only") { FullFontFamilyChecks.run(app); return }
         if CommandLine.arguments.contains("--pictures-only") { BackgroundPictureChecks.run(app); return }
         if CommandLine.arguments.contains("--blink-only") { TextBlinkChecks(app).run(); return }
+        if CommandLine.arguments.contains("--pointer-only") { PointerChecks.run(app); return }
         if CommandLine.arguments.contains("--links-only") { LinkOpeningChecks.run(app); return }
         if CommandLine.arguments.contains("--tabs-only") { TabOverflowChecks.run(app); return }
         if CommandLine.arguments.contains("--directory-only") { DirectoryInheritanceChecks.run(app); return }
@@ -4394,6 +4395,83 @@ private enum TabOverflowChecks {
         do { try JSONSerialization.data(withJSONObject:checks,options:[.prettyPrinted,.sortedKeys]).write(to:URL(fileURLWithPath:output)); print(checks) } catch { print(error); exit(2) }
         if CommandLine.arguments.contains("--tabs-review") { return }
         app.windows.forEach { $0.stop() }; exit(checks.values.allSatisfy { $0 } ? 0 : 1)
+    }
+}
+
+private final class PointerChecks: ShellView {
+    private var dragged: String?
+    override func dragSelectionItem(_ item: NSDraggingItem, event: NSEvent) {
+        let board = NSPasteboard.withUniqueName()
+        defer { board.releaseGlobally() }
+        if let writer = item.item as? NSPasteboardWriting, board.writeObjects([writer]) {
+            dragged = board.string(forType: .string)
+        }
+    }
+
+    static func run(_ app: App) {
+        var checks = [String: Bool]()
+        let view = PointerChecks(frame: NSRect(x: 0, y: 0, width: 760, height: 350))
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 760, height: 390),
+                              styleMask: [.titled], backing: .buffered, defer: false)
+        window.contentView?.addSubview(view)
+        let tab = TerminalTabButton(frame: NSRect(x: 0, y: 350, width: 180, height: 40))
+        tab.title = "Example"
+        window.contentView?.addSubview(tab)
+        window.makeKeyAndOrderFront(nil)
+        window.makeFirstResponder(view)
+        view.resize(cols: 80, rows: 20)
+        let size = view.getOptimalFrameSize()
+        let width = (size.width - (view.subviews.first { $0 is NSScroller }?.frame.width ?? 0)) / 80
+        func mouse(_ type: NSEvent.EventType, _ column: CGFloat, _ flags: NSEvent.ModifierFlags = []) -> NSEvent {
+            let location = view.convert(NSPoint(x: (column + 0.5) * width, y: view.bounds.height - size.height / 40), to: nil)
+            return NSEvent.mouseEvent(with: type, location: location, modifierFlags: flags, timestamp: 0,
+                                      windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 0)!
+        }
+        func drag(_ start: CGFloat, _ end: CGFloat) {
+            view.mouseDown(with: mouse(.leftMouseDown, start))
+            view.mouseDragged(with: mouse(.leftMouseDragged, end))
+            view.mouseUp(with: mouse(.leftMouseUp, end))
+        }
+        view.feed(text: "abc def ghi")
+        drag(0, 7)
+        checks["normalSelection"] = view.getSelection() == "abc def" && view.dragged == nil
+        drag(2, 10)
+        checks["dragCopiesSelection"] = view.dragged == "abc def" && view.getSelection() == "abc def"
+        view.dragged = nil
+        view.mouseDown(with: mouse(.leftMouseDown, 1))
+        view.mouseDragged(with: mouse(.leftMouseDragged, 1.1))
+        view.mouseUp(with: mouse(.leftMouseUp, 1.1))
+        checks["clickClearsSelection"] = view.getSelection() == nil && view.dragged == nil
+        drag(7, 0)
+        drag(1, 10)
+        checks["backwardsSelection"] = view.dragged == "abc def"
+        view.dragged = nil
+        drag(7, 10)
+        checks["endIsExclusive"] = view.dragged == nil && view.getSelection() == " gh"
+        view.feed(text: "\u{1b}[?1000h")
+        drag(8, 12)
+        checks["mouseReporting"] = view.dragged == nil
+        view.feed(text: "\u{1b}[?1000l")
+        view.selectNone()
+        view.getTerminal().resetFromHost()
+        view.feed(text: "日本語 🦋\r\nsecond line")
+        view.selectAll()
+        let selected = view.getSelection()
+        drag(1, 10)
+        checks["multilineUnicode"] = selected?.contains("日本語 🦋\nsecond line") == true && view.dragged == selected
+        let location = tab.convert(NSPoint(x: 40, y: 16), to: nil)
+        NSCursor.arrow.set()
+        for pressed in [true, false] {
+            let flags = NSEvent.keyEvent(with: .flagsChanged, location: location, modifierFlags: pressed ? .command : [],
+                                         timestamp: 0, windowNumber: window.windowNumber, context: nil, characters: "",
+                                         charactersIgnoringModifiers: "", isARepeat: false, keyCode: 55)!
+            view.flagsChanged(with: flags)
+            checks["tabPointer.\(pressed)"] = NSCursor.current == NSCursor.arrow
+        }
+        let url = URL(fileURLWithPath: ProcessInfo.processInfo.environment["MOTH_TEST_RESULT"]!)
+        try! JSONSerialization.data(withJSONObject: checks, options: [.prettyPrinted, .sortedKeys]).write(to: url)
+        app.windows.forEach { $0.stop() }
+        exit(checks.values.allSatisfy { $0 } ? 0 : 1)
     }
 }
 
