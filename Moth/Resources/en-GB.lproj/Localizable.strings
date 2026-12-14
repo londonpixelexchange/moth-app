@@ -1176,3 +1176,5 @@
 "↑ ↓  Navigate     ↩  Show" = "↑ ↓  Navigate     ↩  Show";
 "● Broadcasting input to {0} panes" = "● Broadcasting input to {0} panes";
 "● Recording macro · Stop from the Macros menu" = "● Recording macro · Stop from the Macros menu";
+"Drag selected terminal text into Finder to create a text clipping." = "Drag selected terminal text into Finder to create a text clipping.";
+"Holding Command over a tab no longer changes the pointer to a text cursor." = "Holding Command over a tab no longer changes the pointer to a text cursor.";

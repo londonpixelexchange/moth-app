@@ -1176,3 +1176,5 @@
 "↑ ↓  Navigate     ↩  Show" = "↑ ↓  Naviger     ↩  Vis";
 "● Broadcasting input to {0} panes" = "● Sender input til {0} ruder";
 "● Recording macro · Stop from the Macros menu" = "● Optager makro · Stop via menuen Makroer";
+"Drag selected terminal text into Finder to create a text clipping." = "Træk markeret tekst fra terminalen til Finder for at oprette et tekstudklip.";
+"Holding Command over a tab no longer changes the pointer to a text cursor." = "Når du holder Command nede, mens markøren er over en fane, skifter den ikke længere til en tekstmarkør.";

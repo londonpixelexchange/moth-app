@@ -1176,3 +1176,5 @@
 "↑ ↓  Navigate     ↩  Show" = "↑ ↓  Parcourir     ↩  Afficher";
 "● Broadcasting input to {0} panes" = "● Saisie envoyée à {0} volets";
 "● Recording macro · Stop from the Macros menu" = "● Enregistrement de la macro · Arrêtez-le dans le menu Macros";
+"Drag selected terminal text into Finder to create a text clipping." = "Faites glisser le texte sélectionné dans le terminal vers le Finder pour créer un extrait de texte.";
+"Holding Command over a tab no longer changes the pointer to a text cursor." = "Lorsque le pointeur survole un onglet, il ne prend plus la forme d’un curseur de texte si vous maintenez la touche Commande enfoncée.";

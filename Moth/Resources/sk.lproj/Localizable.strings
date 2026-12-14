@@ -1176,3 +1176,5 @@
 "↑ ↓  Navigate     ↩  Show" = "↑ ↓  Prechádzať     ↩  Zobraziť";
 "● Broadcasting input to {0} panes" = "● Vstup sa posiela do viacerých panelov ({0})";
 "● Recording macro · Stop from the Macros menu" = "● Zaznamenáva sa makro · Zastavte ho v menu Makrá";
+"Drag selected terminal text into Finder to create a text clipping." = "Potiahnutím vybraného textu z terminálu do Findera vytvoríte textový výstrižok.";
+"Holding Command over a tab no longer changes the pointer to a text cursor." = "Keď je kurzor nad tabom, podržaním klávesu Command sa už nezmení na textový kurzor.";

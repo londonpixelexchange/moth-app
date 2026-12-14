@@ -1176,3 +1176,5 @@
 "↑ ↓  Navigate     ↩  Show" = "↑ ↓  Færa val     ↩  Sýna";
 "● Broadcasting input to {0} panes" = "● Sendi innslátt í {0} reiti";
 "● Recording macro · Stop from the Macros menu" = "● Tek upp fjölva · Stöðvaðu í valmyndinni Fjölvar";
+"Drag selected terminal text into Finder to create a text clipping." = "Dragðu valinn texta úr skjáherminum í Finder til að búa til textaúrklippu.";
+"Holding Command over a tab no longer changes the pointer to a text cursor." = "Þegar músarbendillinn er yfir flipa breytist hann ekki lengur í textabendil þegar Command-lyklinum er haldið niðri.";

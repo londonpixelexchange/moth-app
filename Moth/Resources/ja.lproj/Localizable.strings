@@ -1176,3 +1176,5 @@
 "↑ ↓  Navigate     ↩  Show" = "↑ ↓  移動     ↩  表示";
 "● Broadcasting input to {0} panes" = "● {0} 個のペインに一斉入力中";
 "● Recording macro · Stop from the Macros menu" = "● マクロを記録中 · 「マクロ」メニューで停止";
+"Drag selected terminal text into Finder to create a text clipping." = "ターミナルで選択したテキストを Finder にドラッグすると、テキストクリッピングを作成できます。";
+"Holding Command over a tab no longer changes the pointer to a text cursor." = "タブの上で Command キーを押し続けても、ポインタがテキストカーソルに変わらなくなりました。";

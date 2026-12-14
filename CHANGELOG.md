@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.34.1
+
+### Added
+
+- Drag selected terminal text into Finder to create a text clipping.
+
+### Fixed
+
+- Holding Command over a tab no longer changes the pointer to a text cursor.
+
 ## 0.34.0
 
 ### Added
