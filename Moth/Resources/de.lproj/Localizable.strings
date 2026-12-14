@@ -1176,3 +1176,5 @@
 "↑ ↓  Navigate     ↩  Show" = "↑ ↓  Navigieren     ↩  Anzeigen";
 "● Broadcasting input to {0} panes" = "● Eingabe wird an {0} Bereiche gesendet";
 "● Recording macro · Stop from the Macros menu" = "● Makroaufnahme · Im Menü „Makros“ stoppen";
+"Drag selected terminal text into Finder to create a text clipping." = "Ziehe markierten Text aus dem Terminal in den Finder, um einen Textauszug zu erstellen.";
+"Holding Command over a tab no longer changes the pointer to a text cursor." = "Wenn du die Befehlstaste gedrückt hältst, verwandelt sich der Mauszeiger über einem Tab nicht mehr in eine Einfügemarke.";

@@ -1176,3 +1176,5 @@
 "↑ ↓  Navigate     ↩  Show" = "↑ ↓  Sfoglia     ↩  Mostra";
 "● Broadcasting input to {0} panes" = "● Invio dell’input a {0} riquadri";
 "● Recording macro · Stop from the Macros menu" = "● Registrazione macro · Interrompi dal menu Macro";
+"Drag selected terminal text into Finder to create a text clipping." = "Trascina il testo selezionato dal terminale al Finder per creare un ritaglio di testo.";
+"Holding Command over a tab no longer changes the pointer to a text cursor." = "Se tieni premuto il tasto Comando mentre il puntatore si trova su un pannello, il puntatore non si trasforma più in un cursore di testo.";

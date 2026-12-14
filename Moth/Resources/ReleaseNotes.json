@@ -1,5 +1,24 @@
 [
   {
+    "version": "0.34.1",
+    "build": 89,
+    "status": "released",
+    "sections": [
+      {
+        "title": "Added",
+        "items": [
+          "Drag selected terminal text into Finder to create a text clipping."
+        ]
+      },
+      {
+        "title": "Fixed",
+        "items": [
+          "Holding Command over a tab no longer changes the pointer to a text cursor."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.34.0",
     "build": 88,
     "status": "released",

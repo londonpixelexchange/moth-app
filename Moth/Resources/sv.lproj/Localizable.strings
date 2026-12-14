@@ -1176,3 +1176,5 @@
 "↑ ↓  Navigate     ↩  Show" = "↑ ↓  Navigera     ↩  Visa";
 "● Broadcasting input to {0} panes" = "● Skickar inmatning till {0} rutor";
 "● Recording macro · Stop from the Macros menu" = "● Spelar in makro · Stoppa via menyn Makron";
+"Drag selected terminal text into Finder to create a text clipping." = "Dra markerad text från terminalen till Finder för att skapa ett texturklipp.";
+"Holding Command over a tab no longer changes the pointer to a text cursor." = "När pekaren är över en flik ändras den inte längre till en textmarkör om du håller ned kommandotangenten.";

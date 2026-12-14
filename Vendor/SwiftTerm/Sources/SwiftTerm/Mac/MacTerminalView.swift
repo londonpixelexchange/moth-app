@@ -1124,7 +1124,7 @@ open class TerminalView: NSView, NSTextInputClient, NSUserInterfaceValidations, 
         if commandActive {
             commandActive = false
             deregisterTrackingInterest()
-            removePreviewUrl(); linkHoverPoint = nil; needsDisplay = true; NSCursor.iBeam.set()
+            removePreviewUrl(); linkHoverPoint = nil; needsDisplay = true
         }
     }
     
@@ -1137,12 +1137,15 @@ open class TerminalView: NSView, NSTextInputClient, NSUserInterfaceValidations, 
     public override func flagsChanged(with event: NSEvent) {
         let modifierKeys: [UInt16:NSEvent.ModifierFlags] = [54:.command,55:.command,56:.shift,60:.shift,58:.option,61:.option,59:.control,62:.control,57:.capsLock]
         if let flag = modifierKeys[event.keyCode], let encoded = kittyKey(event,release:!event.modifierFlags.contains(flag)) { send(txt:encoded) }
-        if event.modifierFlags.contains(.command){
+        // Modifier events go to the first responder, even over another view.
+        let inside = event.window === window && visibleRect.contains(convert(event.locationInWindow, from: nil))
+        if inside && event.modifierFlags.contains(.command) {
             commandActive = true
             startTracking()
             
             previewLink(at:event)
         } else {
+            if inside && commandActive { NSCursor.iBeam.set() }
             turnOffUrlPreview ()
         }
         needsDisplay = true
@@ -1540,14 +1543,15 @@ open class TerminalView: NSView, NSTextInputClient, NSUserInterfaceValidations, 
         return terminal.encodeButton(button: event.buttonNumber, release: isReleaseEvent, shift: flags.contains(.shift), meta: flags.contains(.option), control: flags.contains(.control))
     }
     
+    private func orderedSelection() -> (Position, Position) {
+        Position.compare(selection.start,selection.end) == .after ? (selection.end,selection.start) : (selection.start,selection.end)
+    }
+
     /// Resolve selected text (or the word under a contextual click) and its native
     /// definition-popover anchor without sending mouse or keyboard input to the PTY.
     public func definitionTarget(at point: CGPoint? = nil) -> (text: NSAttributedString, baselineOrigin: CGPoint)? {
         guard let cellDimension else { return nil }
         let buffer = terminal.displayBuffer
-        func orderedSelection() -> (Position, Position) {
-            Position.compare(selection.start,selection.end) == .after ? (selection.end,selection.start) : (selection.start,selection.end)
-        }
         if let point {
             guard bounds.contains(point),point.x < CGFloat(terminal.cols)*cellDimension.width else { return nil }
             let hit = calculateMouseHit(at:point).grid
@@ -1651,6 +1655,17 @@ open class TerminalView: NSView, NSTextInputClient, NSUserInterfaceValidations, 
         let hit = calculateMouseHit(with:event).grid
         return linkAt(column:hit.col,bufferRow:hit.row)
     }
+    /// Test the selected cells without changing the selection or sending a mouse report.
+    public func canDragSelection(at point: CGPoint) -> Bool {
+        guard selection.active, let cellDimension, visibleRect.contains(point),
+              point.x < CGFloat(terminal.cols) * cellDimension.width,
+              bounds.maxY - point.y < CGFloat(terminal.rows) * cellDimension.height,
+              !allowMouseReporting || terminal.mouseMode == .off else { return false }
+        let hit = calculateMouseHit(at: point).grid
+        let (start, end) = orderedSelection()
+        return Position.compare(hit, start) != .before && Position.compare(hit, end) == .before
+    }
+
     open override func mouseDown(with event: NSEvent) {
         commandLinkGesture = false; pressedLink = nil; didSelectionDrag = false; selectionDragAnchor = nil
         if event.modifierFlags.contains(.command) {

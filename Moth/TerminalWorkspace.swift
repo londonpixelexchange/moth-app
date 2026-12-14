@@ -22,7 +22,7 @@ final class TerminalSplitView: NSSplitView {
     }
 }
 
-class ShellView: LocalProcessTerminalView {
+class ShellView: LocalProcessTerminalView, NSDraggingSource {
     weak var inspector:ProtocolInspector?
     weak var hud: RenderHUD?
     var session: SessionConnection?
@@ -137,8 +137,42 @@ class ShellView: LocalProcessTerminalView {
         defer { userInputDepth -= 1; forwardingInput = false }
         super.paste(sender); userPaste?(text,false)
     }
+    private var pendingSelectionDrag: NSPoint?
+
+    func draggingSession(_ session: NSDraggingSession, sourceOperationMaskFor context: NSDraggingContext) -> NSDragOperation {
+        .copy
+    }
+
+    private func startSelectionDrag(_ text: String, event: NSEvent) {
+        let item = NSDraggingItem(pasteboardWriter: text as NSString)
+        // Bound the preview even for large scrollback selections. Export the entire string.
+        let preview = NSTextField(labelWithString: String(text.prefix(80)).replacingOccurrences(of: "\n", with: " "))
+        preview.lineBreakMode = .byTruncatingTail
+        preview.font = .monospacedSystemFont(ofSize: 12, weight: .regular)
+        preview.textColor = .labelColor
+        let size = NSSize(width: min(360, preview.intrinsicContentSize.width + 16), height: 26)
+        let image = NSImage(size: size, flipped: false) { rect in
+            NSColor.controlBackgroundColor.setFill()
+            NSBezierPath(roundedRect: rect, xRadius: 6, yRadius: 6).fill()
+            preview.cell?.draw(withFrame: rect.insetBy(dx: 8, dy: 5), in: preview)
+            return true
+        }
+        let point = convert(event.locationInWindow, from: nil)
+        item.setDraggingFrame(NSRect(origin: point, size: size).offsetBy(dx: -8, dy: -13), contents: image)
+        dragSelectionItem(item, event: event)
+    }
+
+    func dragSelectionItem(_ item: NSDraggingItem, event: NSEvent) {
+        beginDraggingSession(with: [item], event: event, source: self)
+    }
+
     override func mouseUp(with event: NSEvent) {
         defer { didForceLookup = false }
+        if pendingSelectionDrag != nil {
+            pendingSelectionDrag = nil
+            if !didForceLookup { selectNone() }
+            return
+        }
         if let pending = commandManual {
             commandManual = nil
             let point = convert(event.locationInWindow,from:nil)
@@ -200,6 +234,12 @@ class ShellView: LocalProcessTerminalView {
     override func mouseDown(with event: NSEvent) {
         window?.makeFirstResponder(self)
         didForceLookup = false; commandManual = nil; commandManualDragged = false
+        pendingSelectionDrag = nil
+        if event.clickCount == 1, event.modifierFlags.intersection([.command, .control, .option, .shift]).isEmpty,
+           canDragSelection(at: convert(event.locationInWindow, from: nil)) {
+            pendingSelectionDrag = event.locationInWindow
+            return
+        }
         if lookup.commandClickManual,event.modifierFlags.intersection([.command,.control,.option,.shift]) == .command,link(at:event) == nil {
             let point = convert(event.locationInWindow,from:nil)
             if let target = definitionTarget(at:point),let reference = ManualReference(target.text.string) { commandManual = (reference,point); return }
@@ -207,6 +247,13 @@ class ShellView: LocalProcessTerminalView {
         super.mouseDown(with:event)
     }
     override func mouseDragged(with event: NSEvent) {
+        if let start = pendingSelectionDrag {
+            guard !didForceLookup, hypot(event.locationInWindow.x - start.x, event.locationInWindow.y - start.y) >= 4 else { return }
+            guard let text = getSelection(), !text.isEmpty else { return }
+            pendingSelectionDrag = nil
+            startSelectionDrag(text, event: event)
+            return
+        }
         if let pending = commandManual {
             let point = convert(event.locationInWindow,from:nil)
             if hypot(point.x-pending.point.x,point.y-pending.point.y) >= 4 { commandManualDragged = true }
