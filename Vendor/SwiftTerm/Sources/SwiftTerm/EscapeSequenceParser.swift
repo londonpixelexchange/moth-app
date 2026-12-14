@@ -765,12 +765,12 @@ public class EscapeSequenceParser {
         }
         let high: UInt64 = 0x8080808080808080
         while bytes.count-index >= 8 {
-            let word = UnsafeRawPointer(bytes.baseAddress!.advanced(by:index)).loadUnaligned(as:UInt64.self)
-            // No byte carries occur once every input byte is below 128.
-            // The additions then reject bytes below space and DEL exactly.
-            guard word & high == 0,
-                  (word &+ 0x6060606060606060) & high == high,
-                  (word &+ 0x0101010101010101) & high == 0 else { break }
+            let raw = UnsafeRawPointer(bytes.baseAddress!.advanced(by:index)).loadUnaligned(as:UInt64.self)
+            let word = UInt64(littleEndian:raw)
+            // A carry can only originate at a non-ASCII byte, so all lanes
+            // through the first invalid byte have exact high bits.
+            let invalid = (word | ~(word &+ 0x6060606060606060) | (word &+ 0x0101010101010101)) & high
+            if invalid != 0 { return index + invalid.trailingZeroBitCount / 8 }
             index += 8
         }
         while index < bytes.count,bytes[index] >= 32,bytes[index] < 127 { index += 1 }
@@ -837,7 +837,7 @@ public class EscapeSequenceParser {
                 }
                 if let printTarget,printHandlerVersion == printVersion {
                     if terminalAssociationVersion == executeVersion,i < end {
-                        if data[i] == 13,i+1 < end,data[i+1] == 10 {
+                        if fastCSIAllowed,data[i] == 13,i+1 < end,data[i+1] == 10 {
                             if asciiRowContext == nil { asciiRowContext = printTarget.asciiRowContext() }
                             if let context = asciiRowContext {
                                 let next = printTarget.consumeASCIIRows(data,from:start,firstEnd:i,context:context)
@@ -850,6 +850,17 @@ public class EscapeSequenceParser {
                             let prefixEnd = printTarget.consumeOrdinaryPrefix(data,from:start,asciiEnd:i)
                             if prefixEnd > start { i = prefixEnd;continue }
                         } else if data[i] == 0x1b,i+2 < end,data[i+1] == 0x5b {
+                            // Start only on a two- or three-digit SGR. Cursor
+                            // movement and erase commands keep their existing paths.
+                            if i+5 < end, data[i+4] == 0x6d || data[i+5] == 0x6d,
+                               let batch = printTarget.consumeColoredSpans(data, from:start, firstEnd:i) {
+                                asciiRowContext = nil
+                                pendingCSI = batch.lastCSI
+                                _paramSeparators = []; collect = []; osc = []; apc = []; dcs = -1
+                                resetPrintState(on:printTarget,version:printVersion)
+                                i = batch.end
+                                continue
+                            }
                             let eraseEnd: Int
                             if data[i+2] == 0x4b { eraseEnd = i+3 }
                             else if data[i+2] == 0x30,i+3 < end,data[i+3] == 0x4b { eraseEnd = i+4 }
@@ -920,6 +931,23 @@ public class EscapeSequenceParser {
                 continue
             }
             
+            // A complete EL has no intermediate callback with the standard
+            // sinks. Keep the normal erase implementation and final parameter.
+            if code == 0x1b, currentState == .ground, print < 0,
+               i+3 < end, data[i+1] == 0x5b, data[i+3] == 0x4b,
+               (0x30...0x32).contains(data[i+2]),
+               let target = printTarget, printHandlerVersion == printVersion,
+               terminalAssociationVersion == executeVersion {
+                asciiRowContext = nil
+                pendingCSI = nil
+                Self.clearParameters(&pars,separators:&separators)
+                pars[0] = Int(data[i+2]-0x30)
+                _paramSeparators = []; collect = []; osc = []; apc = []; dcs = -1
+                resetPrintState(on:printTarget,version:printVersion)
+                target.cmdEraseInLine(pars,collect)
+                i += 4
+                continue
+            }
             if code == 0x1b,fastCSIAllowed,currentState == .ground,print < 0,i+2 < end,data[i+1] == 0x5b,
                (data[i+2] == 0x6d || (data[i+2] >= 0x30 && data[i+2] <= 0x39)),
                let target = printTarget,printHandlerVersion == printVersion,terminalAssociationVersion == executeVersion,

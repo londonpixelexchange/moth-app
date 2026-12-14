@@ -2049,12 +2049,14 @@ extension TerminalView {
     }
     
     //
-    // Coalesce burst output at the screen's refresh rate. On macOS, output after an idle
-    // interval is ready on the next main-queue turn without an extra frame's
-    // delay; subsequent chunks still share one pending update.
+    // Interactive output after idle is ready on the next main-queue turn.
+    // On the normal screen, large log writes may arrive in several PTY
+    // reads. Give the rest of the burst up to one millisecond to join
+    // the first display request. Leave alternate screens alone. This
+    // deadline never slides and does not delay parsing or terminal replies.
     //
     // It is also cheap, so should be called when new data has been posted or received.
-    func queuePendingDisplay ()
+    func queuePendingDisplay (bulkOutput: Bool = false)
     {
         // throttle
         if !pendingDisplay {
@@ -2066,7 +2068,8 @@ extension TerminalView {
             let now = DispatchTime.now().uptimeNanoseconds
             #if os(macOS)
             let elapsed = now >= lastDisplayUpdateNanoseconds ? now-lastDisplayUpdateNanoseconds : interval
-            let delay = elapsed < interval ? interval-elapsed : 0
+            let delay = max(elapsed < interval ? interval-elapsed : 0,
+                            bulkOutput && coalesceOutputCallbacks && !terminal.isCurrentBufferAlternate ? 1_000_000 : 0)
             #else
             let delay = interval
             #endif
@@ -2247,7 +2250,7 @@ extension TerminalView {
         return state
     }
     
-    func feedFinish (_ state: SelectionService.OutputState)
+    func feedFinish (_ state: SelectionService.OutputState, bulkOutput: Bool = false)
     {
         selection.restoreOutputState(state)
         #if os(macOS)
@@ -2256,7 +2259,7 @@ extension TerminalView {
                                   bufferChanged: state.buffer !== selection.outputSelectionBuffer)
         #endif
         suspendDisplayUpdates ()
-        queuePendingDisplay()
+        queuePendingDisplay(bulkOutput:bulkOutput)
     }
     
     /// Sends data to the terminal emulator for interpretation, this can be invoked from a background thread
@@ -2264,7 +2267,7 @@ extension TerminalView {
     {
         let state = feedPrepare()
         terminal.feed (buffer: byteArray)
-        feedFinish(state)
+        feedFinish(state,bulkOutput:byteArray.count >= 1024)
     }
     
     /// Sends data to the terminal emulator for interpretation, this can be invoked from a background thread

@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.34.2
+
+### Improved
+
+- Moth uses less memory for scrollback and redraws less often when the cursor moves or logs scroll.
+- Selected text now uses native macOS drag previews.
+
+### Fixed
+
+- Programs can now request Bluetooth access without macOS terminating them because of a missing privacy description. Added descriptions for other protected resources, including the camera, microphone and location.
+
 ## 0.34.1
 
 ### Added

@@ -255,11 +255,7 @@ public final class Buffer {
 
     private func setupLinesCallbacks() {
         let state = imageLineState
-        _lines.onLineRecycled = { hadImages in
-            if hadImages {
-                state.count -= 1
-            }
-        }
+        _lines.trackRecycledImages { state.count -= 1 }
         _lines.onLinePushed = { hasImages in
             if hasImages {
                 state.count += 1
@@ -287,7 +283,11 @@ public final class Buffer {
         self.wraparound = value
     }
 
-    public init (cols: Int, rows: Int, tabStopWidth: Int, scrollback: Int?) {
+    public convenience init (cols: Int, rows: Int, tabStopWidth: Int, scrollback: Int?) {
+        self.init(cols:cols, rows:rows, tabStopWidth:tabStopWidth, scrollback:scrollback, snapshotOf:nil, detached:false)
+    }
+
+    init(cols: Int, rows: Int, tabStopWidth: Int, scrollback: Int?, snapshotOf source: Buffer?, detached: Bool) {
         self.hasScrollback = scrollback != nil
         _yDisp = 0
         xDisp = 0
@@ -306,7 +306,12 @@ public final class Buffer {
         self.scrollback = scrollback
         
         let len = hasScrollback ? (scrollback ?? 0) + rows : rows
-        _lines = CircularBufferLineList (maxLength: len)
+        if let source {
+            _lines = CircularBufferLineList(snapshotOf:source._lines, detached:detached)
+            imageLineState.count = source._linesWithImagesCount
+        } else {
+            _lines = CircularBufferLineList(maxLength:len)
+        }
         _lines.makeEmpty = { [unowned self] line in getBlankLine(attribute: CharData.defaultAttr, isWrapped: false) }
         setupLinesCallbacks()
         setupTabStops (tabStopWidth: tabStopWidth)
@@ -1223,7 +1228,8 @@ public final class Buffer {
     func insertOrdinaryUTF8(_ bytes: UnsafeBufferPointer<UInt8>,attribute: Attribute,
                             cache: inout UnicodeScalarPrintCache,context: OrdinaryRunContext) -> OrdinaryUTF8WriteResult {
         let result = context.line.writeOrdinaryUTF8(bytes,at:context.column,maximumColumns:context.availableColumns,
-                                                    attribute:attribute,continuation:context.continuation,cache:&cache)
+                                                    attribute:attribute,continuation:context.continuation,cache:&cache,
+                                                    hasScrollback:hasScrollback)
         if case .written(let written) = result {
             _x = context.column+written.columns
             lastBufferStorage = (context.lineIndex,context.column+written.lastLeadOffset,context.cols,context.rows)

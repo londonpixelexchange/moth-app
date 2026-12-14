@@ -1,5 +1,25 @@
 [
   {
+    "version": "0.34.2",
+    "build": 90,
+    "status": "released",
+    "sections": [
+      {
+        "title": "Improved",
+        "items": [
+          "Moth uses less memory for scrollback and redraws less often when the cursor moves or logs scroll.",
+          "Selected text now uses native macOS drag previews."
+        ]
+      },
+      {
+        "title": "Fixed",
+        "items": [
+          "Programs can now request Bluetooth access without macOS terminating them because of a missing privacy description."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.34.1",
     "build": 89,
     "status": "released",

@@ -1178,3 +1178,6 @@
 "● Recording macro · Stop from the Macros menu" = "● Registrazione macro · Interrompi dal menu Macro";
 "Drag selected terminal text into Finder to create a text clipping." = "Trascina il testo selezionato dal terminale al Finder per creare un ritaglio di testo.";
 "Holding Command over a tab no longer changes the pointer to a text cursor." = "Se tieni premuto il tasto Comando mentre il puntatore si trova su un pannello, il puntatore non si trasforma più in un cursore di testo.";
+"Moth uses less memory for scrollback and redraws less often when the cursor moves or logs scroll." = "Moth usa meno memoria per la cronologia di scorrimento e ridisegna lo schermo meno spesso quando il cursore si sposta o i log scorrono.";
+"Selected text now uses native macOS drag previews." = "Quando trascini il testo selezionato, ora compare l’anteprima nativa di macOS.";
+"Programs can now request Bluetooth access without macOS terminating them because of a missing privacy description." = "I programmi possono ora richiedere l’accesso al Bluetooth senza che macOS li chiuda per la mancanza di una descrizione dello scopo di utilizzo.";

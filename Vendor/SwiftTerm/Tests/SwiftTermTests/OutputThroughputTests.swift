@@ -8,6 +8,24 @@ import Testing
 /// Short opt-in Release benchmark. No PTY, GUI, or persistent configuration.
 @Suite(.serialized)
 struct OutputThroughputTests {
+    @Test func synchronizedProgress() {
+        guard ProcessInfo.processInfo.environment["MOTH_CORE_BENCH"] == "1" else { return }
+        for history in [0, 10000, 100000] {
+            let (terminal, delegate) = TerminalTestHarness.makeTerminal(cols:120, rows:40, scrollback:history)
+            withExtendedLifetime(delegate) {
+                terminal.feed(text:String(repeating:"build output\r\n", count:history+50))
+                let frame = Array("\u{1b}[?2026h\r\u{1b}[2Kbuilding...\u{1b}[?2026l".utf8)
+                terminal.feed(buffer:frame[...])
+                let repeats = 200
+                let start = ProcessInfo.processInfo.systemUptime
+                for _ in 0..<repeats { terminal.feed(buffer:frame[...]) }
+                let elapsed = ProcessInfo.processInfo.systemUptime-start
+                print("SYNC_BENCH history=\(history) \(elapsed*1000/Double(repeats)) ms/frame")
+                #expect(terminal.buffer.x == 11)
+            }
+        }
+    }
+
     @Test func outputThroughput() {
         guard ProcessInfo.processInfo.environment["MOTH_CORE_BENCH"] == "1" else { return }
         let workloads = [

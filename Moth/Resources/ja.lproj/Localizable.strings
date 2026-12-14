@@ -1178,3 +1178,6 @@
 "● Recording macro · Stop from the Macros menu" = "● マクロを記録中 · 「マクロ」メニューで停止";
 "Drag selected terminal text into Finder to create a text clipping." = "ターミナルで選択したテキストを Finder にドラッグすると、テキストクリッピングを作成できます。";
 "Holding Command over a tab no longer changes the pointer to a text cursor." = "タブの上で Command キーを押し続けても、ポインタがテキストカーソルに変わらなくなりました。";
+"Moth uses less memory for scrollback and redraws less often when the cursor moves or logs scroll." = "Moth のスクロールバックに必要なメモリが減り、カーソルの移動時やログのスクロール時の再描画回数も減りました。";
+"Selected text now uses native macOS drag previews." = "選択したテキストをドラッグすると、macOS 標準のプレビューが表示されるようになりました。";
+"Programs can now request Bluetooth access without macOS terminating them because of a missing privacy description." = "プログラムが Bluetooth へのアクセスを要求したときに、使用目的の説明がないために macOS がプログラムを終了する問題を修正しました。";

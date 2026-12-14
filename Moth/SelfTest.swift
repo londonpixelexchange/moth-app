@@ -4400,12 +4400,17 @@ private enum TabOverflowChecks {
 
 private final class PointerChecks: ShellView {
     private var dragged: String?
-    override func dragSelectionItem(_ item: NSDraggingItem, event: NSEvent) {
+    private var simulateDrag = true
+    private var preview = ""
+    override func trackSelection(_ source: TerminalDragTextView, event: NSEvent) -> Bool {
+        guard simulateDrag else { return false }
         let board = NSPasteboard.withUniqueName()
         defer { board.releaseGlobally() }
-        if let writer = item.item as? NSPasteboardWriting, board.writeObjects([writer]) {
+        preview = source.string
+        if source.writeSelection(to: board, types: source.writablePasteboardTypes) {
             dragged = board.string(forType: .string)
         }
+        return dragged != nil
     }
 
     static func run(_ app: App) {
@@ -4429,6 +4434,7 @@ private final class PointerChecks: ShellView {
         }
         func drag(_ start: CGFloat, _ end: CGFloat) {
             view.mouseDown(with: mouse(.leftMouseDown, start))
+            if view.dragged != nil { return }
             view.mouseDragged(with: mouse(.leftMouseDragged, end))
             view.mouseUp(with: mouse(.leftMouseUp, end))
         }
@@ -4438,9 +4444,12 @@ private final class PointerChecks: ShellView {
         drag(2, 10)
         checks["dragCopiesSelection"] = view.dragged == "abc def" && view.getSelection() == "abc def"
         view.dragged = nil
-        view.mouseDown(with: mouse(.leftMouseDown, 1))
-        view.mouseDragged(with: mouse(.leftMouseDragged, 1.1))
-        view.mouseUp(with: mouse(.leftMouseUp, 1.1))
+        view.simulateDrag = false
+        drag(2, 6)
+        checks["quickReselection"] = view.getSelection() == "c de" && view.dragged == nil
+        view.mouseDown(with: mouse(.leftMouseDown, 3))
+        view.mouseUp(with: mouse(.leftMouseUp, 3))
+        view.simulateDrag = true
         checks["clickClearsSelection"] = view.getSelection() == nil && view.dragged == nil
         drag(7, 0)
         drag(1, 10)
@@ -4459,6 +4468,8 @@ private final class PointerChecks: ShellView {
         let selected = view.getSelection()
         drag(1, 10)
         checks["multilineUnicode"] = selected?.contains("日本語 🦋\nsecond line") == true && view.dragged == selected
+        checks["multilinePreview"] = view.preview.contains("日本語 🦋") && view.preview.contains("\nsecond line")
+        checks["terminalFocus"] = window.firstResponder === view && !view.subviews.contains { $0 is TerminalDragTextView }
         let location = tab.convert(NSPoint(x: 40, y: 16), to: nil)
         NSCursor.arrow.set()
         for pressed in [true, false] {
@@ -5781,6 +5792,11 @@ private final class TerminalRendererQueueChecks {
                 self.checks["rendererQueueBoundsActiveAndPending"] = stats["maximumActiveCount"] == 1 && (stats["maximumPendingCount"] ?? 2) <= 1
                 self.checks["rendererQueueBoundsSnapshotBytes"] = (stats["maximumRetainedByteCount"] ?? UInt64.max) <= 96*1024*1024
                 self.checks["rendererQueueReportsCompletionAge"] = (stats["lastCompletionAgeNanoseconds"] ?? 0) > 0
+                let terminal = self.pane.terminal
+                terminal.feed(text:"\u{1b}[2;3H")
+                self.checks["rendererReusesTextForCursorMotion"] = terminal.renderGPUFrame()
+                    && terminal.gpuFrameQueueStatistics["lastAcceptedNormalIdentifier"] == stats["lastAcceptedNormalIdentifier"]
+                self.checks["rendererStillCapturesAfterCursorMotion"] = terminal.renderGPUFrame(waitForCompletion:true,offscreen:true)
                 self.resize()
             }
         }

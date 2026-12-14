@@ -4,6 +4,23 @@ import Testing
 @testable import SwiftTerm
 
 struct BufferImageStateTests {
+    @Test func customRecycleObserverSeesImageFreeBatches() {
+        let (terminal,delegate) = TerminalTestHarness.makeTerminal(cols:40,rows:3,scrollback:6)
+        withExtendedLifetime(delegate) {
+            terminal.feed(text:String(repeating:"warm\r\n",count:15))
+            let lines = terminal.buffer.lines
+            var events = [Bool]()
+            lines.onLineRecycled = { events.append($0) }
+            for text in ["plain", "\u{1b}[32mgreen\u{1b}[0m", "日本語"] {
+                events.removeAll()
+                #expect(terminal.beginCoalescingOutputCallbacks())
+                terminal.feed(text:String(repeating:text+"\r\n",count:200))
+                terminal.endCoalescingOutputCallbacks()
+                #expect(events == Array(repeating:false,count:200))
+            }
+        }
+    }
+
     @Test func retainedListAndCopiedCallbacksDoNotRetainOrAccessTheRetiredBuffer() {
         weak var retired: Buffer?
         var lines: CircularBufferLineList?

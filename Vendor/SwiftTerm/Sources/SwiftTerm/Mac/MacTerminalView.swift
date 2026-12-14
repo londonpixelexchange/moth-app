@@ -930,7 +930,10 @@ open class TerminalView: NSView, NSTextInputClient, NSUserInterfaceValidations, 
                         self.metalRenderController?.layer.removeFromSuperlayer();self.metalRenderController = nil
                     } else {
                         self.refreshMetalVisibility()
-                        if note.name == NSWindow.didExposeNotification,self.metalDisplayVisible { self.needsDisplay = true }
+                        if note.name == NSWindow.didExposeNotification,self.metalDisplayVisible {
+                            self.metalRenderController?.invalidateViewport()
+                            self.needsDisplay = true
+                        }
                     }
                 })
             }
@@ -1664,6 +1667,30 @@ open class TerminalView: NSView, NSTextInputClient, NSUserInterfaceValidations, 
         let hit = calculateMouseHit(at: point).grid
         let (start, end) = orderedSelection()
         return Position.compare(hit, start) != .before && Position.compare(hit, end) == .before
+    }
+
+    /// Keep the physical line breaks and cell positions for AppKit hit testing.
+    /// Clipboard text comes from getSelection(), which joins soft wraps.
+    public func visibleSelectionLayout() -> (text: String, frame: CGRect, lineHeight: CGFloat, indent: CGFloat)? {
+        guard selection.active, let cellDimension else { return nil }
+        let buffer = terminal.displayBuffer
+        let (start, end) = orderedSelection()
+        let first = max(start.row, buffer.yDisp)
+        let last = min(end.row, buffer.yDisp + terminal.rows - 1, buffer.lines.count - 1)
+        guard first <= last else { return nil }
+        var rows = [String]()
+        for row in first...last {
+            let line = buffer.lines[row]
+            let from = row == start.row ? start.col : 0
+            let to = row == end.row ? end.col : terminal.cols
+            let text = line.translateToString(startCol: from, endCol: min(to, buffer.cols),
+                                              skipNullCellsFollowingWide: true) { self.terminal.getCharacter(for: $0) }
+            rows.append(text.replacingOccurrences(of: "\0", with: " "))
+        }
+        let height = cellDimension.height
+        let frame = CGRect(x: 0, y: bounds.maxY - CGFloat(last - buffer.yDisp + 1) * height,
+                           width: bounds.width, height: CGFloat(rows.count) * height)
+        return (rows.joined(separator: "\n"), frame, height, first == start.row ? CGFloat(start.col) * cellDimension.width : 0)
     }
 
     open override func mouseDown(with event: NSEvent) {

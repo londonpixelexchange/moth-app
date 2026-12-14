@@ -67,6 +67,11 @@ macOS requests permission on first use. Historical output replay does not notify
 again. OSC 52 clipboard writes are separately enabled through
 `advanced.allowRemoteClipboard = true`.
 
+When a command requests access to Bluetooth, the camera or another protected
+resource, macOS may show Moth's name in the permission prompt. Allow access
+only if you trust the command and expected the request. You can review Moth's
+permissions in System Settings → Privacy & Security.
+
 Enable the drop-down terminal in Settings → Advanced. Its default global shortcut
 is Command-Control-Backtick. The `[dropDown]` configuration controls `enabled`,
 `shortcut` and `height` (a screen fraction from 0.2 to 1).
