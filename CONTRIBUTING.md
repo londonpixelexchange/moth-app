@@ -14,13 +14,14 @@ required below. Preserve contributor sign-offs when squashing commits.
 Use [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/) for commit messages and pull request titles.
 
 Use a feature branch and open a pull request against `main`. Build and terminal-core
-checks must pass, review discussions must be resolved, and commits must be signed.
+checks must pass locally, review discussions must be resolved, and commits must be signed.
 Administrators follow the same rules. Keep pull request titles in Conventional
 Commit format; squash merges use the title as the commit subject.
 
-Run `./build.sh` and `./test.sh` locally for GUI and terminal validation. CI runs
-an unsigned macOS build, terminal-core tests and CodeQL analysis. Signing and
-notarisation credentials are never available to pull requests.
+Run `./build.sh` and `./test.sh` locally for GUI and terminal validation. GitHub Actions
+runs the unsigned macOS build and terminal-core tests on Mondays at 05:23 UTC
+and CodeQL at 07:23 UTC. Both workflows can also be started manually.
+Pushes and pull requests do not trigger them.
 
 GitHub Actions dependencies are pinned to commit SHAs and updated by Dependabot.
 See [SECURITY.md](SECURITY.md) for private vulnerability reporting.
