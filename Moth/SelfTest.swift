@@ -886,8 +886,11 @@ enum SelfTest {
                     checks["mp4Frame"] = image.width == Int(job.size.width) && image.height == Int(job.size.height)
                 case .html:
                     let html = try String(contentsOf:url,encoding:.utf8)
-                    let web = WKWebView(frame:NSRect(x:0,y:0,width:640,height:420))
-                    web.loadHTMLString(html,baseURL:nil)
+                    // Only the generated replay should be readable by this test page.
+                    let configuration = WKWebViewConfiguration()
+                    configuration.websiteDataStore = .nonPersistent()
+                    let web = WKWebView(frame:NSRect(x:0,y:0,width:640,height:420),configuration:configuration)
+                    web.loadFileURL(url,allowingReadAccessTo:url)
                     for _ in 0..<100 {
                         try await Task.sleep(nanoseconds:50_000_000)
                         if !web.isLoading { break }
