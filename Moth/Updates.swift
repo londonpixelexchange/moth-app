@@ -120,8 +120,8 @@ enum MothUpdateError: LocalizedError {
     case invalidRelease,serviceUnavailable
     var errorDescription: String? {
         switch self {
-        case .invalidRelease:return "The update service returned an unreadable release. Please try again later."
-        case .serviceUnavailable:return "The update service is unavailable. Please try again later."
+        case .invalidRelease:return localized("The update service returned an unreadable release. Please try again later.")
+        case .serviceUnavailable:return localized("The update service is unavailable. Please try again later.")
         }
     }
 }
@@ -202,7 +202,7 @@ final class UpdateChecker {
         // to download scheduled updates silently. Installation still goes
         // through Sparkle's signed feed and archive verification.
         let generation=manualInstallCheckGeneration
-        legacyChecking=true;status="Checking for updates…";onStateChange?()
+        legacyChecking=true;status=localized("Checking for updates…");onStateChange?()
         var request=URLRequest(url:Self.endpoint,cachePolicy:.reloadIgnoringLocalCacheData,timeoutInterval:12)
         request.setValue("application/json",forHTTPHeaderField:"Accept")
         request.setValue("Moth/"+currentVersion,forHTTPHeaderField:"User-Agent")
@@ -216,11 +216,11 @@ final class UpdateChecker {
                 self.legacyChecking=false
                 guard self.installer == nil || generation == self.manualInstallCheckGeneration else { self.onStateChange?(); return }
                 switch outcome {
-                case .success(.noPublicRelease):self.status="No public release is available yet."
-                case .success(.upToDate):self.status="Moth is up to date."
-                case .success(.available(let release)):self.status="Moth \(release.version) is available."
-                case .success(.requiresNewerSystem(let release)):self.status="Moth \(release.version) requires macOS \(release.minimumSystemVersion ?? "a newer version")."
-                case .failure:self.status="Couldn’t check for updates."
+                case .success(.noPublicRelease):self.status=localized("No public release is available yet.")
+                case .success(.upToDate):self.status=localized("Moth is up to date.")
+                case .success(.available(let release)):self.status=localized("Moth {0} is available.", values: ["\(release.version)"])
+                case .success(.requiresNewerSystem(let release)):self.status=Self.systemRequirement(release, detailed: false)
+                case .failure:self.status=localized("Couldn’t check for updates.")
                 }
                 let announce: Bool
                 if case .success(.available)=outcome { announce=true } else { announce=self.manualRequested }
@@ -246,26 +246,37 @@ final class UpdateChecker {
             completion(.success(data))
         }.resume()
     }
+    private static func systemRequirement(_ release: MothRelease, detailed: Bool) -> String {
+        guard let minimum = release.minimumSystemVersion, !minimum.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            return detailed
+                ? localized("Moth {0} requires a newer version of macOS. Your installed copy can continue to be used.", values: [release.version])
+                : localized("Moth {0} requires a newer version of macOS.", values: [release.version])
+        }
+        return detailed
+            ? localized("Moth {0} requires macOS {1}. Your installed copy can continue to be used.", values: [release.version, minimum])
+            : localized("Moth {0} requires macOS {1}.", values: [release.version, minimum])
+    }
+
     private func present(_ result: Result<UpdateOutcome,Error>) {
         let alert=NSAlert();alert.alertStyle = .informational
         var download: URL?
         switch result {
         case .success(.available(let release)):
-            alert.messageText="A new version of Moth is available"
-            alert.informativeText="Moth \(release.version)\(release.commit.map { " (\($0))" } ?? "") is available. You’re using \(currentVersion) (\(MothBuild.identifier))."
-            alert.addButton(withTitle:"Download Update");alert.addButton(withTitle:"Not Now");download=release.download
+            alert.messageText=localized("A new version of Moth is available")
+            alert.informativeText=localized("Moth {0}{1} is available. You’re using {2} ({3}).", values: ["\(release.version)", "\(release.commit.map { " (\($0))" } ?? "")", "\(currentVersion)", "\(MothBuild.identifier)"])
+            alert.addButton(withTitle:localized("Download Update"));alert.addButton(withTitle:localized("Not Now"));download=release.download
         case .success(.requiresNewerSystem(let release)):
-            alert.messageText="This update requires a newer macOS version"
-            alert.informativeText="Moth \(release.version) requires macOS \(release.minimumSystemVersion ?? "a newer version"). Your installed copy can continue to be used."
-            alert.addButton(withTitle:"OK")
+            alert.messageText=localized("This update requires a newer macOS version")
+            alert.informativeText=Self.systemRequirement(release, detailed: true)
+            alert.addButton(withTitle:localized("OK"))
         case .success(.upToDate):
-            alert.messageText="Moth is up to date";alert.informativeText="You’re using Moth \(currentVersion) (\(MothBuild.identifier)).";alert.addButton(withTitle:"OK")
+            alert.messageText=localized("Moth is up to date");alert.informativeText=localized("You’re using Moth {0} ({1}).", values: ["\(currentVersion)", "\(MothBuild.identifier)"]);alert.addButton(withTitle:localized("OK"))
         case .success(.noPublicRelease):
-            alert.messageText="No public release is available yet";alert.informativeText="Downloads will be available at getmoth.dev.";alert.addButton(withTitle:"OK")
+            alert.messageText=localized("No public release is available yet");alert.informativeText=localized("Downloads will be available at getmoth.dev.");alert.addButton(withTitle:localized("OK"))
         case .failure(let error):
-            alert.alertStyle = .warning;alert.messageText="Couldn’t check for updates"
-            alert.informativeText=(error is URLError) ? "Check your internet connection and try again.":error.localizedDescription
-            alert.addButton(withTitle:"OK")
+            alert.alertStyle = .warning;alert.messageText=localized("Couldn’t check for updates")
+            alert.informativeText=(error is URLError) ? localized("Check your internet connection and try again."):error.localizedDescription
+            alert.addButton(withTitle:localized("OK"))
         }
         let finish: (NSApplication.ModalResponse)->Void = { response in if response == .alertFirstButtonReturn,let download { NSWorkspace.shared.open(download) } }
         if let window=NSApp.keyWindow ?? NSApp.windows.first(where: { $0.isVisible && $0.attachedSheet==nil }) { alert.beginSheetModal(for:window,completionHandler:finish) }
@@ -330,7 +341,7 @@ final class SparkleUpdateInstaller: NSObject, MothUpdateInstalling, SPUUpdaterDe
     }
     func check(manual: Bool) {
         if manual {
-            status = "Checking for updates…"; onStateChange?(); controller.checkForUpdates(nil)
+            status = localized("Checking for updates…"); onStateChange?(); controller.checkForUpdates(nil)
         } else if !controller.updater.sessionInProgress {
             controller.updater.checkForUpdatesInBackground()
         }
@@ -343,16 +354,16 @@ final class SparkleUpdateInstaller: NSObject, MothUpdateInstalling, SPUUpdaterDe
         #endif
     }
     func updater(_ updater: SPUUpdater,didFindValidUpdate item: SUAppcastItem) {
-        status = "Moth \(item.displayVersionString) is available."; onStateChange?()
+        status = localized("Moth {0} is available.", values: ["\(item.displayVersionString)"]); onStateChange?()
     }
     func updaterDidNotFindUpdate(_ updater: SPUUpdater) {
-        status = "Moth is up to date."; onStateChange?()
+        status = localized("Moth is up to date."); onStateChange?()
     }
     func updater(_ updater: SPUUpdater,willDownloadUpdate item: SUAppcastItem,with request: NSMutableURLRequest) {
-        status = "Downloading Moth \(item.displayVersionString)…"; onStateChange?()
+        status = localized("Downloading Moth {0}…", values: ["\(item.displayVersionString)"]); onStateChange?()
     }
     func updater(_ updater: SPUUpdater,willInstallUpdateOnQuit item: SUAppcastItem,immediateInstallationBlock immediateInstallHandler: @escaping ()->Void) -> Bool {
-        status = "Moth \(item.displayVersionString) is ready to install when you quit."; onStateChange?()
+        status = localized("Moth {0} is ready to install when you quit.", values: ["\(item.displayVersionString)"]); onStateChange?()
         // Never invoke the immediate handler automatically: terminal sessions
         // must not be interrupted by a background update.
         return false
@@ -363,7 +374,7 @@ final class SparkleUpdateInstaller: NSObject, MothUpdateInstalling, SPUUpdaterDe
     func updater(_ updater: SPUUpdater,didFinishUpdateCycleFor updateCheck: SPUUpdateCheck,error: Error?) {
         cycleFinished()
         if let error = error as NSError?,!(error.domain == SUSparkleErrorDomain && error.code == SUError.noUpdateError.rawValue) {
-            status = "Couldn’t complete the update. Try Check for Updates again."
+            status = localized("Couldn’t complete the update. Try Check for Updates again.")
         }
         onStateChange?()
     }

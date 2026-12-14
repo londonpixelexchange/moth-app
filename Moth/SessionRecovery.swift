@@ -74,8 +74,8 @@ final class SessionConnection {
         directInputEnabled = true
         writes = DispatchQueue(label:"dev.getmoth.session.input")
         let fd = moth_session_connect(socket)
-        guard fd >= 0 else { throw Configuration.invalid("This session is no longer available. Its helper may have ended, or the Mac may have restarted.") }
-        guard let handle = SocketHandle(adopting:fd) else { throw Configuration.invalid("The session connection could not be configured.") }
+        guard fd >= 0 else { throw Configuration.invalid(localized("This session is no longer available. Its helper may have ended, or the Mac may have restarted.")) }
+        guard let handle = SocketHandle(adopting:fd) else { throw Configuration.invalid(localized("The session connection could not be configured.")) }
         descriptor = handle
     }
     /// The recovery probe supplies a socketpair instead of starting a helper.
@@ -367,8 +367,8 @@ enum SessionRecovery {
     static func claimOwnership() throws {
         try privateDirectory(directory)
         let fd = Darwin.open(directory.appendingPathComponent("owner.lock").path,O_CREAT|O_RDWR|O_CLOEXEC|O_NOFOLLOW,0o600)
-        guard fd >= 0 else { throw Configuration.invalid("Moth could not lock its session recovery folder.") }
-        guard flock(fd,LOCK_EX|LOCK_NB) == 0 else { Darwin.close(fd); throw Configuration.invalid("Another copy of Moth is already managing these sessions. Use that copy, or quit it before opening this one.") }
+        guard fd >= 0 else { throw Configuration.invalid(localized("Moth could not lock its session recovery folder.")) }
+        guard flock(fd,LOCK_EX|LOCK_NB) == 0 else { Darwin.close(fd); throw Configuration.invalid(localized("Another copy of Moth is already managing these sessions. Use that copy, or quit it before opening this one.")) }
         ownershipFD = fd
     }
     static var directory: URL { Configuration.url.deletingLastPathComponent().appendingPathComponent("Sessions",isDirectory:true) }
@@ -380,18 +380,18 @@ enum SessionRecovery {
     static func privateDirectory(_ url: URL) throws {
         try FileManager.default.createDirectory(at:url,withIntermediateDirectories:true,attributes:[.posixPermissions:0o700])
         let attrs = try FileManager.default.attributesOfItem(atPath:url.path)
-        guard attrs[.type] as? FileAttributeType == .typeDirectory,(attrs[.ownerAccountID] as? NSNumber)?.uint32Value == getuid() else { throw Configuration.invalid("Session recovery requires a private folder owned by your account.") }
+        guard attrs[.type] as? FileAttributeType == .typeDirectory,(attrs[.ownerAccountID] as? NSNumber)?.uint32Value == getuid() else { throw Configuration.invalid(localized("Session recovery requires a private folder owned by your account.")) }
         if (attrs[.posixPermissions] as? NSNumber)?.intValue != 0o700 { try FileManager.default.setAttributes([.posixPermissions:0o700],ofItemAtPath:url.path) }
     }
     static func recordURL(_ id: String) throws -> URL {
-        guard UUID(uuidString:id) != nil else { throw Configuration.invalid("Invalid recovery session identifier.") }
+        guard UUID(uuidString:id) != nil else { throw Configuration.invalid(localized("Invalid recovery session identifier.")) }
         return directory.appendingPathComponent(id+".json")
     }
     static func connect(_ id: String) throws -> SessionConnection {
         let url = try recordURL(id)
-        let data = try Data(contentsOf:url); guard data.count < 4096 else { throw Configuration.invalid("Invalid session record.") }
+        let data = try Data(contentsOf:url); guard data.count < 4096 else { throw Configuration.invalid(localized("Invalid session record.")) }
         let record = try JSONDecoder().decode(Record.self,from:data)
-        guard record.id == id,URL(fileURLWithPath:record.socket).lastPathComponent == id else { throw Configuration.invalid("Invalid session endpoint.") }
+        guard record.id == id,URL(fileURLWithPath:record.socket).lastPathComponent == id else { throw Configuration.invalid(localized("Invalid session endpoint.")) }
         return try SessionConnection(id:id,socket:record.socket)
     }
     static func launch(shell: String,args: [String],environment: [String:String],directory cwd: String,rows: Int,cols: Int,id: String = UUID().uuidString) throws -> SessionConnection {
@@ -417,21 +417,21 @@ enum SessionRecovery {
             if !helper.isRunning { break }; usleep(5000)
         } while ProcessInfo.processInfo.systemUptime < deadline
         helper.terminate(); try? FileManager.default.removeItem(at:url)
-        throw Configuration.invalid("Moth could not start the session helper. No replacement shell was started.")
+        throw Configuration.invalid(localized("Moth could not start the session helper. No replacement shell was started."))
     }
     static func removeRecord(_ id: String) { if let url = try? recordURL(id) { try? FileManager.default.removeItem(at:url) } }
     static func load() throws -> Document? {
         let data = FileManager.default.fileExists(atPath:manifestURL.path) ? try Data(contentsOf:manifestURL) : try JSONEncoder().encode(Document(windows:[]))
-        guard data.count < 2*1024*1024 else { throw Configuration.invalid("Session recovery data exceeds its size limit.") }
+        guard data.count < 2*1024*1024 else { throw Configuration.invalid(localized("Session recovery data exceeds its size limit.")) }
         var document = try JSONDecoder().decode(Document.self,from:data)
-        guard document.version == 1,document.windows.count <= 32 else { throw Configuration.invalid("Unsupported session recovery document.") }
+        guard document.version == 1,document.windows.count <= 32 else { throw Configuration.invalid(localized("Unsupported session recovery document.")) }
         var identifiers = Set<String>()
         for window in document.windows {
             try window.layout.validate()
-            guard window.x.isFinite,window.y.isFinite else { throw Configuration.invalid("Invalid recovered window position.") }
+            guard window.x.isFinite,window.y.isFinite else { throw Configuration.invalid(localized("Invalid recovered window position.")) }
             for tab in window.layout.tabs {
-                guard let sessions = tab.sessions,sessions.count == tab.root.paneCount else { throw Configuration.invalid("Incomplete recovered session layout.") }
-                for id in sessions { guard UUID(uuidString:id) != nil,identifiers.insert(id).inserted else { throw Configuration.invalid("Invalid or duplicate recovered session.") } }
+                guard let sessions = tab.sessions,sessions.count == tab.root.paneCount else { throw Configuration.invalid(localized("Incomplete recovered session layout.")) }
+                for id in sessions { guard UUID(uuidString:id) != nil,identifiers.insert(id).inserted else { throw Configuration.invalid(localized("Invalid or duplicate recovered session.")) } }
             }
         }
         let detached = Set(try DetachedSessionStore.load().map(\.id))
@@ -525,17 +525,17 @@ extension ShellView {
                 self.setFrameSize(self.frame.size); self.needsDisplay = true
                 let size = self.getWindowSize(); self.process.resize(rows:Int(size.ws_row),cols:Int(size.ws_col))
                 self.recoveryPresentationChanged?(.ready)
-                if self.recoveryHistoryTruncated { self.toolTip = "This session kept running. Its oldest output exceeded the 64 MB recovery buffer. Full-screen programs may need to redraw (Ctrl+L)." }
+                if self.recoveryHistoryTruncated { self.toolTip = localized("This session kept running. Its oldest output exceeded the 64 MB recovery buffer. Full-screen programs may need to redraw (Ctrl+L).") }
             case UInt8(ascii:"X"):
                 guard data.count == 4 else { return }; self.sessionEnded = true
                 self.process.externalExited(Int32(truncatingIfNeeded:value(0)))
                 SessionRecovery.removeRecord(connection.id); connection.detach()
             case UInt8(ascii:"D"):
                 guard !self.sessionEnded else { return }
-                self.toolTip = "The session helper disconnected. Reopen Moth to try recovering this session."
+                self.toolTip = localized("The session helper disconnected. Reopen Moth to try recovering this session.")
                 self.readOnly = true; self.acceptsInputDuringSessionStartup = false
                 self.recoveryPresentationChanged?(.disconnected)
-                self.processDelegate?.setTerminalTitle(source:self,title:"Disconnected")
+                self.processDelegate?.setTerminalTitle(source:self,title:localized("Disconnected"))
             default: break
             }
         }
@@ -548,9 +548,9 @@ extension App {
         guard SessionRecovery.enabled else { return false }
         do {
             guard let document = try SessionRecovery.load(),!document.windows.isEmpty else { return false }
-            let alert = NSAlert(); alert.messageText = "Recover your terminal sessions?"
-            alert.informativeText = "Moth found sessions from a previous run. Recover reconnects to the original processes where they are still available. It does not rerun commands. End Sessions terminates those shells and jobs."
-            alert.addButton(withTitle:"Recover Sessions"); alert.addButton(withTitle:"End Sessions")
+            let alert = NSAlert(); alert.messageText = localized("Recover your terminal sessions?")
+            alert.informativeText = localized("Moth found sessions from a previous run. Recover reconnects to the original processes where they are still available. It does not rerun commands. End Sessions terminates those shells and jobs.")
+            alert.addButton(withTitle:localized("Recover Sessions")); alert.addButton(withTitle:localized("End Sessions"))
             if document.resumeAfterUpdate != true && RecoveryHostFixture.root == nil && alert.runModal() != .alertFirstButtonReturn { SessionRecovery.discard(document); return false }
             for entry in document.windows {
                 let controller = TerminalWindowController(application:self,savedLayout:entry.layout)
@@ -566,7 +566,7 @@ extension App {
         } catch { showError(error); return false }
     }
     func prepareToKeepSessions(resumeAfterUpdate: Bool = false) throws {
-        guard !windows.flatMap(\.workspaces).flatMap(\.panes).contains(where: { $0.terminal.process.running && $0.terminal.session == nil }) else { throw Configuration.invalid("Some running panes were started with session recovery disabled. Close them before quitting with sessions kept.") }
+        guard !windows.flatMap(\.workspaces).flatMap(\.panes).contains(where: { $0.terminal.process.running && $0.terminal.session == nil }) else { throw Configuration.invalid(localized("Some running panes were started with session recovery disabled. Close them before quitting with sessions kept.")) }
         try SessionRecovery.save(windows,resumeAfterUpdate:resumeAfterUpdate)
         keepingSessions = true
         recoveryTimer?.invalidate()
@@ -1360,25 +1360,25 @@ enum DetachedSessionStore {
     static func load() throws -> [Entry] {
         guard FileManager.default.fileExists(atPath:url.path) else { return [] }
         let data = try Data(contentsOf:url)
-        guard data.count <= 1024*1024 else { throw Configuration.invalid("The detached session list is too large.") }
+        guard data.count <= 1024*1024 else { throw Configuration.invalid(localized("The detached session list is too large.")) }
         let entries = try JSONDecoder().decode([Entry].self,from:data)
-        guard entries.count <= 1000,Set(entries.map(\.id)).count == entries.count,entries.allSatisfy({ UUID(uuidString:$0.id) != nil && !$0.name.isEmpty && $0.name.count <= 120 }) else { throw Configuration.invalid("The detached session list is invalid.") }
+        guard entries.count <= 1000,Set(entries.map(\.id)).count == entries.count,entries.allSatisfy({ UUID(uuidString:$0.id) != nil && !$0.name.isEmpty && $0.name.count <= 120 }) else { throw Configuration.invalid(localized("The detached session list is invalid.")) }
         return entries
     }
     static func write(_ entries: [Entry]) throws {
-        guard entries.count <= 1000 else { throw Configuration.invalid("The detached session limit has been reached.") }
+        guard entries.count <= 1000 else { throw Configuration.invalid(localized("The detached session limit has been reached.")) }
         try SessionRecovery.privateDirectory(SessionRecovery.directory)
         try JSONEncoder().encode(entries).write(to:url,options:.atomic)
         try FileManager.default.setAttributes([.posixPermissions:0o600],ofItemAtPath:url.path)
     }
     static func add(_ entry: Entry) throws {
         var entries = try load()
-        guard !entries.contains(where: { $0.id == entry.id }) else { throw Configuration.invalid("This session is already detached.") }
+        guard !entries.contains(where: { $0.id == entry.id }) else { throw Configuration.invalid(localized("This session is already detached.")) }
         entries.append(entry); try write(entries)
     }
     static func remove(_ id: String) throws { try write(load().filter { $0.id != id }) }
     static func entry(_ id: String?) throws -> Entry {
-        guard let id,let entry = try load().first(where: { $0.id.caseInsensitiveCompare(id) == .orderedSame }) else { throw Configuration.invalid("No detached session matches that ID. Run list-sessions for available sessions.") }
+        guard let id,let entry = try load().first(where: { $0.id.caseInsensitiveCompare(id) == .orderedSame }) else { throw Configuration.invalid(localized("No detached session matches that ID. Run list-sessions for available sessions.")) }
         return entry
     }
     static func excluding(_ ids: Set<String>,from windows: [SessionRecovery.Window]) -> [SessionRecovery.Window] {
@@ -1396,8 +1396,8 @@ enum DetachedSessionStore {
         let recordURL = try SessionRecovery.recordURL(entry.id)
         if FileManager.default.fileExists(atPath:recordURL.path) {
             let record = try JSONDecoder().decode(SessionRecovery.Record.self,from:Data(contentsOf:recordURL))
-            guard record.id == entry.id,URL(fileURLWithPath:record.socket).lastPathComponent == entry.id else { throw Configuration.invalid("Invalid session endpoint.") }
-            guard moth_session_end(record.socket) == 0 || errno == ENOENT || errno == ECONNREFUSED else { throw Configuration.invalid("The session could not be ended.") }
+            guard record.id == entry.id,URL(fileURLWithPath:record.socket).lastPathComponent == entry.id else { throw Configuration.invalid(localized("Invalid session endpoint.")) }
+            guard moth_session_end(record.socket) == 0 || errno == ENOENT || errno == ECONNREFUSED else { throw Configuration.invalid(localized("The session could not be ended.")) }
             SessionRecovery.removeRecord(entry.id)
         }
         try remove(entry.id)
@@ -1428,10 +1428,10 @@ extension SavedTab {
 
 extension App {
     func detachSession(_ pane: Pane,in window: TerminalWindowController,workspace: Workspace,name: String? = nil) throws -> DetachedSessionStore.Entry {
-        guard let connection = pane.terminal.session,workspace.inputPanes.contains(where: { $0 === pane }) else { throw Configuration.invalid("This session cannot be detached. Enable session persistence in Advanced settings before creating the session.") }
+        guard let connection = pane.terminal.session,workspace.inputPanes.contains(where: { $0 === pane }) else { throw Configuration.invalid(localized("This session cannot be detached. Enable session persistence in Advanced settings before creating the session.")) }
         let title = (name ?? pane.title).trimmingCharacters(in:.whitespacesAndNewlines)
-        guard !title.isEmpty,title.count <= 120 else { throw Configuration.invalid("Choose a session name between 1 and 120 characters.") }
-        guard connection.drainInputBeforeDetaching() else { throw Configuration.invalid("Input is still being sent to this session. Try detaching again shortly.") }
+        guard !title.isEmpty,title.count <= 120 else { throw Configuration.invalid(localized("Choose a session name between 1 and 120 characters.")) }
+        guard connection.drainInputBeforeDetaching() else { throw Configuration.invalid(localized("Input is still being sent to this session. Try detaching again shortly.")) }
         let entry = DetachedSessionStore.Entry(id:connection.id,name:title,profileID:window.profileID,detachedAt:Date())
         try DetachedSessionStore.add(entry)
         pane.releaseSessionConnection()
@@ -1440,10 +1440,10 @@ extension App {
         return entry
     }
     func attachSession(_ entry: DetachedSessionStore.Entry) throws -> TerminalWindowController {
-        guard !windows.flatMap(\.workspaces).flatMap(\.panes).contains(where: { $0.terminal.session?.id == entry.id }) else { throw Configuration.invalid("This session is already attached.") }
+        guard !windows.flatMap(\.workspaces).flatMap(\.panes).contains(where: { $0.terminal.session?.id == entry.id }) else { throw Configuration.invalid(localized("This session is already attached.")) }
         let layout = SavedWindowLayout(profileID:entry.profileID,name:entry.name,tabs:[SavedTab(root:.pane,activePane:0,sessions:[entry.id])],activeTab:0,width:1120,height:740)
         let controller = TerminalWindowController(application:self,savedLayout:layout)
-        guard let pane = controller.workspaces.first?.panes.first,pane.terminal.session != nil else { controller.window?.close(); throw Configuration.invalid("This detached session is no longer available. Its helper may have ended, or the Mac may have restarted.") }
+        guard let pane = controller.workspaces.first?.panes.first,pane.terminal.session != nil else { controller.window?.close(); throw Configuration.invalid(localized("This detached session is no longer available. Its helper may have ended, or the Mac may have restarted.")) }
         do { try DetachedSessionStore.remove(entry.id) }
         catch { pane.releaseSessionConnection(); controller.window?.close(); throw error }
         windows.append(controller); controller.presentAndFocus()
@@ -1459,24 +1459,24 @@ extension App {
     @objc func endDetachedSession(_ sender: NSMenuItem) {
         do {
             let entry = try DetachedSessionStore.entry(sender.representedObject as? String)
-            guard confirm("End detached session?",detail:"The shell and jobs in “\(entry.name)” will be terminated.",button:"End Session") else { return }
+            guard confirm(localized("End detached session?"),detail:localized("The shell and jobs in “{0}” will be terminated.", values: ["\(entry.name)"]),button:localized("End Session")) else { return }
             try DetachedSessionStore.end(entry); buildMenu()
         } catch { showError(error) }
     }
     @objc func showDetachedSessionError(_ sender: Any?) { do { _ = try DetachedSessionStore.load() } catch { showError(error) } }
     func appendDetachedSessionMenu(to shell: NSMenu) {
-        let item = NSMenuItem(title:"Detached Sessions",action:nil,keyEquivalent:"")
+        let item = NSMenuItem(title:localized("Detached Sessions"),action:nil,keyEquivalent:"")
         let menu = NSMenu(title:item.title); item.submenu = menu; shell.addItem(item)
         do {
             let entries = try DetachedSessionStore.load()
-            if entries.isEmpty { let empty = NSMenuItem(title:"No Detached Sessions",action:nil,keyEquivalent:""); empty.isEnabled = false; menu.addItem(empty) }
+            if entries.isEmpty { let empty = NSMenuItem(title:localized("No Detached Sessions"),action:nil,keyEquivalent:""); empty.isEnabled = false; menu.addItem(empty) }
             for entry in entries {
                 let item = NSMenuItem(title:entry.name+" · "+entry.id.prefix(8),action:nil,keyEquivalent:"")
                 let actions = NSMenu(title:entry.name); item.submenu = actions; menu.addItem(item)
                 for (title,selector) in [("Reattach in New Window",#selector(reattachDetachedSession(_:))),("End Session…",#selector(endDetachedSession(_:)))] {
-                    let action = NSMenuItem(title:title,action:selector,keyEquivalent:""); action.target = self; action.representedObject = entry.id; actions.addItem(action)
+                    let action = NSMenuItem(title:localized(title),action:selector,keyEquivalent:""); action.target = self; action.representedObject = entry.id; actions.addItem(action)
                 }
             }
-        } catch { let action = NSMenuItem(title:"Couldn’t Read Detached Sessions…",action:#selector(showDetachedSessionError(_:)),keyEquivalent:""); action.target = self; menu.addItem(action) }
+        } catch { let action = NSMenuItem(title:localized("Couldn’t Read Detached Sessions…"),action:#selector(showDetachedSessionError(_:)),keyEquivalent:""); action.target = self; menu.addItem(action) }
     }
 }

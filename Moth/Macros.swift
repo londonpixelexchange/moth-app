@@ -62,12 +62,12 @@ extension App {
         if recorder.source != nil {
             let limited = recorder.reachedLimit, macro = recorder.finish(); buildMenu(); windows.forEach { $0.refreshFooter() }
             guard !macro.keys.isEmpty else { return }
-            let alert = NSAlert(); alert.messageText = "Save Recorded Macro"
-            alert.informativeText = limited ? "The recording reached its size or time limit. Name the captured sequence." : "Name this sequence of typing and terminal keys. Replaying it also replays Enter and other control keys."
+            let alert = NSAlert(); alert.messageText = localized("Save Recorded Macro")
+            alert.informativeText = limited ? localized("The recording reached its size or time limit. Name the captured sequence.") : localized("Name this sequence of typing and terminal keys. Replaying it also replays Enter and other control keys.")
             var suggested = "Recorded Macro", suffix = 2
             while config.macros[suggested] != nil { suggested = "Recorded Macro \(suffix)"; suffix += 1 }
             let name = NSTextField(string:suggested); name.frame = NSRect(x:0,y:0,width:280,height:24); alert.accessoryView = name; alert.window.initialFirstResponder = name
-            alert.addButton(withTitle:"Save"); alert.addButton(withTitle:"Discard")
+            alert.addButton(withTitle:localized("Save")); alert.addButton(withTitle:localized("Discard"))
             guard let window = active?.window else { return }
             alert.beginSheetModal(for:window) { [weak self] response in
                 guard response == .alertFirstButtonReturn,let self else { return }

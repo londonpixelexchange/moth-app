@@ -6,7 +6,7 @@ import AppKit
 /// Linear-light previews. Simulation is advisory and never changes the palette.
 final class PaletteLab: NSView {
     static let linearSpace = NSColorSpace(cgColorSpace:CGColorSpace(name:CGColorSpace.linearSRGB)!)!
-    static let modes = ["Original","Protanopia","Deuteranopia","Tritanopia","Greyscale"]
+    static let modes = [localized("Original"),localized("Protanopia"),localized("Deuteranopia"),localized("Tritanopia"),localized("Greyscale")]
     // Full-severity Machado, Oliveira and Fernandes colour vision matrices.
     static let matrices: [[SIMD3<Double>]] = [
         [],

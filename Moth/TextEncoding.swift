@@ -10,23 +10,23 @@ struct TerminalTextEncoding {
     let id: String
     let title: String
     static let choices: [TerminalTextEncoding] = [
-        .init(id:"UTF-8",title:"Unicode · UTF-8"),
+        .init(id:"UTF-8",title:localized("Unicode")+" · UTF-8"),
         .init(id:"ASCII",title:"ASCII"),
-        .init(id:"ISO-8859-1",title:"Western · ISO 8859-1"),
-        .init(id:"ISO-8859-15",title:"Western · ISO 8859-15"),
-        .init(id:"WINDOWS-1252",title:"Western · Windows 1252"),
-        .init(id:"MACINTOSH",title:"Western · Mac OS Roman"),
-        .init(id:"ISO-8859-2",title:"Central European · ISO 8859-2"),
-        .init(id:"WINDOWS-1250",title:"Central European · Windows 1250"),
-        .init(id:"ISO-8859-7",title:"Greek · ISO 8859-7"),
-        .init(id:"ISO-8859-9",title:"Turkish · ISO 8859-9"),
-        .init(id:"KOI8-R",title:"Cyrillic · KOI8-R"),
-        .init(id:"WINDOWS-1251",title:"Cyrillic · Windows 1251"),
-        .init(id:"SHIFT_JIS",title:"Japanese · Shift JIS"),
-        .init(id:"EUC-JP",title:"Japanese · EUC-JP"),
-        .init(id:"GB18030",title:"Simplified Chinese · GB18030"),
-        .init(id:"BIG5",title:"Traditional Chinese · Big5"),
-        .init(id:"EUC-KR",title:"Korean · EUC-KR")
+        .init(id:"ISO-8859-1",title:localized("Western")+" · ISO 8859-1"),
+        .init(id:"ISO-8859-15",title:localized("Western")+" · ISO 8859-15"),
+        .init(id:"WINDOWS-1252",title:localized("Western")+" · Windows 1252"),
+        .init(id:"MACINTOSH",title:localized("Western")+" · Mac OS Roman"),
+        .init(id:"ISO-8859-2",title:localized("Central European")+" · ISO 8859-2"),
+        .init(id:"WINDOWS-1250",title:localized("Central European")+" · Windows 1250"),
+        .init(id:"ISO-8859-7",title:localized("Greek")+" · ISO 8859-7"),
+        .init(id:"ISO-8859-9",title:localized("Turkish")+" · ISO 8859-9"),
+        .init(id:"KOI8-R",title:localized("Cyrillic")+" · KOI8-R"),
+        .init(id:"WINDOWS-1251",title:localized("Cyrillic")+" · Windows 1251"),
+        .init(id:"SHIFT_JIS",title:localized("Japanese")+" · Shift JIS"),
+        .init(id:"EUC-JP",title:localized("Japanese")+" · EUC-JP"),
+        .init(id:"GB18030",title:localized("Simplified Chinese")+" · GB18030"),
+        .init(id:"BIG5",title:localized("Traditional Chinese")+" · Big5"),
+        .init(id:"EUC-KR",title:localized("Korean")+" · EUC-KR")
     ].filter { $0.id == "UTF-8" || moth_codec_supported($0.id) != 0 }
     static func title(_ id: String) -> String { choices.first { $0.id == id }?.title ?? id }
     static func available(_ config: Configuration) -> [TerminalTextEncoding] {

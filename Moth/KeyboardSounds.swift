@@ -143,12 +143,12 @@ final class KeyboardSoundPlayer {
         do {
             let url = URL(fileURLWithPath:path)
             let size = (try url.resourceValues(forKeys:[.fileSizeKey])).fileSize ?? 0
-            guard size <= 32*1024*1024 else { throw Configuration.invalid("Keyboard sound files must be 32 MB or smaller.") }
+            guard size <= 32*1024*1024 else { throw Configuration.invalid(localized("Keyboard sound files must be 32 MB or smaller.")) }
             let file = try AVAudioFile(forReading:url,commonFormat:.pcmFormatFloat32,interleaved:false)
             let rate = file.processingFormat.sampleRate
-            guard rate >= 8000,rate <= 384000,file.processingFormat.channelCount <= 8,file.length > 0,Double(file.length)/rate <= 10 else { throw Configuration.invalid("Use a non-empty audio clip up to 10 seconds long, with at most eight channels.") }
+            guard rate >= 8000,rate <= 384000,file.processingFormat.channelCount <= 8,file.length > 0,Double(file.length)/rate <= 10 else { throw Configuration.invalid(localized("Use a non-empty audio clip up to 10 seconds long, with at most eight channels.")) }
             return file
-        } catch { throw Configuration.invalid("Cannot use keyboard sound ‘\(URL(fileURLWithPath:path).lastPathComponent)’: \(error.localizedDescription)") }
+        } catch { throw Configuration.invalid(localized("Cannot use keyboard sound ‘{0}’: {1}", values: ["\(URL(fileURLWithPath:path).lastPathComponent)", "\(error.localizedDescription)"])) }
     }
     static func resample(_ source: [Float], rate: Double) -> [Float] {
         guard !source.isEmpty else { return [] }
@@ -162,10 +162,10 @@ final class KeyboardSoundPlayer {
         let stamp = "\(path):\(values.contentModificationDate?.timeIntervalSince1970 ?? 0):\(values.fileSize ?? 0)"
         if sourceCache[stamp] == nil {
             let file = try Self.audioFile(path)
-            guard let buffer = AVAudioPCMBuffer(pcmFormat:file.processingFormat,frameCapacity:AVAudioFrameCount(file.length)) else { throw Configuration.invalid("Cannot allocate sound buffer.") }
+            guard let buffer = AVAudioPCMBuffer(pcmFormat:file.processingFormat,frameCapacity:AVAudioFrameCount(file.length)) else { throw Configuration.invalid(localized("Cannot allocate sound buffer.")) }
             try file.read(into:buffer)
             let count = Int(buffer.frameLength), channels = Int(buffer.format.channelCount)
-            guard let data = buffer.floatChannelData else { throw Configuration.invalid("Cannot decode this audio format.") }
+            guard let data = buffer.floatChannelData else { throw Configuration.invalid(localized("Cannot decode this audio format.")) }
             var mono = (0..<count).map { i in (0..<channels).reduce(Float(0)) { $0+data[$1][i] }/Float(channels) }
             mono = Self.resample(mono,rate:buffer.format.sampleRate/44100)
             for i in mono.indices where !mono[i].isFinite { mono[i] = 0 }
@@ -181,7 +181,7 @@ final class KeyboardSoundPlayer {
     private func buffer(_ config: Configuration.KeyboardSound, midi: Int, preview: Bool) throws -> AVAudioPCMBuffer {
         let key: String, samples: [Float]
         if config.style == "custom" {
-            guard !config.files.isEmpty else { throw Configuration.invalid("Choose a custom sound file.") }
+            guard !config.files.isEmpty else { throw Configuration.invalid(localized("Choose a custom sound file.")) }
             let index = preview ? previewCustomIndex : customIndex
             if preview { previewCustomIndex = (index+1) % config.files.count } else { customIndex = (index+1) % config.files.count }
             let path = config.files[index % config.files.count]; lastCustomFile = path
@@ -192,7 +192,7 @@ final class KeyboardSoundPlayer {
             samples = cache[key] == nil ? Self.samples(style:config.style,midi:midi) : []
         }
         if let buffer = cache[key] { return buffer }
-        guard let buffer = AVAudioPCMBuffer(pcmFormat:format,frameCapacity:AVAudioFrameCount(samples.count)) else { throw Configuration.invalid("Cannot allocate sound buffer.") }
+        guard let buffer = AVAudioPCMBuffer(pcmFormat:format,frameCapacity:AVAudioFrameCount(samples.count)) else { throw Configuration.invalid(localized("Cannot allocate sound buffer.")) }
         buffer.frameLength = buffer.frameCapacity
         samples.withUnsafeBufferPointer { buffer.floatChannelData![0].update(from:$0.baseAddress!,count:$0.count) }
         if cacheOrder.count >= 32 { cache.removeValue(forKey:cacheOrder.removeFirst()) }
@@ -263,7 +263,7 @@ final class KeyboardSoundPlayer {
             let count = AVAudioFrameCount(min(1024,frames-output.count))
             let status = try engine.renderOffline(count,to:buffer)
             if status == .success { output.append(contentsOf:UnsafeBufferPointer(start:buffer.floatChannelData![0],count:Int(buffer.frameLength))); retries = 0 }
-            else { retries += 1; if retries > 100 { throw Configuration.invalid("Audio renderer did not produce samples.") } }
+            else { retries += 1; if retries > 100 { throw Configuration.invalid(localized("Audio renderer did not produce samples.")) } }
         }
         return output
     }

@@ -36,6 +36,22 @@
             shellScript = "\"$SRCROOT/scripts/write-build-identity.sh\"";
             runOnlyForDeploymentPostprocessing = "0";
         };
+        B13C00000000000000000000 = { isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "cs"; path = "Resources/cs.lproj/Localizable.strings"; sourceTree = "<group>"; };
+        B13C00000000000000000001 = { isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "da"; path = "Resources/da.lproj/Localizable.strings"; sourceTree = "<group>"; };
+        B13C00000000000000000002 = { isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "fr"; path = "Resources/fr.lproj/Localizable.strings"; sourceTree = "<group>"; };
+        B13C00000000000000000003 = { isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "de"; path = "Resources/de.lproj/Localizable.strings"; sourceTree = "<group>"; };
+        B13C00000000000000000004 = { isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "hu"; path = "Resources/hu.lproj/Localizable.strings"; sourceTree = "<group>"; };
+        B13C00000000000000000005 = { isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "is"; path = "Resources/is.lproj/Localizable.strings"; sourceTree = "<group>"; };
+        B13C00000000000000000006 = { isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "it"; path = "Resources/it.lproj/Localizable.strings"; sourceTree = "<group>"; };
+        B13C00000000000000000007 = { isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "ja"; path = "Resources/ja.lproj/Localizable.strings"; sourceTree = "<group>"; };
+        B13C00000000000000000008 = { isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "nb"; path = "Resources/nb.lproj/Localizable.strings"; sourceTree = "<group>"; };
+        B13C00000000000000000009 = { isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "sk"; path = "Resources/sk.lproj/Localizable.strings"; sourceTree = "<group>"; };
+        B13C0000000000000000000A = { isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "es"; path = "Resources/es.lproj/Localizable.strings"; sourceTree = "<group>"; };
+        B13C0000000000000000000B = { isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "sv"; path = "Resources/sv.lproj/Localizable.strings"; sourceTree = "<group>"; };
+        B13C0000000000000000000C = { isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "en-GB"; path = "Resources/en-GB.lproj/Localizable.strings"; sourceTree = "<group>"; };
+        B13C0000000000000000000D = { isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "en-US"; path = "Resources/en-US.lproj/Localizable.strings"; sourceTree = "<group>"; };
+        B13D00000000000000000001 = { isa = PBXVariantGroup; children = (B13C00000000000000000000, B13C00000000000000000001, B13C00000000000000000002, B13C00000000000000000003, B13C00000000000000000004, B13C00000000000000000005, B13C00000000000000000006, B13C00000000000000000007, B13C00000000000000000008, B13C00000000000000000009, B13C0000000000000000000A, B13C0000000000000000000B, B13C0000000000000000000C, B13C0000000000000000000D,); name = Localizable.strings; sourceTree = "<group>"; };
+        B13D00000000000000000002 = { isa = PBXBuildFile; fileRef = B13D00000000000000000001; };
         A02800000000000000000001 = { isa = "PBXFileReference"; path = "Resources/ReleaseNotes.json"; lastKnownFileType = "text.json"; sourceTree = "<group>"; };
         A02800000000000000000002 = { isa = "PBXBuildFile"; fileRef = "A02800000000000000000001"; };
         A02700000000000000000001 = { isa = "PBXFileReference"; path = "Updates.swift"; lastKnownFileType = "sourcecode.swift"; sourceTree = "<group>"; };
@@ -139,6 +155,20 @@
 			);
 			developmentRegion = "en";
 			knownRegions = (
+                "cs",
+                "da",
+                "fr",
+                "de",
+                "hu",
+                "is",
+                "it",
+                "ja",
+                "nb",
+                "sk",
+                "es",
+                "sv",
+                "en-GB",
+                "en-US",
 				"en",
 				"Base",
 			);
@@ -337,6 +367,7 @@
                 "A01300000000000000000005",
                 "A02300000000000000000001",
                 "A02800000000000000000001",
+                "B13D00000000000000000001",
                 "A01300000000000000000001",
                 "A01100000000000000000001",
                 "A05300000000000000000001",
@@ -442,6 +473,7 @@
                 "A01300000000000000000006",
                 "A02300000000000000000002",
                 "A02800000000000000000002",
+                "B13D00000000000000000002",
 				"00000000000000000000000A",
 				"00000000000000000000000C",
 				"B448832A19EB48D4BDA7DF7E",

@@ -68,7 +68,7 @@ struct PrintArtwork {
         }
     }
     func data(_ format:String,scale:Int = 2) throws -> Data {
-        let error = Configuration.invalid("This artwork is too large. Reduce the scale or choose a smaller region.")
+        let error = Configuration.invalid(localized("This artwork is too large. Reduce the scale or choose a smaller region."))
         if format == "svg" { return try svg() }
         if format == "pdf" {
             let data = NSMutableData()
@@ -116,10 +116,10 @@ struct PrintArtwork {
                 }
                 xml += "\"/>"
             case let .bitmap(image,r):
-                guard let bytes = NSBitmapImageRep(cgImage:image).representation(using:.png,properties:[:]) else { throw Configuration.invalid("Unable to encode an image.") }
+                guard let bytes = NSBitmapImageRep(cgImage:image).representation(using:.png,properties:[:]) else { throw Configuration.invalid(localized("Unable to encode an image.")) }
                 xml += "<image width=\"\(r.width)\" height=\"\(r.height)\" transform=\"translate(\(r.minX) \(r.maxY)) scale(1 -1)\" xlink:href=\"data:image/png;base64,\(bytes.base64EncodedString())\"/>"
             }
-            if xml.utf8.count > 64*1024*1024 { throw Configuration.invalid("Choose a smaller region for SVG.") }
+            if xml.utf8.count > 64*1024*1024 { throw Configuration.invalid(localized("Choose a smaller region for SVG.")) }
         }
         return xml
     }
@@ -149,23 +149,23 @@ extension PrintArtwork {
         func sample(_ title:String,_ value:String,_ chosen:NSFont? = nil) {
             rows.append((title,value,chosen ?? base))
         }
-        sample("Capitals","ABCDEFGHIJKLMNOPQRSTUVWXYZ")
-        sample("Lowercase","abcdefghijklmnopqrstuvwxyz")
-        sample("Figures · disambiguation","0123456789   0Oo  1Il|  5Ss  2Zz  8B")
-        sample("Punctuation","! \" # $ % & ' ( ) * + , - . / : ; < = > ?")
-        sample("Programming","@ [ \\ ] ^ _ \u{60} { | } ~  0xA0  f(x) -> x + 1")
-        sample("Box drawing","┌───┬───┐ ┏━━━┳━━━┓ ╔═══╦═══╗ ─┼─ ╳ ╭─╮")
-        sample("Blocks · quadrants","░▒▓█ ▏▎▍▌▋▊▉█ ▁▂▃▄▅▆▇█ ▘▝▖▗▚▞")
-        sample("Braille","⠁⠃⠇⠏⠟⠿⡿⣿  ⣀⣤⣶⣿⣷⣦⣄  ⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏")
-        sample("Combining marks","a\u{301}  e\u{308}  o\u{302}\u{301}  n\u{303}  x\u{323}  Z\u{30c}  a\u{30a}  A\u{304}")
-        sample("Greek · Cyrillic","ΑΒΓΔΕΖΗΘ Ωαβγπσ  ДЖИЙЛЯ бжзый")
-        sample("Symbols · multilingual","← ↑ → ↓ ↔ ∑ ∞ ≠ ≤ ≥ √  中文  한글  العربية")
+        sample(localized("Capitals"),"ABCDEFGHIJKLMNOPQRSTUVWXYZ")
+        sample(localized("Lowercase"),"abcdefghijklmnopqrstuvwxyz")
+        sample(localized("Figures · disambiguation"),"0123456789   0Oo  1Il|  5Ss  2Zz  8B")
+        sample(localized("Punctuation"),"! \" # $ % & ' ( ) * + , - . / : ; < = > ?")
+        sample(localized("Programming"),"@ [ \\ ] ^ _ \u{60} { | } ~  0xA0  f(x) -> x + 1")
+        sample(localized("Box drawing"),"┌───┬───┐ ┏━━━┳━━━┓ ╔═══╦═══╗ ─┼─ ╳ ╭─╮")
+        sample(localized("Blocks · quadrants"),"░▒▓█ ▏▎▍▌▋▊▉█ ▁▂▃▄▅▆▇█ ▘▝▖▗▚▞")
+        sample(localized("Braille"),"⠁⠃⠇⠏⠟⠿⡿⣿  ⣀⣤⣶⣿⣷⣦⣄  ⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏")
+        sample(localized("Combining marks"),"a\u{301}  e\u{308}  o\u{302}\u{301}  n\u{303}  x\u{323}  Z\u{30c}  a\u{30a}  A\u{304}")
+        sample(localized("Greek · Cyrillic"),"ΑΒΓΔΕΖΗΘ Ωαβγπσ  ДЖИЙЛЯ бжзый")
+        sample(localized("Symbols · multilingual"),"← ↑ → ↓ ↔ ∑ ∞ ≠ ≤ ≥ √  中文  한글  العربية")
         let test = "Aa Qg 0123   ->  =>  !=  <=  ===  ++  ::"
         func featured(_ tags:[String],_ enabled:Int) -> NSFont {
             let settings = tags.map { [kCTFontOpenTypeFeatureTag as String:$0,kCTFontOpenTypeFeatureValue as String:enabled] as [String:Any] }
             return NSFont(descriptor:base.fontDescriptor.addingAttributes([.featureSettings:settings]),size:19) ?? base
         }
-        for i in 0...1 { sample(i == 0 ? "Ligatures off" : "Ligatures on",test,featured(["liga","calt"],i)) }
+        for i in 0...1 { sample(i == 0 ? localized("Ligatures off") : localized("Ligatures on"),test,featured(["liga","calt"],i)) }
         let axes = FontTypography.axes(base)
         func variation(_ dict:[String:Double]) -> NSFont? {
             var values = CTFontCopyVariation(base) as? [NSNumber:NSNumber] ?? [:]
@@ -173,7 +173,7 @@ extension PrintArtwork {
             return NSFont(descriptor:base.fontDescriptor.addingAttributes([.variation:values]),size:19)
         }
         if axes.isEmpty {
-            for (name,trait) in [("Bold",NSFontTraitMask.boldFontMask),("Italic",.italicFontMask)] {
+            for (name,trait) in [(localized("Bold"),NSFontTraitMask.boldFontMask),(localized("Italic"),.italicFontMask)] {
                 let instance = NSFontManager.shared.convert(base,toHaveTrait:trait)
                 if instance.fontName != base.fontName { sample(name,test,instance) }
             }
@@ -187,7 +187,7 @@ extension PrintArtwork {
             if let font = variation(instance.values) { sample(instance.name,test,font) }
         }
         for tag in FontTypography.supportedTags(base).filter({ $0.hasPrefix("ss") || $0.hasPrefix("cv") || ["zero","salt"].contains($0) }).prefix(40) {
-            sample("Feature  "+tag,"0O1Il   aefgjkltvy   AGJMQRY   {} & @",featured([tag],1))
+            sample(localized("Feature  ")+tag,"0O1Il   aefgjkltvy   AGJMQRY   {} & @",featured([tag],1))
         }
         let height = CGFloat(120+rows.count*55)
         var doc = PrintArtwork(size:CGSize(width:1100,height:height))
@@ -196,7 +196,7 @@ extension PrintArtwork {
             let ink = NSColor.hex(side == 0 ? 0x181825:0xf3f2f7)
             doc.rect(CGRect(x:x,y:0,width:550,height:height),NSColor.hex(side == 0 ? 0xf3f2f7:0x181825))
             doc.text(face.displayName ?? face.fontName,font:NSFont.systemFont(ofSize:24,weight:.semibold),ink:ink,x:x+26,y:height-45,limit:500)
-            doc.text("19 pt   ·   System fallback for missing characters",font:label,ink:ink.withAlphaComponent(0.7),x:x+26,y:height-67,limit:500)
+            doc.text(localized("19 pt   ·   System fallback for missing characters"),font:label,ink:ink.withAlphaComponent(0.7),x:x+26,y:height-67,limit:500)
             for (i,row) in rows.enumerated() {
                 let y = height-CGFloat(105+i*55)
                 doc.text(row.0,font:label,ink:ink.withAlphaComponent(0.68),x:x+26,y:y,limit:500)
@@ -220,7 +220,7 @@ extension App {
     }
     private func exportArtwork(content:TerminalArtwork?,font:NSFont) {
         let panel = NSAlert()
-        panel.messageText = content == nil ? "Font Proof Sheet" : "Export Terminal"
+        panel.messageText = content == nil ? localized("Font Proof Sheet") : localized("Export Terminal")
         let options = NSStackView()
         options.orientation = .vertical
         options.alignment = .leading
@@ -232,29 +232,29 @@ extension App {
             options.addArrangedSubview(NSStackView(views:[name,control]))
         }
         let format = NSPopUpButton()
-        format.addItems(withTitles:["Vector PDF","SVG","PNG · 1×","PNG · 2×","PNG · 3×","PNG · 4×"])
+        format.addItems(withTitles:[localized("Vector PDF"),"SVG","PNG · 1×","PNG · 2×","PNG · 3×","PNG · 4×"])
         let face = NSComboBox()
         let padding = NSPopUpButton()
         padding.addItems(withTitles:["0 pt","8 pt","16 pt","24 pt","32 pt","48 pt","64 pt"])
         padding.selectItem(at:3)
-        let chrome = NSButton(checkboxWithTitle:"Include window chrome",target:nil,action:nil)
+        let chrome = NSButton(checkboxWithTitle:localized("Include window chrome"),target:nil,action:nil)
         if content == nil {
             face.addItems(withObjectValues:NSFontManager.shared.availableFonts.sorted())
             face.completes = true
             face.stringValue = font.fontName
-            line("Typeface",face)
+            line(localized("Typeface"),face)
         }
-        line("Format",format)
-        if content != nil { line("Padding",padding); options.addArrangedSubview(chrome) }
+        line(localized("Format"),format)
+        if content != nil { line(localized("Padding"),padding); options.addArrangedSubview(chrome) }
         options.frame.size = options.fittingSize
         panel.accessoryView = options
-        panel.addButton(withTitle:"Continue…")
-        panel.addButton(withTitle:"Cancel")
+        panel.addButton(withTitle:localized("Continue…"))
+        panel.addButton(withTitle:localized("Cancel"))
         guard panel.runModal() == .alertFirstButtonReturn else { return }
         let type = format.indexOfSelectedItem
         let ext = type == 0 ? "pdf" : type == 1 ? "svg" : "png"
         let chosen = face.stringValue == font.fontName ? font : NSFont(name:face.stringValue,size:19)
-        if content == nil && chosen == nil { showError(Configuration.invalid("Choose an installed font by its PostScript name.")); return }
+        if content == nil && chosen == nil { showError(Configuration.invalid(localized("Choose an installed font by its PostScript name."))); return }
         let save = NSSavePanel()
         save.allowedContentTypes = [UTType(filenameExtension:ext) ?? .data]
         save.nameFieldStringValue = (content == nil ? "Font Proof" : "Terminal")+"."+ext

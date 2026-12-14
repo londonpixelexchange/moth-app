@@ -31,7 +31,7 @@ enum ManualPages {
         if let section = reference.section { args.append(section) }; args.append(reference.name)
         let locations = try run("/usr/bin/man",args)
         guard let path = String(data:locations,encoding:.utf8)?.components(separatedBy:.newlines).first(where:{$0.hasPrefix("/")}),FileManager.default.fileExists(atPath:path) else {
-            throw failure("No local manual page for \(reference.query).")
+            throw failure(localized("No local manual page for {0}.", values: ["\(reference.query)"]))
         }
         let file = URL(fileURLWithPath:path)
         let source: Data
@@ -39,7 +39,7 @@ enum ManualPages {
         else if path.hasSuffix(".bz2") { source = try run("/usr/bin/bzip2",["-dc",path]) }
         else { source = try Data(contentsOf:file) }
         let body = try run("/usr/bin/mandoc",["-T","html","-O","fragment,man=moth-man:%N(%S)"],input:source,directory:file.deletingLastPathComponent().deletingLastPathComponent())
-        guard let html = String(data:body,encoding:.utf8),!html.isEmpty else { throw failure("This manual page could not be rendered.") }
+        guard let html = String(data:body,encoding:.utf8),!html.isEmpty else { throw failure(localized("This manual page could not be rendered.")) }
         return Page(reference:reference,html:document(html))
     }
     static func failure(_ text: String) -> NSError { NSError(domain:"MothManual",code:1,userInfo:[NSLocalizedDescriptionKey:text]) }
@@ -63,7 +63,7 @@ enum ManualPages {
         process.environment = environment; process.standardOutput = writer; process.standardError = FileHandle.nullDevice
         var reader: FileHandle?
         if let input {
-            guard input.count <= 16*1024*1024 else { throw failure("This manual page is too large to display.") }
+            guard input.count <= 16*1024*1024 else { throw failure(localized("This manual page is too large to display.")) }
             try input.write(to:source); reader = try FileHandle(forReadingFrom:source); process.standardInput = reader
         } else { process.standardInput = FileHandle.nullDevice }
         defer { try? reader?.close() }
@@ -72,11 +72,11 @@ enum ManualPages {
         if done.wait(timeout:.now()+10) == .timedOut {
             process.terminate()
             if done.wait(timeout:.now()+1) == .timedOut { kill(process.processIdentifier,SIGKILL); process.waitUntilExit() }
-            throw failure("Manual lookup timed out. Try another command.")
+            throw failure(localized("Manual lookup timed out. Try another command."))
         }
-        guard process.terminationStatus == 0 else { throw failure("No local manual page was found, or it could not be rendered.") }
+        guard process.terminationStatus == 0 else { throw failure(localized("No local manual page was found, or it could not be rendered.")) }
         let size = try output.resourceValues(forKeys:[.fileSizeKey]).fileSize ?? 0
-        guard size <= 16*1024*1024 else { throw failure("This manual page is too large to display.") }
+        guard size <= 16*1024*1024 else { throw failure(localized("This manual page is too large to display.")) }
         return try Data(contentsOf:output)
     }
     static func document(_ fragment: String) -> String {
@@ -98,9 +98,9 @@ final class ManualPageController: NSViewController, WKNavigationDelegate, NSSear
     let searchField = NSSearchField()
     private let titleLabel = NSTextField(labelWithString:"")
     private let status = NSTextField(labelWithString:"")
-    private let backButton = NSButton(title:"Back",target:nil,action:nil)
-    private let forwardButton = NSButton(title:"Forward",target:nil,action:nil)
-    private let windowButton = NSButton(title:"Open in Window",target:nil,action:nil)
+    private let backButton = NSButton(title:localized("Back"),target:nil,action:nil)
+    private let forwardButton = NSButton(title:localized("Forward"),target:nil,action:nil)
+    private let windowButton = NSButton(title:localized("Open in Window"),target:nil,action:nil)
     private var history: [ManualReference] = []
     private var historyIndex = -1
     private var generation = UUID()
@@ -124,13 +124,13 @@ final class ManualPageController: NSViewController, WKNavigationDelegate, NSSear
         browser.navigationDelegate = self; browser.allowsBackForwardNavigationGestures = false
         browser.focused = { [weak self] in self?.onFocus?() }
         titleLabel.font = .systemFont(ofSize:13,weight:.semibold); titleLabel.lineBreakMode = .byTruncatingMiddle
-        searchField.placeholderString = "Find in manual"; searchField.delegate = self; searchField.setAccessibilityLabel("Find in manual")
+        searchField.placeholderString = localized("Find in manual"); searchField.delegate = self; searchField.setAccessibilityLabel(localized("Find in manual"))
         status.font = .systemFont(ofSize:11); status.textColor = .secondaryLabelColor
-        backButton.target = self; backButton.action = #selector(goBack); backButton.toolTip = "Previous manual page"
+        backButton.target = self; backButton.action = #selector(goBack); backButton.toolTip = localized("Previous manual page")
         forwardButton.target = self; forwardButton.action = #selector(goForward)
         windowButton.target = self; windowButton.action = #selector(openWindow); windowButton.isHidden = onOpenWindow == nil
-        let previous = NSButton(title:"Previous",target:self,action:#selector(previousMatch))
-        let next = NSButton(title:"Next",target:self,action:#selector(nextMatch))
+        let previous = NSButton(title:localized("Previous"),target:self,action:#selector(previousMatch))
+        let next = NSButton(title:localized("Next"),target:self,action:#selector(nextMatch))
         let toolbar = NSStackView(views:[backButton,forwardButton,titleLabel,windowButton]); toolbar.spacing = 8; toolbar.alignment = .centerY
         let find = NSStackView(views:[searchField,previous,next]); find.spacing = 8
         let stack = NSStackView(views:[toolbar,find,status,browser]); stack.orientation = .vertical; stack.alignment = .leading; stack.spacing = 10
@@ -146,7 +146,7 @@ final class ManualPageController: NSViewController, WKNavigationDelegate, NSSear
             history = Array(history.prefix(historyIndex+1)); history.append(next); historyIndex = history.count-1
         }
         backButton.isEnabled = historyIndex > 0; forwardButton.isEnabled = historyIndex+1 < history.count
-        titleLabel.stringValue = next.query; status.stringValue = "Loading local manual…"; searchField.stringValue = ""
+        titleLabel.stringValue = next.query; status.stringValue = localized("Loading local manual…"); searchField.stringValue = ""
         onReferenceChange?(next)
         let token = UUID(); generation = token
         DispatchQueue.global(qos:.userInitiated).async { [weak self] in
@@ -156,7 +156,7 @@ final class ManualPageController: NSViewController, WKNavigationDelegate, NSSear
                 switch result {
                 case .success(let page):
                     self.renderedHTML = page.html; self.browser.loadHTMLString(page.html,baseURL:nil)
-                    self.status.stringValue = "Local manual · \(next.query)"
+                    self.status.stringValue = localized("Local manual · {0}", values: ["\(next.query)"])
                 case .failure(let error):
                     self.lastError = error.localizedDescription
                     self.status.stringValue = error.localizedDescription
@@ -170,7 +170,7 @@ final class ManualPageController: NSViewController, WKNavigationDelegate, NSSear
         let config = WKFindConfiguration(); config.backwards = backwards; config.wraps = true
         browser.find(searchField.stringValue,configuration:config) { [weak self] result in
             completion?(result.matchFound)
-            if !result.matchFound { self?.status.stringValue = "No matches" } else if let self { self.status.stringValue = "Local manual · \(self.reference.query)" }
+            if !result.matchFound { self?.status.stringValue = localized("No matches") } else if let self { self.status.stringValue = localized("Local manual · {0}", values: ["\(self.reference.query)"]) }
         }
     }
     func webView(_ webView: WKWebView,didFinish navigation: WKNavigation!) { documentLoaded = true }
@@ -209,9 +209,9 @@ final class ManualWindowController: NSWindowController, NSWindowDelegate {
         window.isReleasedWhenClosed = false; window.isRestorable = false
         window.minSize = NSSize(width:520,height:360)
         super.init(window:window)
-        window.delegate = self; window.title = "Manual: " + reference.query
+        window.delegate = self; window.title = localized("Manual: ") + reference.query
         viewer.onOpenWindow = nil; viewer.onFocus = nil
-        viewer.onReferenceChange = { [weak window] ref in window?.title = "Manual: " + ref.query }
+        viewer.onReferenceChange = { [weak window] ref in window?.title = localized("Manual: ") + ref.query }
         window.contentViewController = viewer
         window.setFrameAutosaveName("MothManualReference"); window.center()
     }

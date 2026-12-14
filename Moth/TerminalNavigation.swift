@@ -8,28 +8,80 @@ import SwiftTerm
 final class FindBar: NSView, NSSearchFieldDelegate {
     let field = NSSearchField()
     let count = NSTextField(labelWithString: "")
-    let matchCase = NSButton(checkboxWithTitle: "Match Case", target: nil, action: nil)
-    let regex = NSButton(checkboxWithTitle:"Regex",target:nil,action:nil)
+    let matchCase = NSButton(checkboxWithTitle: localized("Match Case"), target: nil, action: nil)
+    let regex = NSButton(checkboxWithTitle:localized("Regex"),target:nil,action:nil)
+    private var actions: [NSButton] = []
+    var resultText: String {
+        get { count.stringValue }
+        set {
+            guard newValue != count.stringValue else { return }
+            count.stringValue = newValue
+            invalidateIntrinsicContentSize()
+            needsLayout = true
+        }
+    }
     var changed: (() -> Void)?
     var step: ((Int) -> Void)?
     var dismissed: (() -> Void)?
     override init(frame: NSRect) {
         super.init(frame: frame)
-        field.placeholderString = "Find in this pane"; field.delegate = self
+        field.placeholderString = localized("Find in this pane"); field.delegate = self
         field.sendsSearchStringImmediately = true; field.sendsWholeSearchString = false
-        field.setAccessibilityLabel("Find in terminal scrollback")
+        field.setAccessibilityLabel(localized("Find in this pane"))
         count.font = .monospacedDigitSystemFont(ofSize: 11, weight: .regular); count.textColor = .secondaryLabelColor
-        count.setContentHuggingPriority(.required, for: .horizontal)
-        regex.target = self; regex.action = #selector(optionsChanged); regex.toolTip = "Regular expressions. Zero-length matches are not highlighted."
+        regex.target = self; regex.action = #selector(optionsChanged); regex.toolTip = localized("Regular expressions. Zero-length matches are not highlighted.")
         matchCase.target = self; matchCase.action = #selector(optionsChanged)
-        let previous = NSButton(image: NSImage(systemSymbolName: "chevron.up", accessibilityDescription: "Previous match")!, target: self, action: #selector(previousMatch))
-        let next = NSButton(image: NSImage(systemSymbolName: "chevron.down", accessibilityDescription: "Next match")!, target: self, action: #selector(nextMatch))
-        let close = NSButton(image: NSImage(systemSymbolName: "xmark", accessibilityDescription: "Close find")!, target: self, action: #selector(closeFind))
+        let previous = NSButton(image: NSImage(systemSymbolName: "chevron.up", accessibilityDescription: localized("Find Previous"))!, target: self, action: #selector(previousMatch))
+        let next = NSButton(image: NSImage(systemSymbolName: "chevron.down", accessibilityDescription: localized("Find Next"))!, target: self, action: #selector(nextMatch))
+        let close = NSButton(image: NSImage(systemSymbolName: "xmark", accessibilityDescription: localized("Close"))!, target: self, action: #selector(closeFind))
         for button in [previous, next, close] { button.bezelStyle = .inline }
-        let stack = NSStackView(views: [field, count, matchCase, regex, previous, next, close])
-        stack.spacing = 10; stack.alignment = .centerY; stack.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(stack)
-        NSLayoutConstraint.activate([stack.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 12), stack.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -12), stack.centerYAnchor.constraint(equalTo: centerYAnchor), field.widthAnchor.constraint(greaterThanOrEqualToConstant: 120)])
+        actions = [previous, next, close]
+        for control in [field, count, matchCase, regex] + actions { addSubview(control) }
+    }
+
+    private let inset: CGFloat = 12
+    private let gap: CGFloat = 10
+    private func width(_ view: NSView) -> CGFloat { ceil(view.intrinsicContentSize.width) }
+    private var optionWidth: CGFloat { width(matchCase) + gap + width(regex) }
+    private var actionWidth: CGFloat { actions.reduce(0) { $0 + width($1) + gap } }
+    private var available: CGFloat { bounds.width - 2 * inset }
+    private var optionRows: Int {
+        let firstRow = 120 + width(count) + gap + actionWidth
+        if firstRow + gap + optionWidth <= available { return 0 }
+        return optionWidth <= available ? 1 : 2
+    }
+
+    override var intrinsicContentSize: NSSize {
+        NSSize(width: NSView.noIntrinsicMetric, height: 38 + CGFloat(optionRows) * 28)
+    }
+    override func setFrameSize(_ size: NSSize) {
+        let previousRows = optionRows
+        super.setFrameSize(size)
+        if previousRows != optionRows { invalidateIntrinsicContentSize() }
+    }
+    override func layout() {
+        super.layout()
+        let rows = optionRows
+        let top = bounds.maxY - 19
+        func place(_ control: NSView, x: CGFloat, y: CGFloat, length: CGFloat) {
+            let height = ceil(control.intrinsicContentSize.height)
+            control.frame = NSRect(x: x, y: floor(y - height / 2), width: max(0, length), height: height)
+        }
+        var right = bounds.maxX - inset
+        for button in actions.reversed() {
+            right -= width(button)
+            place(button, x: right, y: top, length: width(button))
+            right -= gap
+        }
+        let optionX = rows == 0 ? right - optionWidth : inset
+        let optionY = rows == 0 ? top : top - 28
+        place(matchCase, x: optionX, y: optionY, length: width(matchCase))
+        place(regex, x: rows == 2 ? inset : optionX + width(matchCase) + gap,
+              y: rows == 2 ? optionY - 28 : optionY, length: width(regex))
+        if rows == 0 { right = optionX - gap }
+        let countWidth = min(width(count), max(0, right - inset - gap - 120))
+        place(count, x: right - countWidth, y: top, length: countWidth)
+        place(field, x: inset, y: top, length: right - countWidth - gap - inset)
     }
     required init?(coder: NSCoder) { fatalError() }
     @objc private func optionsChanged() { changed?() }
@@ -94,7 +146,7 @@ final class TerminalTabButton: NSButton, NSDraggingSource {
     override func menu(for event: NSEvent) -> NSMenu? {
         let menu = NSMenu()
         for (title,action) in [("Move Tab to New Window",#selector(tearOffTab)),("Close Tab",#selector(closeThisTab))] {
-            let item = NSMenuItem(title:title,action:action,keyEquivalent:""); item.target = self; menu.addItem(item)
+            let item = NSMenuItem(title:localized(title),action:action,keyEquivalent:""); item.target = self; menu.addItem(item)
         }
         return menu
     }
@@ -146,12 +198,12 @@ final class TerminalTabItem: NSView {
     init(button: TerminalTabButton) {
         self.button = button
         super.init(frame:.zero)
-        closeButton.image = NSImage(systemSymbolName:"xmark",accessibilityDescription:"Close Tab")?
+        closeButton.image = NSImage(systemSymbolName:"xmark",accessibilityDescription:localized("Close Tab"))?
             .withSymbolConfiguration(.init(pointSize:10,weight:.medium))
         closeButton.isBordered = false
         closeButton.contentTintColor = .secondaryLabelColor
-        closeButton.toolTip = "Close Tab"
-        closeButton.setAccessibilityLabel("Close tab \(button.title)")
+        closeButton.toolTip = localized("Close Tab")
+        closeButton.setAccessibilityLabel(localized("Close tab {0}", values: ["\(button.title)"]))
         closeButton.target = button
         closeButton.action = #selector(TerminalTabButton.closeThisTab)
         addSubview(button)
@@ -251,7 +303,7 @@ final class TerminalTabBar: NSView {
         strip.distribution = .fillProportionally
         strip.translatesAutoresizingMaskIntoConstraints = true; strip.autoresizingMask = []
         scrollView.documentView = strip; addSubview(scrollView)
-        for (button,symbol,label,action) in [(previousButton,"chevron.left","Show earlier tabs",#selector(previousTabs)),(nextButton,"chevron.right","Show later tabs",#selector(nextTabs)),(overflowButton,"chevron.down","Show all tabs",#selector(showAllTabs))] {
+        for (button,symbol,label,action) in [(previousButton,"chevron.left",localized("Show earlier tabs"),#selector(previousTabs)),(nextButton,"chevron.right",localized("Show later tabs"),#selector(nextTabs)),(overflowButton,"chevron.down",localized("Show all tabs"),#selector(showAllTabs))] {
             button.image = NSImage(systemSymbolName:symbol,accessibilityDescription:label)
             button.isBordered = false; button.bezelStyle = .inline; button.imageScaling = .scaleProportionallyDown
             button.contentTintColor = .secondaryLabelColor; button.target = self; button.action = action
@@ -260,7 +312,7 @@ final class TerminalTabBar: NSView {
         scrollView.didScroll = { [weak self] in self?.updateNavigation() }
         scrollView.contentView.postsBoundsChangedNotifications = true
         boundsObserver = NotificationCenter.default.addObserver(forName:NSView.boundsDidChangeNotification,object:scrollView.contentView,queue:.main) { [weak self] _ in self?.updateNavigation() }
-        setAccessibilityLabel("Terminal tabs")
+        setAccessibilityLabel(localized("Terminal tabs"))
     }
     override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation { strip.controller?.tabDropOperation(sender.draggingPasteboard) ?? [] }
     override func draggingUpdated(_ sender: NSDraggingInfo) -> NSDragOperation { draggingEntered(sender) }
@@ -308,12 +360,12 @@ final class TerminalTabBar: NSView {
         let visible = scrollView.contentView.bounds
         previousButton.isEnabled = isOverflowing && visible.minX > 0.5
         nextButton.isEnabled = isOverflowing && visible.maxX < strip.frame.width-0.5
-        overflowButton.toolTip = "Show all \(buttons.count) tabs"
+        overflowButton.toolTip = localized("Show all {0} tabs", values: ["\(buttons.count)"])
     }
     @objc func previousTabs() { scrollView.moveTabs(by:-max(92,scrollView.contentView.bounds.width*0.7)) }
     @objc func nextTabs() { scrollView.moveTabs(by:max(92,scrollView.contentView.bounds.width*0.7)) }
     func allTabsMenu() -> NSMenu {
-        let menu = NSMenu(title:"All Tabs")
+        let menu = NSMenu(title:localized("All Tabs"))
         guard let controller = strip.controller else { return menu }
         for (i,workspace) in controller.workspaces.enumerated() {
             let item = NSMenuItem(title:"\(i+1)  \(workspace.title)",action:#selector(TerminalWindowController.selectTabFromMenu(_:)),keyEquivalent:"")

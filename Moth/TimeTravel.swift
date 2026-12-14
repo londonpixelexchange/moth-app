@@ -24,7 +24,7 @@ private final class HistoryCanvas: NSView {
         bounds.fill()
         guard let frameData,let surface,let context = NSGraphicsContext.current?.cgContext else { return }
         do { try surface.draw(frameData.geometry,lines:frameData.lines,in:context,bounds:bounds) }
-        catch { ("Unable to draw this frame" as NSString).draw(at:NSPoint(x:14,y:14),withAttributes:[.foregroundColor:NSColor.white]) }
+        catch { (localized("Unable to draw this frame") as NSString).draw(at:NSPoint(x:14,y:14),withAttributes:[.foregroundColor:NSColor.white]) }
     }
 }
 
@@ -37,10 +37,19 @@ final class CommandHistory:NSObject,NSTableViewDataSource,NSTableViewDelegate {
         self.commands = commands
         maximum = max(1,commands.compactMap(\.elapsed).max() ?? 0)
         super.init()
+        var graphWidth: CGFloat = 238
         for (title,width) in [("Start",86),("Exit",64),("Duration",92),("Relative duration",238)] {
             let column = NSTableColumn(identifier:NSUserInterfaceItemIdentifier(title))
-            column.title = title
-            column.width = CGFloat(width)
+            column.title = localized(title)
+            let heading = ceil(column.headerCell.cellSize.width) + 16
+            column.minWidth = heading
+            if title == "Relative duration" {
+                column.width = max(heading, graphWidth)
+                column.resizingMask = .autoresizingMask
+            } else {
+                column.width = max(heading, CGFloat(width))
+                graphWidth -= column.width - CGFloat(width)
+            }
             table.addTableColumn(column)
         }
         table.rowHeight = 23
@@ -73,13 +82,13 @@ final class CommandHistory:NSObject,NSTableViewDataSource,NSTableViewDelegate {
             let colour:NSColor = rows.isEmpty ? .separatorColor : failures > 0 ? .systemRed : .systemTeal
             tile.layer?.backgroundColor = colour.withAlphaComponent(0.16+0.84*sqrt(CGFloat(rows.count)/CGFloat(peak))).cgColor
             let start = (i*(duration+1)+count-1)/count
-            let label = String(format:"%.3f s · %d starts · %d failed",Double(start)/1000,rows.count,failures)
+            let label = String(format:localized("%.3f s · %d starts · %d failed"),Double(start)/1000,rows.count,failures)
             tile.toolTip = label
             tile.setAccessibilityLabel(label)
             strip.addArrangedSubview(tile)
             tile.heightAnchor.constraint(equalToConstant:22).isActive = true
         }
-        let stack = NSStackView(views:[NSTextField(labelWithString:"Command starts over time · Red indicates failures"),strip,scroll])
+        let stack = NSStackView(views:[NSTextField(labelWithString:localized("Command starts over time · Red indicates failures")),strip,scroll])
         stack.orientation = .vertical
         stack.alignment = .leading
         stack.spacing = 8
@@ -102,7 +111,7 @@ final class CommandHistory:NSObject,NSTableViewDataSource,NSTableViewDelegate {
     func tableView(_ tableView:NSTableView,viewFor tableColumn:NSTableColumn?,row:Int) -> NSView? {
         let c = commands[row],failed = (c.status ?? 0) != 0
         let text:String
-        switch tableColumn?.title {
+        switch tableColumn?.identifier.rawValue {
         case "Start": text = String(format:"%02d:%02d.%03d",c.start/60000,c.start/1000%60,c.start%1000)
         case "Exit": text = c.status.map { String($0) } ?? "—"
         case "Duration": text = c.elapsed.map { String(format:"%.3f s",Double($0)/1000) } ?? "—"
@@ -194,7 +203,7 @@ final class TimeTravel: NSWindowController, NSWindowDelegate, NSMenuItemValidati
         prepared = true
         let w = NSWindow(contentRect:NSRect(x:0,y:0,width:900,height:580),styleMask:[.titled,.closable,.resizable],backing:.buffered,defer:false)
         window = w
-        w.title = "Time Travel — Recorded History"
+        w.title = localized("Time Travel — Recorded History")
         w.minSize = NSSize(width:760,height:360)
         w.isReleasedWhenClosed = false
         w.delegate = self
@@ -206,25 +215,25 @@ final class TimeTravel: NSWindowController, NSWindowDelegate, NSMenuItemValidati
             b.setAccessibilityLabel(label)
             return b
         }
-        let status = NSStackView(views:[state,NSView(),button("Markers",#selector(markMenu(_:))),button("Export…",#selector(exportClip)),button("Return to Live",#selector(returnToLive))])
+        let status = NSStackView(views:[state,NSView(),button(localized("Markers"),#selector(markMenu(_:))),button(localized("Export…"),#selector(exportClip)),button(localized("Return to Live"),#selector(returnToLive))])
         state.font = .systemFont(ofSize:13,weight:.medium)
-        play.title = "Play"
+        play.title = localized("Play")
         play.target = self
         play.action = #selector(togglePlayback)
         play.bezelStyle = .rounded
         play.widthAnchor.constraint(equalToConstant:68).isActive = true
         speeds.addItems(withTitles:["0.25×","0.5×","1×","2×","4×","8×"])
         speeds.selectItem(at:2)
-        speeds.setAccessibilityLabel("Playback speed")
+        speeds.setAccessibilityLabel(localized("Playback speed"))
         position.isContinuous = true
         position.target = self
         position.action = #selector(scrub)
-        position.setAccessibilityLabel("Recording position")
+        position.setAccessibilityLabel(localized("Recording position"))
         elapsed.font = .monospacedDigitSystemFont(ofSize:12,weight:.regular)
         rangeLabel.textColor = .secondaryLabelColor
         rangeLabel.font = .monospacedDigitSystemFont(ofSize:11,weight:.regular)
         markers.jump = { [weak self] i in self?.seek(i) }
-        markers.toolTip = "Click a mark to jump. Orange bookmarks, red failures, blue commands, green completions, teal directory changes and grey prompts."
+        markers.toolTip = localized("Click a mark to jump. Orange bookmarks, red failures, blue commands, green completions, teal directory changes and grey prompts.")
         markers.heightAnchor.constraint(equalToConstant:11).isActive = true
         let track = NSStackView(views:[markers,position])
         markers.widthAnchor.constraint(equalTo:position.widthAnchor).isActive = true
@@ -232,12 +241,12 @@ final class TimeTravel: NSWindowController, NSWindowDelegate, NSMenuItemValidati
         track.spacing = 1
         let timeline = NSStackView(views:[track,elapsed])
         let controls = NSStackView(views:[
-            symbol("backward.end.fill","Start",#selector(firstFrame)),
-            symbol("chevron.left","Previous change",#selector(previous)),play,
-            symbol("chevron.right","Next change",#selector(next)),
-            symbol("forward.end.fill","End",#selector(lastFrame)),speeds,NSView(),
-            button("Set In",#selector(markIn)),button("Set Out",#selector(markOut)),
-            button("Clear",#selector(clearRange)),button("Save…",#selector(save))])
+            symbol("backward.end.fill",localized("Go to Start"),#selector(firstFrame)),
+            symbol("chevron.left",localized("Previous change"),#selector(previous)),play,
+            symbol("chevron.right",localized("Next change"),#selector(next)),
+            symbol("forward.end.fill",localized("End"),#selector(lastFrame)),speeds,NSView(),
+            button(localized("Set In"),#selector(markIn)),button(localized("Set Out"),#selector(markOut)),
+            button(localized("Clear Selection"),#selector(clearRange)),button(localized("Save…"),#selector(save))])
         let root = w.contentView!
         root.wantsLayer = true
         let stack = NSStackView(views:[status,canvas,timeline,controls,rangeLabel])
@@ -259,7 +268,7 @@ final class TimeTravel: NSWindowController, NSWindowDelegate, NSMenuItemValidati
         indicator.collectionBehavior = [.canJoinAllSpaces,.fullScreenAuxiliary]
         indicator.isOpaque = false
         indicator.backgroundColor = .clear
-        let strip = NSStackView(views:[counter,button("Review",#selector(review)),button("Stop",#selector(stop))])
+        let strip = NSStackView(views:[counter,button(localized("Review"),#selector(review)),button(localized("Stop"),#selector(stop))])
         strip.wantsLayer = true
         strip.layer?.cornerRadius = 10
         strip.layer?.backgroundColor = NSColor(white:0.12,alpha:0.96).cgColor
@@ -285,9 +294,9 @@ final class TimeTravel: NSWindowController, NSWindowDelegate, NSMenuItemValidati
         guard !recording else { return false }
         if !unsaved { return true }
         let warning = NSAlert()
-        warning.messageText = "Discard the unsaved recording?"
-        warning.addButton(withTitle:"Cancel")
-        warning.addButton(withTitle:"Discard")
+        warning.messageText = localized("Discard the unsaved recording?")
+        warning.addButton(withTitle:localized("Cancel"))
+        warning.addButton(withTitle:localized("Discard"))
         return warning.runModal() == .alertSecondButtonReturn
     }
     @objc func discard() {
@@ -307,10 +316,10 @@ final class TimeTravel: NSWindowController, NSWindowDelegate, NSMenuItemValidati
     @objc func startDiagnostic() {
         guard let terminal = app?.active?.workspace.active?.terminal,mayReplace() else { return }
         let warning = NSAlert()
-        warning.messageText = "Record raw terminal output?"
-        warning.informativeText = "This captures concealed text, echoed input and control sequences that may contain secrets. Parser checkpoints also retain scrollback in memory. Only Save Diagnostic Trace writes the raw output to disk."
-        warning.addButton(withTitle:"Cancel")
-        warning.addButton(withTitle:"Record Output")
+        warning.messageText = localized("Record raw terminal output?")
+        warning.informativeText = localized("This captures concealed text, echoed input and control sequences that may contain secrets. Parser checkpoints also retain scrollback in memory. Only Save Diagnostic Trace writes the raw output to disk.")
+        warning.addButton(withTitle:localized("Cancel"))
+        warning.addButton(withTitle:localized("Record Output"))
         guard warning.runModal() == .alertSecondButtonReturn else { return }
         do { try begin(terminal,diagnostic:true) } catch { app?.showError(error) }
     }
@@ -375,8 +384,8 @@ final class TimeTravel: NSWindowController, NSWindowDelegate, NSMenuItemValidati
     }
     private func reset(font:NSFont) {
         playing = false
-        play.title = "Play"
-        window?.title = trace == nil ? "Time Travel" : "Time Travel · Diagnostic Recording"
+        play.title = localized("Play")
+        window?.title = trace == nil ? localized("Time Travel") : localized("Time Travel · Diagnostic Recording")
         canvas.surface = ScreenPlayback(font:font)
         markers.film = film
         markers.needsDisplay = true
@@ -435,8 +444,8 @@ final class TimeTravel: NSWindowController, NSWindowDelegate, NSMenuItemValidati
     private func updateLabels() {
         guard film.events.indices.contains(index) else { return }
         let g = film.events[index].geometry
-        state.stringValue = (recording ? "History   •   Recording continues" : "Recorded history") +
-            "     \(g.columns) × \(g.rows)"+(g.alternate ? "   ·   Alternate screen" : "")
+        state.stringValue = (recording ? localized("History   •   Recording continues") : localized("Recorded history")) +
+            "     \(g.columns) × \(g.rows)"+(g.alternate ? localized("   ·   Alternate screen") : "")
         if markers.duration != total {
             markers.duration = total
             markers.needsDisplay = true
@@ -444,15 +453,15 @@ final class TimeTravel: NSWindowController, NSWindowDelegate, NSMenuItemValidati
         position.maxValue = Double(max(1,total))
         position.doubleValue = time
         elapsed.stringValue = Self.stamp(Int(time))+" / "+Self.stamp(total)
-        let range = lower == 0 && upper == nil ? "Entire recording" : "Selection   "+Self.stamp(film.events[lower].ms)+" – "+Self.stamp(film.events[last].ms)
+        let range = lower == 0 && upper == nil ? localized("Entire recording") : localized("Selection   ")+Self.stamp(film.events[lower].ms)+" – "+Self.stamp(film.events[last].ms)
         let m = film.events[index].marks
         var labels:[String] = []
-        if m.bookmark { labels.append("Bookmark") }
-        if m.prompt { labels.append("Prompt") }
-        if m.directory { labels.append("Directory change") }
-        if m.command { labels.append("Command") }
+        if m.bookmark { labels.append(localized("Bookmark")) }
+        if m.prompt { labels.append(localized("Prompt")) }
+        if m.directory { labels.append(localized("Directory change")) }
+        if m.command { labels.append(localized("Command")) }
         if m.completion {
-            labels.append(m.status.map { "Exit \($0)" } ?? "Finished")
+            labels.append(m.status.map { localized("Exit {0}", values: ["\($0)"]) } ?? localized("Finished"))
             if let start = film.marked.last(where:{ $0 <= index && film.events[$0].marks.command }) {
                 labels.append(Self.stamp(film.events[index].ms-film.events[start].ms))
             }
@@ -462,7 +471,7 @@ final class TimeTravel: NSWindowController, NSWindowDelegate, NSMenuItemValidati
     }
     private func pause() {
         playing = false
-        play.title = "Play"
+        play.title = localized("Play")
         schedule()
     }
     private func seek(_ i:Int) {
@@ -486,7 +495,7 @@ final class TimeTravel: NSWindowController, NSWindowDelegate, NSMenuItemValidati
         if playing { pause(); return }
         if index < lower || index >= last { seek(lower) }
         playing = true
-        play.title = "Pause"
+        play.title = localized("Pause")
         lastTick = now
         schedule()
     }
@@ -524,37 +533,37 @@ final class TimeTravel: NSWindowController, NSWindowDelegate, NSMenuItemValidati
             entry.tag = tag
             entry.isEnabled = tag == 0 || destination(tag) != nil
         }
-        item(film.events[index].marks.bookmark ? "Remove Bookmark" : "Add Bookmark",0)
-        for (i,label) in ["Command","Failure","Bookmark","Prompt","Directory Change"].enumerated() {
+        item(film.events[index].marks.bookmark ? localized("Remove Bookmark") : localized("Add Bookmark"),0)
+        for (i,label) in [localized("Command"),localized("Failure"),localized("Bookmark"),localized("Prompt"),localized("Directory Change")].enumerated() {
             menu.addItem(.separator())
-            item("Previous "+label,-i-1)
-            item("Next "+label,i+1)
+            item(localized("Previous ")+label,-i-1)
+            item(localized("Next ")+label,i+1)
         }
         menu.addItem(.separator())
-        let summary = menu.addItem(withTitle:"Command History…",action:#selector(commandHistory),keyEquivalent:"")
+        let summary = menu.addItem(withTitle:localized("Command History…"),action:#selector(commandHistory),keyEquivalent:"")
         summary.target = self
         summary.isEnabled = film.marked.contains { film.events[$0].marks.command }
-        let details = menu.addItem(withTitle:"Terminal State…",action:#selector(terminalState),keyEquivalent:"")
+        let details = menu.addItem(withTitle:localized("Terminal State…"),action:#selector(terminalState),keyEquivalent:"")
         details.target = self
         details.isEnabled = !film.events[index].registers.isEmpty
         if trace != nil {
-            menu.addItem(withTitle:"Inspect Raw Output…",action:#selector(inspectOutput),keyEquivalent:"").target = self
+            menu.addItem(withTitle:localized("Inspect Raw Output…"),action:#selector(inspectOutput),keyEquivalent:"").target = self
         }
         menu.popUp(positioning:nil,at:NSPoint(x:0,y:button.bounds.height),in:button)
     }
     @objc private func terminalState() {
         let event = film.events[index], r = event.registers
         guard r.count == 13 else { return }
-        let names = ["Application cursor","Application keypad","Origin","Margins","Insert","Wrap",
-                     "Reverse wrap","Bracketed paste","Cursor blink","Line feed","Reverse video",
-                     "Saved origin","Saved margins","Saved wrap","Saved reverse wrap"]
+        let names = [localized("Application cursor"),localized("Application keypad"),localized("Origin"),localized("Margins"),localized("Insert"),localized("Wrap"),
+                     localized("Reverse wrap"),localized("Bracketed paste"),localized("Cursor blink"),localized("Line feed"),localized("Reverse video"),
+                     localized("Saved origin"),localized("Saved margins"),localized("Saved wrap"),localized("Saved reverse wrap")]
         let modes = names.indices.filter { r[0] & (1 << $0) != 0 }.map { names[$0] }
-        let parser = ["Ground","Escape","Escape intermediate","CSI entry","CSI parameters","CSI intermediate",
-                      "CSI ignore","Control string","OSC","APC","DCS entry","DCS parameters","DCS ignore",
-                      "DCS intermediate","DCS passthrough"]
+        let parser = [localized("Ground"),localized("Escape"),localized("Escape intermediate"),localized("CSI entry"),localized("CSI parameters"),localized("CSI intermediate"),
+                      localized("CSI ignore"),localized("Control string"),"OSC","APC",localized("DCS entry"),localized("DCS parameters"),localized("DCS ignore"),
+                      localized("DCS intermediate"),localized("DCS passthrough")]
         func cell(_ i:Int) -> String { "\(Int(r[i])+1), \(Int(r[i+1])+1)" }
         let alert = NSAlert()
-        alert.messageText = "Terminal State · "+Self.stamp(event.ms)
+        alert.messageText = localized("Terminal State · ")+Self.stamp(event.ms)
         alert.informativeText = """
         Main cursor   \(cell(9))
         Alternate cursor   \(cell(11))
@@ -574,13 +583,14 @@ final class TimeTravel: NSWindowController, NSWindowDelegate, NSMenuItemValidati
         let list = CommandHistory(commands)
         defer { withExtendedLifetime(list) {} }
         let panel = NSAlert()
-        panel.messageText = "Command History"
+        panel.messageText = localized("Command History")
         let failures = commands.filter { ($0.status ?? 0) != 0 }.count
         let successes = commands.filter { $0.status == 0 }.count
-        panel.informativeText = "\(commands.count) starts    ·    \(successes) succeeded    ·    \(failures) failed    ·    \(commands.count-successes-failures) unknown"
+        panel.informativeText = localized("Starts: {0} · Succeeded: {1} · Failed: {2} · Unknown: {3}",
+            values: [commands.count, successes, failures, commands.count-successes-failures].map { String($0) })
         panel.accessoryView = list.activity(duration:film.duration)
-        panel.addButton(withTitle:"Jump to Start")
-        panel.addButton(withTitle:"Cancel")
+        panel.addButton(withTitle:localized("Jump to Start"))
+        panel.addButton(withTitle:localized("Cancel"))
         list.select(index)
         if panel.runModal() == .alertFirstButtonReturn,commands.indices.contains(list.table.selectedRow) {
             seek(commands[list.table.selectedRow].index)
@@ -605,8 +615,8 @@ final class TimeTravel: NSWindowController, NSWindowDelegate, NSMenuItemValidati
         do {
             let clip = try Recording(data:film.encoded(from:lower,through:last))
             let panel = NSAlert()
-            panel.messageText = "Export Recording"
-            panel.informativeText = "\(Self.stamp(clip.duration)) at \(speeds.titleOfSelectedItem ?? "1×"). Check the entire selection for secrets. Masked rows are counted from the top of each frame. Text can scroll into other rows. Matching spans rows and masks prefixes at the cursor or before spaces. Review images separately. Native copies preserve timing and cursor state."
+            panel.messageText = localized("Export Recording")
+            panel.informativeText = localized("{0} at {1}. Check the entire selection for secrets. Masked rows are counted from the top of each frame. Text can scroll into other rows. Matching spans rows and masks prefixes at the cursor or before spaces. Review images separately. Native copies preserve timing and cursor state.", values: ["\(Self.stamp(clip.duration))", "\(speeds.titleOfSelectedItem ?? "1×")"])
             let stack = NSStackView()
             stack.orientation = .vertical
             stack.alignment = .leading
@@ -630,28 +640,28 @@ final class TimeTravel: NSWindowController, NSWindowDelegate, NSMenuItemValidati
                 stack.addArrangedSubview(b)
                 return b
             }
-            let format = menu("Format",["Animated SVG","GIF","MP4 · H.264","HTML player","Asciicast v2","Asciicast v3","Moth · original timing"])
-            let scale = menu("GIF / MP4 scale",["1×","2×","3×"])
-            let rate = menu("GIF / MP4 limit",["10 fps","20 fps","30 fps"],1)
+            let format = menu(localized("Format"),[localized("Animated SVG"),"GIF","MP4 · H.264",localized("HTML player"),"Asciicast v2","Asciicast v3",localized("Moth · original timing")])
+            let scale = menu(localized("GIF / MP4 scale"),["1×","2×","3×"])
+            let rate = menu(localized("GIF / MP4 limit"),["10 fps","20 fps","30 fps"],1)
             let activeEffect = source?.terminalEffect
             let effects = TerminalEffect.Preset.allCases
-            let effect = menu("GIF / MP4 effect",["Off"]+effects.map(\.rawValue)+(activeEffect == nil ? [] : ["Current pane"]))
-            let padding = menu("Padding",["0 pt","8 pt","16 pt","24 pt","32 pt"],2)
+            let effect = menu(localized("GIF / MP4 effect"),[localized("Off")]+effects.map(\.rawValue)+(activeEffect == nil ? [] : [localized("Current pane")]))
+            let padding = menu(localized("Padding"),["0 pt","8 pt","16 pt","24 pt","32 pt"],2)
             let mask = NSTextField()
-            mask.placeholderString = "Optional, e.g. 1, 4-6"
-            line("Mask rows",mask)
+            mask.placeholderString = localized("Optional, e.g. 1, 4-6")
+            line(localized("Mask rows"),mask)
             let literal = NSSecureTextField()
-            literal.placeholderString = "Text, including line wraps"
-            line("Mask text",literal)
-            let strip = check("Remove inline graphics",false)
-            let loop = check("Loop SVG, GIF or HTML")
-            let cursor = check("Show cursor")
-            let chrome = check("Include window chrome")
-            let shorten = check("Limit idle gaps to 1.5 seconds",false)
+            literal.placeholderString = localized("Text, including line wraps")
+            line(localized("Mask text"),literal)
+            let strip = check(localized("Remove inline graphics"),false)
+            let loop = check(localized("Loop SVG, GIF or HTML"))
+            let cursor = check(localized("Show cursor"))
+            let chrome = check(localized("Include window chrome"))
+            let shorten = check(localized("Limit idle gaps to 1.5 seconds"),false)
             stack.frame.size = stack.fittingSize
             panel.accessoryView = stack
-            panel.addButton(withTitle:"Continue…")
-            panel.addButton(withTitle:"Cancel")
+            panel.addButton(withTitle:localized("Continue…"))
+            panel.addButton(withTitle:localized("Cancel"))
             guard panel.runModal() == .alertFirstButtonReturn else { return }
             var options = Movie.Options()
             options.format = Movie.Format.allCases[format.indexOfSelectedItem]
@@ -680,12 +690,12 @@ final class TimeTravel: NSWindowController, NSWindowDelegate, NSMenuItemValidati
             save.allowedContentTypes = [UTType(filenameExtension:ext) ?? .data]
             guard save.runModal() == .OK,let url = save.url else { return }
             let sheet = NSAlert()
-            sheet.messageText = "Exporting \(url.lastPathComponent)"
+            sheet.messageText = localized("Exporting {0}", values: ["\(url.lastPathComponent)"])
             let bar = NSProgressIndicator(frame:NSRect(x:0,y:0,width:300,height:20))
             bar.isIndeterminate = false
             bar.maxValue = 1
             sheet.accessoryView = bar
-            sheet.addButton(withTitle:"Cancel")
+            sheet.addButton(withTitle:localized("Cancel"))
             job.progress = { bar.doubleValue = $0 }
             exportTask = Task { @MainActor in
                 defer { self.exportTask = nil }
@@ -706,12 +716,12 @@ final class TimeTravel: NSWindowController, NSWindowDelegate, NSMenuItemValidati
         guard let trace,trace.packets.indices.contains(index) else { return }
         let packet = trace.packets[index]
         let alert = NSAlert()
-        alert.messageText = "Output at \(Self.stamp(film.events[index].ms)) · \(packet.count) bytes"
-        var info = packet.count > 4096 ? "Showing the first 4,096 bytes." : "Hexadecimal bytes before character decoding."
+        alert.messageText = localized("Output at {0} · {1} bytes", values: ["\(Self.stamp(film.events[index].ms))", "\(packet.count)"])
+        var info = packet.count > 4096 ? localized("Showing the first 4,096 bytes.") : localized("Hexadecimal bytes before character decoding.")
         if let parser = trace.resume(at:index,film:film) {
             info += parser.historyRegisters == film.events[index].registers
-                ? " Restored parser registers match the recording."
-                : " Restored parser registers differ from the recording."
+                ? localized(" Restored parser registers match the recording.")
+                : localized(" Restored parser registers differ from the recording.")
         }
         alert.informativeText = info
         let scroll = NSScrollView(frame:NSRect(x:0,y:0,width:430,height:220))
@@ -731,7 +741,7 @@ final class TimeTravel: NSWindowController, NSWindowDelegate, NSMenuItemValidati
         let panel = NSSavePanel()
         panel.nameFieldStringValue = "Diagnostic.mothtrace"
         panel.allowedContentTypes = [UTType(filenameExtension:"mothtrace") ?? .data]
-        panel.message = "Includes the entire recording and all raw output, even hidden text and secrets. Trimming and masking do not apply."
+        panel.message = localized("Includes the entire recording and all raw output, even hidden text and secrets. Trimming and masking do not apply.")
         guard panel.runModal() == .OK,let url = panel.url else { return }
         do {
             try Recording.writePrivate(trace.archive(film),to:url)
@@ -743,7 +753,7 @@ final class TimeTravel: NSWindowController, NSWindowDelegate, NSMenuItemValidati
         let panel = NSSavePanel()
         panel.nameFieldStringValue = "Recording.mothrec"
         panel.allowedContentTypes = [UTType(filenameExtension:"mothrec") ?? .data]
-        panel.message = "The selected range includes visible terminal text, which may contain secrets."
+        panel.message = localized("The selected range includes visible terminal text, which may contain secrets.")
         guard panel.runModal() == .OK,let url = panel.url else { return }
         do {
             try film.save(url,from:lower,through:last)

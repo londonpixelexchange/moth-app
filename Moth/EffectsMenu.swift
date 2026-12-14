@@ -6,12 +6,12 @@ import SwiftTerm
 
 extension App {
     func addEffects(to menu:NSMenu) {
-        let item = NSMenuItem(title:"Metal Effects",action:nil,keyEquivalent:"")
+        let item = NSMenuItem(title:localized("Metal Effects"),action:nil,keyEquivalent:"")
         let effects = NSMenu(title:item.title)
         item.submenu = effects
         menu.addItem(item)
         func entry(_ label:String,_ action:Selector,_ tag:Int = 0) {
-            let choice = NSMenuItem(title:label,action:action,keyEquivalent:"")
+            let choice = NSMenuItem(title:tag > 0 ? label : localized(label),action:action,keyEquivalent:"")
             choice.target = self
             choice.tag = tag
             effects.addItem(choice)
@@ -27,7 +27,7 @@ extension App {
         entry("Load Effect Preset…",#selector(loadMetalPreset(_:)))
         entry("Save Effect Preset…",#selector(saveMetalPreset(_:)))
         effects.addItem(.separator())
-        for level in [25,50,80,100] { entry("Strength \(level)%",#selector(effectStrength(_:)),level) }
+        for level in [25,50,80,100] { entry(String(format:localized("Strength %d%%"),level),#selector(effectStrength(_:)),level) }
     }
     func validateEffect(_ item:NSMenuItem) -> Bool {
         guard let t = active?.workspace.active?.terminal else { return false }
@@ -35,9 +35,9 @@ extension App {
             item.state = Int((t.effectStrength*100).rounded()) == item.tag ? .on : .off
             return t.usesGPU && t.terminalEffect != nil
         }
-        if item.tag == -1 { item.title = t.terminalEffect?.name == "Local shader" ? "Replace Local Shader…" : "Load Local Shader…" }
+        if item.tag == -1 { item.title = localized(t.terminalEffect?.name == "Local shader" ? "Replace Local Shader…" : "Load Local Shader…") }
         item.state = (item.tag == 0 ? t.terminalEffect == nil : t.terminalEffect?.name == (item.tag < 0 ? "Local shader" : item.title)) ? .on : .off
-        item.toolTip = t.usesGPU ? "Applies to this pane until closed" : "Enable Metal in Settings → Advanced"
+        item.toolTip = t.usesGPU ? localized("Applies to this pane until closed") : localized("Enable Metal in Settings → Advanced")
         return t.usesGPU || item.tag == 0
     }
     @objc func editShader(_ sender:Any?) {
@@ -60,16 +60,16 @@ extension App {
                 return
             }
             let panel = NSOpenPanel()
-            panel.message = "Choose a trusted Metal fragment body. The shader runs locally on this pane’s GPU surface until disabled."
-            panel.prompt = "Compile and Apply"
+            panel.message = localized("Choose a trusted Metal fragment body. The shader runs locally on this pane’s GPU surface until disabled.")
+            panel.prompt = localized("Compile and Apply")
             guard panel.runModal() == .OK,let url = panel.url else { return }
             guard try url.resourceValues(forKeys:[.isRegularFileKey]).isRegularFile == true else {
-                throw Configuration.invalid("Choose a local text file.")
+                throw Configuration.invalid(localized("Choose a local text file."))
             }
             let handle = try FileHandle(forReadingFrom:url)
             defer { try? handle.close() }
             guard let data = try handle.read(upToCount:65537),data.count <= 65536,let source = String(data:data,encoding:.utf8) else {
-                throw Configuration.invalid("Choose a UTF-8 Metal fragment body up to 64 KiB.")
+                throw Configuration.invalid(localized("Choose a UTF-8 Metal fragment body up to 64 KiB."))
             }
             t.terminalEffect = try TerminalEffect(name:"Local shader",body:source)
         } catch { showError(error) }
@@ -112,7 +112,7 @@ final class ShaderEditor:NSObject,NSWindowDelegate,NSTextViewDelegate {
     let panel = NSPanel(contentRect:NSRect(x:0,y:0,width:836,height:482),
                         styleMask:[.titled,.closable,.resizable],backing:.buffered,defer:false)
     let choices = NSMenu()
-    let examplesButton = NSButton(title:"Load Example",target:nil,action:nil)
+    let examplesButton = NSButton(title:localized("Load Example"),target:nil,action:nil)
     let source = NSTextView()
     private let diagnostics = NSTextView()
     private let errors = NSScrollView()
@@ -120,7 +120,7 @@ final class ShaderEditor:NSObject,NSWindowDelegate,NSTextViewDelegate {
 
     init(effect:TerminalEffect?) {
         super.init()
-        panel.title = "Custom Metal Shader"
+        panel.title = localized("Custom Metal Shader")
         panel.contentMinSize = NSSize(width:680,height:408)
         panel.isReleasedWhenClosed = false
         panel.delegate = self
@@ -130,7 +130,7 @@ final class ShaderEditor:NSObject,NSWindowDelegate,NSTextViewDelegate {
             field.font = .systemFont(ofSize:size,weight:weight)
             return field
         }
-        let header = label("Fragment body",15,.semibold)
+        let header = label(localized("Fragment body"),15,.semibold)
         examplesButton.bezelStyle = .rounded
         examplesButton.image = NSImage(systemSymbolName:"chevron.down",accessibilityDescription:nil)
         examplesButton.imagePosition = .imageTrailing
@@ -142,7 +142,7 @@ final class ShaderEditor:NSObject,NSWindowDelegate,NSTextViewDelegate {
             item.target = self
             item.tag = i
         }
-        examplesButton.toolTip = "Replace the fragment body. Undo restores your draft."
+        examplesButton.toolTip = localized("Replace the fragment body. Undo restores your draft.")
         let scroll = NSScrollView()
         scroll.hasVerticalScroller = true
         scroll.autohidesScrollers = true
@@ -162,7 +162,7 @@ final class ShaderEditor:NSObject,NSWindowDelegate,NSTextViewDelegate {
         source.font = .monospacedSystemFont(ofSize:13,weight:.regular)
         source.isVerticallyResizable = true
         source.autoresizingMask = [.width]
-        source.setAccessibilityLabel("Metal fragment body")
+        source.setAccessibilityLabel(localized("Metal fragment body"))
         if let effect,effect.name == "Local shader" { source.string = effect.fragmentBody }
         else { source.string = Self.examples[0].body }
         source.textContainerInset = NSSize(width:12,height:16)
@@ -179,11 +179,11 @@ final class ShaderEditor:NSObject,NSWindowDelegate,NSTextViewDelegate {
         reference.alignment = .leading
         reference.spacing = 4
         for (title,names) in [
-            ("Colour","color, textInk\nforeground\nbackground, strength"),
-            ("Coordinates","uv, position.xy\nresolution, cursor"),
-            ("Timing","time, delta"),
-            ("Textures","screen, previous\nlinearSampler"),
-            ("Return value","premultiplied float4")
+            (localized("Colour"),"color, textInk\nforeground\nbackground, strength"),
+            (localized("Coordinates"),"uv, position.xy\nresolution, cursor"),
+            (localized("Timing"),"time, delta"),
+            (localized("Textures"),"screen, previous\nlinearSampler"),
+            (localized("Return value"),"premultiplied float4")
         ] {
             let heading = label(title,12,.semibold)
             let inputs = NSTextField(labelWithString:names)
@@ -202,19 +202,19 @@ final class ShaderEditor:NSObject,NSWindowDelegate,NSTextViewDelegate {
         diagnostics.autoresizingMask = [.width]
         diagnostics.isVerticallyResizable = true
         diagnostics.textContainer?.widthTracksTextView = true
-        diagnostics.setAccessibilityLabel("Compiler errors")
+        diagnostics.setAccessibilityLabel(localized("Compiler errors"))
         errors.documentView = diagnostics
         let body = NSStackView(views:[scroll,errors])
         body.orientation = .vertical
         body.alignment = .leading
         body.spacing = 8
-        let cancel = NSButton(title:"Cancel",target:self,action:#selector(cancelEditing))
+        let cancel = NSButton(title:localized("Cancel"),target:self,action:#selector(cancelEditing))
         cancel.keyEquivalent = "\u{1b}"
-        let apply = NSButton(title:"Compile and Apply",target:self,action:#selector(applyShader))
+        let apply = NSButton(title:localized("Compile and Apply"),target:self,action:#selector(applyShader))
         apply.keyEquivalent = "\r"
         apply.keyEquivalentModifierMask = [.command]
-        apply.toolTip = "Compile and apply to this pane (⌘Return)"
-        let note = label("Runs on this pane. Only apply code you trust.",12)
+        apply.toolTip = localized("Compile and apply to this pane (⌘Return)")
+        let note = label(localized("Runs on this pane. Only apply code you trust."),12)
         note.textColor = .secondaryLabelColor
         for view:NSView in [header,examplesButton,body,reference,note,cancel,apply] {
             view.translatesAutoresizingMaskIntoConstraints = false

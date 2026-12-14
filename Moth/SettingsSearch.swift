@@ -21,17 +21,17 @@ struct SettingsDestination {
     init(id: String, title: String, section: String, symbol: String, segment: Int? = nil,
          group: String = "", keywords: String = "", prerequisite: (String,String)? = nil) {
         self.id = id
-        self.title = title
+        self.title = localized(title)
         self.section = section
         self.symbol = symbol
         self.segment = segment
         target = prerequisite?.0 ?? id
-        path = id.hasPrefix("section.") ? "Settings" : [section,group,prerequisite?.1 ?? ""].filter { !$0.isEmpty }.joined(separator:"  ›  ")
-        sectionKey = Self.normalise(section)
-        label = Self.normalise(title)
+        path = id.hasPrefix("section.") ? localized("Settings") : [section,group,prerequisite?.1 ?? ""].map(localized).filter { !$0.isEmpty }.joined(separator:"  ›  ")
+        sectionKey = Self.normalise(localized(section))
+        label = Self.normalise(localized(title))
         key = Self.normalise(id)
         let spaced = id.replacingOccurrences(of:"([a-z])([A-Z])",with:"$1 $2",options:.regularExpression)
-        terms = Self.normalise([title,section,group,id,spaced,keywords].joined(separator:" ")).components(separatedBy:" ")
+        terms = Self.normalise([title,section,group,id,spaced,keywords,localized(title),localized(section),localized(group)].joined(separator:" ")).components(separatedBy:" ")
     }
 
     static func normalise(_ string: String) -> String {
@@ -183,7 +183,7 @@ final class SettingsSearch: NSObject, NSSearchFieldDelegate, NSTableViewDataSour
     private let panel = NSVisualEffectView()
     private let scroll = NSScrollView()
     private let summary = NSTextField(labelWithString:"")
-    private let hint = NSTextField(labelWithString:"↑ ↓  Navigate     ↩  Show")
+    private let hint = NSTextField(labelWithString:localized("↑ ↓  Navigate     ↩  Show"))
     private var height: NSLayoutConstraint!
     private var index: [SettingsDestination]?
     private(set) var matches: [SettingsDestination] = []
@@ -192,9 +192,9 @@ final class SettingsSearch: NSObject, NSSearchFieldDelegate, NSTableViewDataSour
     var reveal: (SettingsDestination) -> Void = { _ in }
 
     func install(in root: NSView) {
-        field.placeholderString = "Search settings"
-        field.setAccessibilityLabel("Search settings")
-        field.toolTip = "Search settings (⌘F)"
+        field.placeholderString = localized("Search settings")
+        field.setAccessibilityLabel(localized("Search settings"))
+        field.toolTip = localized("Search settings (⌘F)")
         field.delegate = self
         field.sendsSearchStringImmediately = true
         field.maximumRecents = 0
@@ -232,7 +232,7 @@ final class SettingsSearch: NSObject, NSSearchFieldDelegate, NSTableViewDataSour
         table.dataSource = self
         table.target = self
         table.action = #selector(click)
-        table.setAccessibilityLabel("Matching settings")
+        table.setAccessibilityLabel(localized("Matching settings"))
         scroll.hasVerticalScroller = true
         scroll.drawsBackground = false
         scroll.documentView = table
@@ -301,8 +301,8 @@ final class SettingsSearch: NSObject, NSSearchFieldDelegate, NSTableViewDataSour
             if a.0.title.count != b.0.title.count { return a.0.title.count < b.0.title.count }
             return a.0.id < b.0.id
         }.map(\.0)
-        summary.stringValue = matches.isEmpty ? "No matching settings. Try a shorter search." :
-            matches.count == 1 ? "1 result" : "\(matches.count) results"
+        summary.stringValue = matches.isEmpty ? localized("No matching settings. Try a shorter search.") :
+            String(format:localized("Results (%d)"),matches.count)
         hint.isHidden = matches.isEmpty
         height.constant = CGFloat(min(7,matches.count)) * table.rowHeight
         panel.layer?.borderColor = NSColor.separatorColor.cgColor

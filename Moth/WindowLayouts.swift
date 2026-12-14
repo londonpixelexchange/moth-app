@@ -10,10 +10,10 @@ indirect enum SavedSplit: Codable {
     case split(vertical: Bool, fraction: Double, first: SavedSplit, second: SavedSplit)
     var paneCount: Int { switch self { case .pane,.manual:return 1; case let .split(_,_,a,b):return a.paneCount+b.paneCount } }
     func validate(depth: Int = 0) throws {
-        if case .manual(let query) = self,ManualReference(query) == nil { throw Configuration.invalid("Invalid saved manual page.") }
-        guard depth < Workspace.maximumPanes,paneCount <= Workspace.maximumPanes else { throw Configuration.invalid("A saved tab can contain up to nine panes.") }
+        if case .manual(let query) = self,ManualReference(query) == nil { throw Configuration.invalid(localized("Invalid saved manual page.")) }
+        guard depth < Workspace.maximumPanes,paneCount <= Workspace.maximumPanes else { throw Configuration.invalid(localized("A saved tab can contain up to nine panes.")) }
         if case let .split(_,fraction,a,b) = self {
-            guard fraction.isFinite,(0.05...0.95).contains(fraction) else { throw Configuration.invalid("Invalid saved divider position.") }
+            guard fraction.isFinite,(0.05...0.95).contains(fraction) else { throw Configuration.invalid(localized("Invalid saved divider position.")) }
             try a.validate(depth:depth+1); try b.validate(depth:depth+1)
         }
     }
@@ -58,8 +58,8 @@ struct SavedWindowLayout: Codable, Identifiable {
     var paneCount: Int { tabs.reduce(0) { $0+$1.root.paneCount } }
     var summary: String { "\(tabs.count) \(tabs.count == 1 ? "tab" : "tabs") · \(paneCount) \(paneCount == 1 ? "pane" : "panes")" }
     func validate() throws {
-        guard !name.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty,name.count <= 80,!name.unicodeScalars.contains(where:CharacterSet.controlCharacters.contains), (1...12).contains(tabs.count),tabs.indices.contains(activeTab),width.isFinite,height.isFinite,(560...10000).contains(width),(360...10000).contains(height) else { throw Configuration.invalid("Invalid saved window layout.") }
-        for tab in tabs { try tab.root.validate(); guard (0..<tab.root.paneCount).contains(tab.activePane) else { throw Configuration.invalid("Invalid saved active pane.") } }
+        guard !name.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty,name.count <= 80,!name.unicodeScalars.contains(where:CharacterSet.controlCharacters.contains), (1...12).contains(tabs.count),tabs.indices.contains(activeTab),width.isFinite,height.isFinite,(560...10000).contains(width),(360...10000).contains(height) else { throw Configuration.invalid(localized("Invalid saved window layout.")) }
+        for tab in tabs { try tab.root.validate(); guard (0..<tab.root.paneCount).contains(tab.activePane) else { throw Configuration.invalid(localized("Invalid saved active pane.")) } }
     }
     static func capture(_ controller: TerminalWindowController,name: String) throws -> SavedWindowLayout {
         let size = controller.window?.contentView?.bounds.size ?? NSSize(width:1120,height:740)
@@ -72,9 +72,9 @@ enum WindowLayoutStore {
     private struct Document: Codable { var version = 1; var layouts: [SavedWindowLayout] }
     static func load(from url: URL = WindowLayoutStore.url) throws -> [SavedWindowLayout] {
         guard FileManager.default.fileExists(atPath:url.path) else { return [] }
-        let data = try Data(contentsOf:url); guard data.count < 1024*1024 else { throw Configuration.invalid("Saved window layouts exceed 1 MB.") }
+        let data = try Data(contentsOf:url); guard data.count < 1024*1024 else { throw Configuration.invalid(localized("Saved window layouts exceed 1 MB.")) }
         let document = try JSONDecoder().decode(Document.self,from:data)
-        guard document.version == 1,document.layouts.count <= 100 else { throw Configuration.invalid("Unsupported saved window layout document.") }
+        guard document.version == 1,document.layouts.count <= 100 else { throw Configuration.invalid(localized("Unsupported saved window layout document.")) }
         for layout in document.layouts { try layout.validate() }
         var layouts = document.layouts
         for i in layouts.indices { for j in layouts[i].tabs.indices { layouts[i].tabs[j].sessions = nil } }
@@ -82,7 +82,7 @@ enum WindowLayoutStore {
     }
     private static func write(_ layouts: [SavedWindowLayout],to url: URL) throws {
         for layout in layouts { try layout.validate() }
-        guard layouts.count <= 100 else { throw Configuration.invalid("You can save up to 100 window layouts.") }
+        guard layouts.count <= 100 else { throw Configuration.invalid(localized("You can save up to 100 window layouts.")) }
         let encoder = JSONEncoder(); encoder.outputFormatting = [.prettyPrinted,.sortedKeys]
         let data = try encoder.encode(Document(layouts:layouts))
         try FileManager.default.createDirectory(at:url.deletingLastPathComponent(),withIntermediateDirectories:true)
@@ -98,7 +98,7 @@ enum WindowLayoutStore {
     static func rename(_ id: UUID,to name: String,at url: URL = WindowLayoutStore.url) throws {
         var layouts = try load(from:url)
         guard let index = layouts.firstIndex(where: { $0.id == id }) else { return }
-        guard !layouts.contains(where: { $0.id != id && $0.name.caseInsensitiveCompare(name) == .orderedSame }) else { throw Configuration.invalid("A layout with that name already exists.") }
+        guard !layouts.contains(where: { $0.id != id && $0.name.caseInsensitiveCompare(name) == .orderedSame }) else { throw Configuration.invalid(localized("A layout with that name already exists.")) }
         layouts[index].name = name.trimmingCharacters(in:.whitespacesAndNewlines); try write(layouts,to:url)
     }
 }
@@ -121,22 +121,22 @@ final class WindowLayoutChooser: NSWindowController, NSTableViewDataSource, NSTa
     let status = NSTextField(labelWithString:"")
     private var all: [SavedWindowLayout] = []
     private var shown: [SavedWindowLayout] = []
-    private let openButton = NSButton(title:"Open Layout",target:nil,action:nil)
-    private let renameButton = NSButton(title:"Rename…",target:nil,action:nil)
-    private let deleteButton = NSButton(title:"Delete",target:nil,action:nil)
-    private let saveButton = NSButton(title:"Save Current Window…",target:nil,action:nil)
+    private let openButton = NSButton(title:localized("Open Layout"),target:nil,action:nil)
+    private let renameButton = NSButton(title:localized("Rename…"),target:nil,action:nil)
+    private let deleteButton = NSButton(title:localized("Delete"),target:nil,action:nil)
+    private let saveButton = NSButton(title:localized("Save Current Window…"),target:nil,action:nil)
     init(application: App, storeURL: URL = WindowLayoutStore.url) {
         self.application = application; self.storeURL = storeURL
         let window = NSWindow(contentRect:NSRect(x:0,y:0,width:520,height:390),styleMask:[.titled,.closable,.resizable],backing:.buffered,defer:false)
-        super.init(window:window); window.title = "Window Layouts"; window.isReleasedWhenClosed = false; window.minSize = NSSize(width:480,height:320); window.center()
+        super.init(window:window); window.title = localized("Window Layouts"); window.isReleasedWhenClosed = false; window.minSize = NSSize(width:480,height:320); window.center()
         let root = NSView(); window.contentView = root
-        search.placeholderString = "Find a saved layout"; search.delegate = self; search.target = self; search.action = #selector(openSelected(_:)); search.sendsWholeSearchString = true
+        search.placeholderString = localized("Find a saved layout"); search.delegate = self; search.target = self; search.action = #selector(openSelected(_:)); search.sendsWholeSearchString = true
         let scroll = NSScrollView(); scroll.hasVerticalScroller = true; scroll.borderType = .bezelBorder
         let column = NSTableColumn(identifier:NSUserInterfaceItemIdentifier("layout")); table.addTableColumn(column); table.headerView = nil; table.rowHeight = 48; table.dataSource = self; table.delegate = self; table.target = self; table.doubleAction = #selector(openSelected(_:)); table.columnAutoresizingStyle = .uniformColumnAutoresizingStyle; scroll.documentView = table
         status.font = .systemFont(ofSize:11); status.textColor = .secondaryLabelColor; status.toolTip = storeURL.path
         for (button,selector) in [(openButton,#selector(openSelected(_:))),(renameButton,#selector(renameSelected(_:))),(deleteButton,#selector(deleteSelected(_:))),(saveButton,#selector(saveCurrent(_:)))] { button.target = self; button.action = selector }
         openButton.keyEquivalent = "\r"
-        let blank = NSButton(title:"New Window",target:self,action:#selector(newBlank(_:)))
+        let blank = NSButton(title:localized("New Window"),target:self,action:#selector(newBlank(_:)))
         let top = NSStackView(views:[saveButton,renameButton,deleteButton]); top.spacing = 8
         let bottom = NSStackView(views:[status,blank,openButton]); bottom.spacing = 8
         for view in [search,scroll,top,bottom] { view.translatesAutoresizingMaskIntoConstraints = false; root.addSubview(view) }
@@ -146,14 +146,14 @@ final class WindowLayoutChooser: NSWindowController, NSTableViewDataSource, NSTa
     required init?(coder: NSCoder) { fatalError() }
     func reload() {
         var failure: String?
-        do { all = try WindowLayoutStore.load(from:storeURL); status.stringValue = "Opens fresh shell sessions" } catch { all = []; failure = error.localizedDescription }
+        do { all = try WindowLayoutStore.load(from:storeURL); status.stringValue = localized("Opens fresh shell sessions") } catch { all = []; failure = error.localizedDescription }
         filter(); if let failure { status.stringValue = failure }; saveButton.isEnabled = application.active != nil
     }
     private func filter() {
         let query = search.stringValue.trimmingCharacters(in:.whitespacesAndNewlines)
         shown = query.isEmpty ? all : all.filter { $0.name.localizedCaseInsensitiveContains(query) }
         table.reloadData(); if !shown.isEmpty { table.selectRowIndexes(IndexSet(integer:0),byExtendingSelection:false) }
-        updateButtons(); if all.isEmpty { status.stringValue = "Save a window layout to get started" }
+        updateButtons(); if all.isEmpty { status.stringValue = localized("Save a window layout to get started") }
     }
     func controlTextDidChange(_ obj: Notification) { filter() }
     func numberOfRows(in tableView: NSTableView) -> Int { shown.count }
@@ -172,7 +172,7 @@ final class WindowLayoutChooser: NSWindowController, NSTableViewDataSource, NSTa
     @objc func saveCurrent(_ sender: Any?) { application.saveWindowLayout(sender) }
     @objc func renameSelected(_ sender: Any?) {
         guard shown.indices.contains(table.selectedRow),let window else { return }
-        let layout = shown[table.selectedRow],alert = NSAlert(); alert.messageText = "Rename Layout"; alert.addButton(withTitle:"Rename"); alert.addButton(withTitle:"Cancel")
+        let layout = shown[table.selectedRow],alert = NSAlert(); alert.messageText = localized("Rename Layout"); alert.addButton(withTitle:localized("Rename")); alert.addButton(withTitle:localized("Cancel"))
         let field = NSTextField(frame:NSRect(x:0,y:0,width:300,height:24)); field.stringValue = layout.name; alert.accessoryView = field; alert.window.initialFirstResponder = field
         alert.beginSheetModal(for:window) { [weak self] result in guard result == .alertFirstButtonReturn,let self else { return }; do { try WindowLayoutStore.rename(layout.id,to:field.stringValue,at:self.storeURL); self.reload() } catch { self.application.showError(error) } }
     }
@@ -189,8 +189,8 @@ extension App {
     }
     @objc func saveWindowLayout(_ sender: Any?) {
         guard let controller = active,let parent = NSApp.keyWindow ?? controller.window else { return }
-        let alert = NSAlert(); alert.messageText = "Save Window Layout"; alert.informativeText = "Saves tabs, splits and divider positions. Reopens with fresh shell sessions."; alert.addButton(withTitle:"Save"); alert.addButton(withTitle:"Cancel")
-        let field = NSTextField(frame:NSRect(x:0,y:0,width:300,height:24)); field.placeholderString = "Layout name"; alert.accessoryView = field; alert.window.initialFirstResponder = field
+        let alert = NSAlert(); alert.messageText = localized("Save Window Layout"); alert.informativeText = localized("Saves tabs, splits and divider positions. Reopens with fresh shell sessions."); alert.addButton(withTitle:localized("Save")); alert.addButton(withTitle:localized("Cancel"))
+        let field = NSTextField(frame:NSRect(x:0,y:0,width:300,height:24)); field.placeholderString = localized("Layout name"); alert.accessoryView = field; alert.window.initialFirstResponder = field
         alert.beginSheetModal(for:parent) { [weak self,weak controller] result in
             guard result == .alertFirstButtonReturn,let self,let controller else { return }
             do { try WindowLayoutStore.save(SavedWindowLayout.capture(controller,name:field.stringValue)); self.layoutChooser?.reload() } catch { self.showError(error) }
