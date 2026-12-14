@@ -1,0 +1,27 @@
+name: Feature request
+description: Suggest a new feature or an improvement to Moth.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please search existing requests first. Issues are public, so leave private details out of examples and screenshots.
+        [Report security vulnerabilities privately](https://github.com/londonpixelexchange/moth-app/security/advisories/new).
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+      description: Give an example of where Moth gets in your way or leaves a step missing.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: How would you like Moth to work?
+      description: Describe the change you have in mind and how it would help.
+    validations:
+      required: true
+  - type: textarea
+    id: workaround
+    attributes:
+      label: How do you handle this today?
+      description: Mention any workaround you use and its limitations.

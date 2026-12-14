@@ -1,0 +1,46 @@
+name: Bug report
+description: Report a problem with Moth on macOS.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please search existing issues first. [Report security vulnerabilities privately](https://github.com/londonpixelexchange/moth-app/security/advisories/new).
+
+        Issues are public. Remove secrets, personal paths and hostnames from examples and screenshots. Avoid posting shell history or full configuration files.
+  - type: textarea
+    id: behaviour
+    attributes:
+      label: What happened?
+      description: Describe what you saw and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we reproduce it?
+      description: |
+        Include the shortest sequence of steps you know, with any relevant commands or key combinations.
+        If it happens intermittently, tell us how often and what you were doing when it last happened.
+    validations:
+      required: true
+  - type: input
+    id: moth-version
+    attributes:
+      label: Moth version
+      description: See Moth → About Moth. For a source build, include the commit if known.
+    validations:
+      required: true
+  - type: input
+    id: macos-version
+    attributes:
+      label: macOS version
+      description: See Apple menu → About This Mac.
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Additional context
+      description: |
+        If relevant, mention your shell, terminal program, SSH or tmux session, or any settings that affect the problem.
+        For display issues, a cropped screenshot and the font name can help.
