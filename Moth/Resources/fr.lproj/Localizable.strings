@@ -1178,3 +1178,4 @@
 "● Recording macro · Stop from the Macros menu" = "● Enregistrement de la macro · Arrêtez-le dans le menu Macros";
 "Drag selected terminal text into Finder to create a text clipping." = "Faites glisser le texte sélectionné dans le terminal vers le Finder pour créer un extrait de texte.";
 "Holding Command over a tab no longer changes the pointer to a text cursor." = "Lorsque le pointeur survole un onglet, il ne prend plus la forme d’un curseur de texte si vous maintenez la touche Commande enfoncée.";
+"Moth uses less memory for scrollback and redraws less often when the cursor moves or logs scroll." = "Moth utilise moins de mémoire pour l’historique de défilement et redessine moins souvent l’écran lorsque le curseur se déplace ou que les journaux défilent.";

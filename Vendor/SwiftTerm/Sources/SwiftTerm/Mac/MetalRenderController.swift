@@ -253,6 +253,19 @@ final class MetalRenderController {
     private let resultLock = NSLock()
     private var publishedStatistics = MetalRenderStatistics()
     private var capturedImage: CGImage?
+    // The caret has its own layer. A cursor move need not present another
+    // drawable when every input to the text layer is still on screen.
+    // Retain just the keys, never another frame or its texture payloads.
+    private struct DisplayRow: Equatable {
+        let identity: UInt64
+        let revision: UInt64
+        let source: Int
+        let selection: Range<Int>?
+        let blink: Bool
+        let baseline: CGFloat
+    }
+    private var submittedRows: [DisplayRow] = []
+    private var submittedVersion: UInt64?
     private var currentGeometry: MetalRenderGeometry?
     private var currentEpoch: UInt64?
     private var closed = false
@@ -300,6 +313,7 @@ final class MetalRenderController {
     /// row drafts, glyphs or the completed image retained until its replacement.
     func invalidateViewport() {
         precondition(Thread.isMainThread)
+        submittedVersion = nil
         frames.invalidate()
     }
 
@@ -318,12 +332,37 @@ final class MetalRenderController {
         precondition(Thread.isMainThread)
         let exact = wait || captureImage || offscreen || !Self.asynchronousDisplayEnabled
         guard !closed,frames.discardPendingLatest(forBarrier:exact) else { return false }
+        let previousVersion = submittedVersion
+        submittedVersion = nil
         // Drop the old pending before allocating this replacement: even the
         // capture peak owns only active + new, each bounded by its frame cap.
         guard let frame = capture.capture(view) else { return false }
-        if frame.geometry != currentGeometry || frame.cacheEpoch != currentEpoch {
+        let changed = frame.geometry != currentGeometry || frame.cacheEpoch != currentEpoch
+        if changed {
             frames.invalidate()
             currentGeometry = frame.geometry;currentEpoch = frame.cacheEpoch
+        }
+        if !exact, frame.effect == nil, frame.linkUnderlines.isEmpty,
+           frame.rows.allSatisfy({ $0.graphicsVersion == 0 }) {
+            let version = view.terminal.searchContentVersion
+            let keys = frame.rows.map {
+                DisplayRow(identity:$0.identity, revision:$0.revision, source:$0.sourceRow,
+                           selection:$0.selection, blink:$0.blinkVisible, baseline:$0.baseline)
+            }
+            // Only suppress output-driven refreshes. Expose, capture, style,
+            // viewport and recovery requests must still redraw. A pending,
+            // failed or discarded submission cannot stand in for a presentation.
+            if !changed, let previousVersion, previousVersion != version,
+               !layer.isHidden, keys == submittedRows {
+                let state = frames.statistics
+                if state.activeCount == 0, state.pendingCount == 0,
+                   state.lastCompletedNormalIdentifier == state.lastAcceptedNormalIdentifier {
+                    submittedVersion = version
+                    return true
+                }
+            }
+            submittedRows = keys
+            submittedVersion = version
         }
         let geometry = frame.geometry
         CATransaction.begin();CATransaction.setDisableActions(true)
@@ -338,7 +377,9 @@ final class MetalRenderController {
         if exact {
             return frames.performBarrier(request,byteCount:frame.estimatedBytes,capturedAt:frame.capturedAtNanoseconds)
         }
-        return frames.submitLatest(request,byteCount:frame.estimatedBytes,capturedAt:frame.capturedAtNanoseconds)
+        let accepted = frames.submitLatest(request,byteCount:frame.estimatedBytes,capturedAt:frame.capturedAtNanoseconds)
+        if !accepted { submittedVersion = nil }
+        return accepted
     }
     func render(_ view: TerminalView,waitForCompletion: Bool,offscreen: Bool) -> Bool {
         request(view,captureImage:false,offscreen:offscreen,wait:waitForCompletion)

@@ -2,6 +2,63 @@ import Testing
 @testable import SwiftTerm
 
 struct ParserCSIOwnershipTests {
+    @Test(arguments:[0,1,2])
+    func eraseAfterPositionMatchesSplitCommand(mode: Int) {
+        let (whole,wd) = TerminalTestHarness.makeTerminal(cols:12,rows:3)
+        let (split,sd) = TerminalTestHarness.makeTerminal(cols:12,rows:3)
+        withExtendedLifetime((wd,sd)) {
+            let prefix = "abcdefghij\u{1b}[44m\u{1b}[1;5H\u{1b}[\(mode)"
+            #expect(whole.beginCoalescingOutputCallbacks())
+            whole.feed(text:prefix+"K")
+            whole.endCoalescingOutputCallbacks()
+            split.feed(text:prefix)
+            split.feed(text:"K")
+            #expect(whole.parser._pars == [mode] && whole.parser._paramSeparators.isEmpty)
+            #expect(whole.buffer.x == split.buffer.x && whole.buffer.y == split.buffer.y)
+            for col in 0..<12 {
+                let a = whole.buffer.lines[0][col], b = split.buffer.lines[0][col]
+                #expect(a.code == b.code && a.attribute == b.attribute)
+            }
+        }
+    }
+
+    @Test(arguments:[false,true])
+    func adjacentColourSpansMatchFragmentedInput(coalescing: Bool) {
+        let esc = "\u{1b}["
+        let text = "\(esc)1;4mA\(esc)31mred\(esc)44mb\(esc)97mW\(esc)103m!\(esc)0mnormal" +
+                   "\(esc)32mwrap\(esc)49mZ\u{301}界\(esc)38;5;27mindex\(esc)K\r\n" +
+                   "\(esc)4hI\(esc)34mN\(esc)4l\(esc)2;2HX\(esc)91mY\(esc)39mZ"
+        let bytes = Array(text.utf8)
+        let (reference,rd) = TerminalTestHarness.makeTerminal(cols:11,rows:4,scrollback:8)
+        withExtendedLifetime(rd) {
+            for byte in bytes { reference.feed(buffer:[byte][...]) }
+            for split in 0...bytes.count {
+                let (actual,ad) = TerminalTestHarness.makeTerminal(cols:11,rows:4,scrollback:8)
+                withExtendedLifetime(ad) {
+                    for chunk in [bytes[..<split],bytes[split...]] {
+                        if coalescing { _ = actual.beginCoalescingOutputCallbacks() }
+                        actual.feed(buffer:chunk)
+                        if coalescing { actual.endCoalescingOutputCallbacks() }
+                    }
+                    #expect(actual.parser._pars == reference.parser._pars)
+                    #expect(actual.parser._paramSeparators == reference.parser._paramSeparators)
+                    #expect(actual.buffer.x == reference.buffer.x && actual.buffer.y == reference.buffer.y)
+                    #expect(actual.buffer.lastBufferStorage == reference.buffer.lastBufferStorage)
+                    #expect(actual.buffer.lines.count == reference.buffer.lines.count)
+                    for row in 0..<min(actual.buffer.lines.count,reference.buffer.lines.count) {
+                        let a = actual.buffer.lines[row], b = reference.buffer.lines[row]
+                        #expect(a.isWrapped == b.isWrapped)
+                        for col in 0..<11 {
+                            let x = a[col], y = b[col]
+                            #expect(actual.getCharacter(for:x) == reference.getCharacter(for:y))
+                            #expect(x.attribute == y.attribute && x.width == y.width)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     @Test func subclassDispatchStillReceivesParametersAndCanForward() {
         let (terminal,delegate) = TerminalTestHarness.makeTerminal(cols:20,rows:4)
         withExtendedLifetime(delegate) {

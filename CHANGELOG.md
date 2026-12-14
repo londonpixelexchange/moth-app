@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.34.2
+
+### Improved
+
+- Moth uses less memory for scrollback and redraws less often when the cursor moves or logs scroll.
+
 ## 0.34.1
 
 ### Added

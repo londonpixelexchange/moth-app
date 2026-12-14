@@ -930,7 +930,10 @@ open class TerminalView: NSView, NSTextInputClient, NSUserInterfaceValidations, 
                         self.metalRenderController?.layer.removeFromSuperlayer();self.metalRenderController = nil
                     } else {
                         self.refreshMetalVisibility()
-                        if note.name == NSWindow.didExposeNotification,self.metalDisplayVisible { self.needsDisplay = true }
+                        if note.name == NSWindow.didExposeNotification,self.metalDisplayVisible {
+                            self.metalRenderController?.invalidateViewport()
+                            self.needsDisplay = true
+                        }
                     }
                 })
             }

@@ -374,6 +374,28 @@ struct UnicodeUtil {
 /// Bounded, per-terminal metadata for Unicode scalars. Rendering style, cursor
 /// state and grapheme context never enter this cache. A collision just recomputes.
 struct UnicodeScalarPrintCache {
+    // Character codes are stable within one terminal. Cache only the
+    // composition, since width, styling and available space vary by cell.
+    private struct Composition {
+        let base: Int32
+        let scalar: UInt32
+        let result: Int32
+    }
+    private var compositions: [Composition?] = []
+
+    func composition(base: Int32, scalar: UInt32) -> Int32? {
+        guard !compositions.isEmpty else { return nil }
+        let slot = Int((UInt32(bitPattern:base) &* 31 ^ scalar) & 63)
+        guard let hit = compositions[slot], hit.base == base, hit.scalar == scalar else { return nil }
+        return hit.result
+    }
+
+    mutating func remember(base: Int32, scalar: UInt32, result: Int32) {
+        if compositions.isEmpty { compositions = Array(repeating:nil,count:64) }
+        let slot = Int((UInt32(bitPattern:base) &* 31 ^ scalar) & 63)
+        compositions[slot] = Composition(base:base, scalar:scalar, result:result)
+    }
+
     struct Entry {
         var scalar: UInt32 = UInt32.max
         var width: Int8 = 0
@@ -414,22 +436,33 @@ enum OrdinaryUTF8Decoder {
 
     @inline(__always)
     static func scalar(_ bytes: UnsafeBufferPointer<UInt8>,at start: Int,
-                       cache: inout UnicodeScalarPrintCache) -> Scalar? {
+                       cache: inout UnicodeScalarPrintCache, allowCombining: Bool = false) -> Scalar? {
         guard start < bytes.count else { return nil }
         let first = bytes[start]
         if first >= 0x20 && first < 0x7f { return Scalar(code:Int32(first),width:1,bytes:1) }
         guard first >= 0xc2 && first <= 0xf4 else { return nil }
         let count = first < 0xe0 ? 2 : first < 0xf0 ? 3 : 4
         guard count <= bytes.count-start else { return nil }
-        var value = UInt32(first & (0x7f >> count)),valid = true
-        for index in 1..<count {
-            let byte = bytes[start+index]
-            valid = valid && byte & 0xc0 == 0x80
-            value = (value << 6) | UInt32(byte & 0x3f)
+        let second = bytes[start+1]
+        guard second & 0xc0 == 0x80 else { return nil }
+        var value = UInt32(first & (0x7f >> count)) << 6 | UInt32(second & 0x3f)
+        if count >= 3 {
+            let third = bytes[start+2]
+            guard third & 0xc0 == 0x80 else { return nil }
+            value = (value << 6) | UInt32(third & 0x3f)
+            if count == 4 {
+                let fourth = bytes[start+3]
+                guard fourth & 0xc0 == 0x80 else { return nil }
+                value = (value << 6) | UInt32(fourth & 0x3f)
+                guard value >= 0x10000 else { return nil }
+            } else if value < 0x800 { return nil }
         }
-        let minimum: UInt32 = count == 2 ? 0x80 : count == 3 ? 0x800 : 0x10000
-        guard valid,value >= minimum,let scalar = UnicodeScalar(value) else { return nil }
+        // The leading-byte check excludes overlong two-byte sequences.
+        guard let scalar = UnicodeScalar(value) else { return nil }
         let info = cache.info(for:scalar)
+        if allowCombining, info.shouldTryCombine, value != 0xfe0e, value != 0xfe0f {
+            return Scalar(code:Int32(value),width:0,bytes:count)
+        }
         guard (info.width == 1 || info.width == 2),!info.shouldTryCombine else { return nil }
         return Scalar(code:Int32(value),width:info.width,bytes:count)
     }

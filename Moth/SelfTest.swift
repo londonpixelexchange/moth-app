@@ -5781,6 +5781,11 @@ private final class TerminalRendererQueueChecks {
                 self.checks["rendererQueueBoundsActiveAndPending"] = stats["maximumActiveCount"] == 1 && (stats["maximumPendingCount"] ?? 2) <= 1
                 self.checks["rendererQueueBoundsSnapshotBytes"] = (stats["maximumRetainedByteCount"] ?? UInt64.max) <= 96*1024*1024
                 self.checks["rendererQueueReportsCompletionAge"] = (stats["lastCompletionAgeNanoseconds"] ?? 0) > 0
+                let terminal = self.pane.terminal
+                terminal.feed(text:"\u{1b}[2;3H")
+                self.checks["rendererReusesTextForCursorMotion"] = terminal.renderGPUFrame()
+                    && terminal.gpuFrameQueueStatistics["lastAcceptedNormalIdentifier"] == stats["lastAcceptedNormalIdentifier"]
+                self.checks["rendererStillCapturesAfterCursorMotion"] = terminal.renderGPUFrame(waitForCompletion:true,offscreen:true)
                 self.resize()
             }
         }

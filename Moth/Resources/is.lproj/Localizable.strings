@@ -1178,3 +1178,4 @@
 "● Recording macro · Stop from the Macros menu" = "● Tek upp fjölva · Stöðvaðu í valmyndinni Fjölvar";
 "Drag selected terminal text into Finder to create a text clipping." = "Dragðu valinn texta úr skjáherminum í Finder til að búa til textaúrklippu.";
 "Holding Command over a tab no longer changes the pointer to a text cursor." = "Þegar músarbendillinn er yfir flipa breytist hann ekki lengur í textabendil þegar Command-lyklinum er haldið niðri.";
+"Moth uses less memory for scrollback and redraws less often when the cursor moves or logs scroll." = "Moth notar minna minni fyrir flettisöguna og endurteiknar skjáinn sjaldnar þegar bendillinn færist eða annálar flettast.";

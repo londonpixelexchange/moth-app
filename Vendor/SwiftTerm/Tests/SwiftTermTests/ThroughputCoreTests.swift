@@ -3,6 +3,99 @@ import Testing
 
 @Suite(.serialized)
 struct ThroughputCoreTests {
+    @Test func richHistoryPreservesBlankStyleAcrossEdits() {
+        let (terminal,delegate) = TerminalTestHarness.makeTerminal(cols:128,rows:3)
+        withExtendedLifetime(delegate) {
+            terminal.feed(text:"\u{1b}[32m✓\u{1b}[0m 日本語 🦋 \u{1b}[44m\u{1b}[K")
+            let row = terminal.buffer.lines[0], original = row.getData()
+            let length = row.getTrimmedLength()
+            row.compactForHistory()
+            let reader = row.cellReader(), snapshot = row.snapshot()
+            #expect(row.getTrimmedLength() == length)
+            let expanded = row.getData()
+            for column in original.indices {
+                for cell in [row[column], reader[column], expanded[column]] {
+                    #expect(cell.code == original[column].code && cell.attribute == original[column].attribute)
+                    #expect(cell.width == original[column].width && row.getWidth(index:column) == Int(cell.width))
+                }
+            }
+            row[127] = original[0]
+            #expect(row[127].code == original[0].code && snapshot[127].code == 0)
+            #expect(reader[127].attribute == original[127].attribute)
+        }
+    }
+
+    @Test(arguments:[7,19,80])
+    func cachedCompositionsMatchBytewiseReaderAcrossWraps(columns: Int) {
+        let (fast,fd) = TerminalTestHarness.makeTerminal(cols:columns,rows:4,scrollback:12)
+        let (slow,sd) = TerminalTestHarness.makeTerminal(cols:columns,rows:4,scrollback:12)
+        withExtendedLifetime((fd,sd)) {
+            slow.ordinaryUnicodeRunsEnabled = false
+            let sample = "界e\u{301} 👩🏽‍💻 e\u{301} 👩‍💻 ❤️ x\u{301}\u{327}\r\n"
+            let bytes = Array(String(repeating:sample,count:30).utf8)
+            for part in [bytes[...],bytes.dropLast(3),bytes.suffix(3)] {
+                #expect(fast.beginCoalescingOutputCallbacks())
+                fast.feed(buffer:part)
+                fast.endCoalescingOutputCallbacks()
+                for byte in part { slow.feed(buffer:[byte][...]) }
+                #expect(fast.buffer.lastBufferStorage == slow.buffer.lastBufferStorage)
+                #expect(fast.buffer.x == slow.buffer.x && fast.buffer.y == slow.buffer.y)
+                #expect(fast.buffer.lines.count == slow.buffer.lines.count)
+                for row in 0..<min(fast.buffer.lines.count,slow.buffer.lines.count) {
+                    let a = fast.buffer.lines[row], b = slow.buffer.lines[row]
+                    #expect(a.isWrapped == b.isWrapped)
+                    for col in 0..<columns {
+                        let x = a[col], y = b[col]
+                        #expect(fast.getCharacter(for:x).unicodeScalars.elementsEqual(slow.getCharacter(for:y).unicodeScalars))
+                        #expect(x.width == y.width && x.attribute == y.attribute)
+                    }
+                }
+            }
+        }
+    }
+
+    @Test func shortRowsGrowAcrossWideCharactersAndRetainedSnapshots() {
+        let (terminal,delegate) = TerminalTestHarness.makeTerminal(cols:160,rows:3)
+        withExtendedLifetime(delegate) {
+            terminal.feed(text:String(repeating:"x",count:31))
+            let line = terminal.buffer.lines[0], ascii = line.snapshot()
+            terminal.feed(text:"界"+String(repeating:"é",count:30)+"語")
+            let mixed = line.snapshot()
+            terminal.feed(text:String(repeating:"a",count:62)+"🦋end")
+            #expect(ascii[30].code == 120 && ascii[31].code == 0)
+            #expect(mixed[31].width == 2 && mixed[32].width == 0)
+            #expect(mixed[63].width == 2 && mixed[64].width == 0 && mixed[65].code == 0)
+            #expect(line[127].width == 2 && line[128].width == 0 && line[131].code == 100)
+            #expect(line[159].code == 0 && terminal.buffer.x == 132)
+        }
+    }
+
+    @Test func repeatedCompositionsKeepCellStyleWidthAndExactScalars() {
+        let (terminal,delegate) = TerminalTestHarness.makeTerminal(cols:40,rows:3)
+        withExtendedLifetime(delegate) {
+            // These bases collide in the composition table. Include repeated
+            // hits, multi-step joins and different attributes on each pass.
+            let samples = [("e\u{301}",1),("e\u{301}",1),("%\u{301}",1),("e\u{301}",1),
+                           ("👩🏽‍💻",2),("👩🏽‍💻",2),("❤️",2),("❤️",2)]
+            var column = 0
+            for (index,sample) in samples.enumerated() {
+                let (text,width) = sample
+                terminal.feed(text:"\u{1b}[\(30+index)m")
+                for byte in text.utf8 { terminal.feed(buffer:[byte][...]) }
+                let cell = terminal.buffer.lines[0][column]
+                let scalars = terminal.getCharacter(for:cell).unicodeScalars
+                #expect(scalars.elementsEqual(text.unicodeScalars))
+                #expect(cell.attribute.fg == .ansi256(code:UInt8(index)))
+                #expect(Int(cell.width) == width)
+                column += width
+                #expect(terminal.buffer.x == column)
+            }
+            terminal.feed(text:"\u{1b}[2;40H❤️")
+            #expect(terminal.buffer.lines[1][39].width == 1)
+            #expect(terminal.buffer.x == 40)
+        }
+    }
+
     @Test func rowClearingRetainsSnapshotsAndResetsCellMetadata() {
         let row = BufferLine(cols:8)
         var cell = CharData(attribute:Attribute(fg:.trueColor(red:12,green:34,blue:56),bg:.ansi256(code:3),style:.bold),code:65,size:2)

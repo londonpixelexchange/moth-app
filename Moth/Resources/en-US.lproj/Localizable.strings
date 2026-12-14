@@ -1178,3 +1178,4 @@
 "● Recording macro · Stop from the Macros menu" = "● Recording macro · Stop from the Macros menu";
 "Drag selected terminal text into Finder to create a text clipping." = "Drag selected terminal text into Finder to create a text clipping.";
 "Holding Command over a tab no longer changes the pointer to a text cursor." = "Holding Command over a tab no longer changes the pointer to a text cursor.";
+"Moth uses less memory for scrollback and redraws less often when the cursor moves or logs scroll." = "Moth uses less memory for scrollback and redraws less often when the cursor moves or logs scroll.";

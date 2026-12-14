@@ -85,4 +85,51 @@ final class SynchronizedOutputTests {
             source[0][0] = CharData(attribute: .empty, code: 67, size: 1)
         }
     }
+
+    @Test func successiveLargeSnapshotsPreserveEditsRotationAndRetainedFrames() {
+        let source = CircularBufferLineList(maxLength:512)
+        for _ in 0..<512 { source.push(BufferLine(cols:4)) }
+        func freeze(detached: Bool = false) -> CircularBufferLineList {
+            CircularBufferLineList(snapshotOf:source, detached:detached)
+        }
+        let first = freeze()
+        source[2].isWrapped = true
+        source[3].renderMode = .doubleWidth
+        source[4][0] = CharData(attribute:.empty,code:65,size:1)
+        source[4][0] = CharData(attribute:.empty,code:66,size:1)
+        source.recycle()
+        let second = freeze()
+        #expect(!first[2].isWrapped && first[3].renderMode == .single && first[4][0].code == 0)
+        #expect(second[1].isWrapped && second[2].renderMode == .doubleWidth && second[3][0].code == 66)
+        #expect(second[100] === first[101])
+        let detached = freeze(detached:true)
+        detached[3].clear(with:.empty)
+        #expect(source[3][0].code == 66 && second[3][0].code == 66)
+        source[3] = BufferLine(cols:4)
+        let third = freeze()
+        #expect(third[3][0].code == 0 && second[3][0].code == 66)
+        source[4] = source[3]
+        let shared = freeze()
+        source[3][0] = CharData(attribute:.empty,code:67,size:1)
+        let updated = freeze()
+        #expect(shared[3][0].code == 0 && shared[4][0].code == 0)
+        #expect(updated[3][0].code == 67 && updated[4][0].code == 67)
+    }
+
+    @Test func growingHistoryAndBulkRecyclingKeepSnapshotsIndependent() {
+        let source = CircularBufferLineList(maxLength:600)
+        for _ in 0..<300 { source.push(BufferLine(cols:4)) }
+        let first = CircularBufferLineList(snapshotOf:source, detached:false)
+        for _ in 300..<600 {
+            let line = BufferLine(cols:4)
+            source.push(line)
+            line[0] = CharData(attribute:.empty,code:65,size:1)
+        }
+        let full = CircularBufferLineList(snapshotOf:source, detached:false)
+        #expect(first.count == 300 && full.count == 600)
+        #expect(full[300][0].code == 65 && full[599][0].code == 65)
+        for _ in 0..<600 { source.recycle() }
+        let cleared = CircularBufferLineList(snapshotOf:source, detached:false)
+        #expect(full[599][0].code == 65 && cleared[599][0].code == 0)
+    }
 }

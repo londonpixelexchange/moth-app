@@ -1,5 +1,18 @@
 [
   {
+    "version": "0.34.2",
+    "build": 90,
+    "status": "released",
+    "sections": [
+      {
+        "title": "Improved",
+        "items": [
+          "Moth uses less memory for scrollback and redraws less often when the cursor moves or logs scroll."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.34.1",
     "build": 89,
     "status": "released",

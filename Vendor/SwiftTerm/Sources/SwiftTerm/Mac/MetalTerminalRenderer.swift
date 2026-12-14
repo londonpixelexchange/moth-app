@@ -146,17 +146,31 @@ private final class TerminalTextAtlas {
         let colored = CTFontGetSymbolicTraits(font).contains(.traitColorGlyphs)
         if colored { context.translateBy(x:point.x,y:point.y); point = .zero }
         CTFontDrawGlyphs(font,&value,&point,1,context)
-        let sprite = try upload(context:context,ink:ink,colored:colored)
+        // CoreText bounds include transparent padding. Trim once on a miss,
+        // preserving the baseline and every nonzero antialiased pixel.
+        guard let data = context.data else { throw Failure.allocation }
+        var left = width, right = 0, top = height, bottom = 0
+        for row in 0..<height {
+            let pixels = data.advanced(by:row*context.bytesPerRow).assumingMemoryBound(to:UInt8.self)
+            for col in 0..<width where pixels[col*4+3] != 0 {
+                left = min(left,col); right = max(right,col+1)
+                top = min(top,row); bottom = max(bottom,row+1)
+            }
+        }
+        guard left < right else { emptyGlyphs.insert(key); return nil }
+        let tight = CGRect(x:ink.minX+CGFloat(left),y:ink.minY+CGFloat(height-bottom),
+                           width:CGFloat(right-left),height:CGFloat(bottom-top))
+        let sprite = try upload(context:context,ink:tight,colored:colored,offset:top*context.bytesPerRow+left*4)
         glyphs[key] = sprite
         return (sprite,origin)
     }
-    private func upload(context: CGContext,ink: CGRect,colored: Bool) throws -> Sprite {
+    private func upload(context: CGContext,ink: CGRect,colored: Bool,offset: Int = 0) throws -> Sprite {
         let width = Int(ink.width),height = Int(ink.height)
         guard let data = context.data else { throw Failure.allocation }
         if pages.isEmpty {
             guard addPage(width:width,height:height) else { throw Failure.allocation }
         } else if width > pages[pages.count-1].texture.width || height > pages[pages.count-1].texture.height {
-            if !growPage() {
+            if !growPage(width:width,height:height) {
                 if pages.count >= 4 { reset() }
                 guard addPage(width:width,height:height) else { throw Failure.allocation }
             }
@@ -164,7 +178,7 @@ private final class TerminalTextAtlas {
         var index = pages.count-1
         if pages[index].x+width > pages[index].texture.width { pages[index].x = 0; pages[index].y += pages[index].rowHeight; pages[index].rowHeight = 0 }
         if pages[index].y+height > pages[index].texture.height {
-            if growPage() { index = 0 }
+            if growPage(width:width,height:height) { index = 0 }
             else {
                 if pages.count >= 4 { reset() }
                 guard addPage(width:width,height:height) else { throw Failure.allocation }; index = pages.count-1
@@ -175,17 +189,20 @@ private final class TerminalTextAtlas {
             guard addPage(width:width,height:height) else { throw Failure.allocation }; index = pages.count-1
         }
         let x = pages[index].x,y = pages[index].y,texture = pages[index].texture
-        texture.replace(region:MTLRegionMake2D(x,y,width,height),mipmapLevel:0,withBytes:data,bytesPerRow:width*4)
+        texture.replace(region:MTLRegionMake2D(x,y,width,height),mipmapLevel:0,withBytes:data.advanced(by:offset),bytesPerRow:context.bytesPerRow)
         pages[index].x += width; pages[index].rowHeight = max(pages[index].rowHeight,height)
         rasterized += 1
         return Sprite(texture:texture,pixels:CGRect(x:x,y:y,width:width,height:height),ink:ink,colored:colored,uv:SIMD4(Float(x)/Float(texture.width),Float(y)/Float(texture.height),Float(x+width)/Float(texture.width),Float(y+height)/Float(texture.height)))
     }
     /// Grow the initial small page before introducing texture switches. Old
     /// pages remain immutable and Metal retains them for already queued frames.
-    private func growPage() -> Bool {
-        guard pages.count == 1,pages[0].texture.width == 1024,pages[0].texture.height == 1024 else { return false }
+    private func growPage(width: Int,height: Int) -> Bool {
+        guard pages.count == 1 else { return false }
         let old = pages[0].texture
-        let desc = MTLTextureDescriptor.texture2DDescriptor(pixelFormat:.bgra8Unorm,width:2048,height:2048,mipmapped:false)
+        let side = max(old.width,old.height)
+        guard side <= 1024, old.height+height <= 2048 else { return false }
+        let size = side <= 512 && width <= 1024 && old.height+height <= 1024 ? 1024 : 2048
+        let desc = MTLTextureDescriptor.texture2DDescriptor(pixelFormat:.bgra8Unorm,width:size,height:size,mipmapped:false)
         desc.usage = .shaderRead
         guard let larger = device.makeTexture(descriptor:desc),let command = queue.makeCommandBuffer(),let blit = command.makeBlitCommandEncoder() else { return false }
         blit.copy(from:old,sourceSlice:0,sourceLevel:0,sourceOrigin:MTLOrigin(x:0,y:0,z:0),sourceSize:MTLSize(width:old.width,height:old.height,depth:1),to:larger,destinationSlice:0,destinationLevel:0,destinationOrigin:MTLOrigin(x:0,y:0,z:0))
@@ -193,15 +210,16 @@ private final class TerminalTextAtlas {
         // Reserve the copied quadrant; new CPU uploads never race the blit.
         pages[0] = Page(texture:larger,x:0,y:old.height,rowHeight:0)
         func remap(_ sprite: Sprite) -> Sprite {
-            let rect = sprite.pixels
-            return Sprite(texture:larger,pixels:rect,ink:sprite.ink,colored:sprite.colored,uv:SIMD4(Float(rect.minX)/2048,Float(rect.minY)/2048,Float(rect.maxX)/2048,Float(rect.maxY)/2048))
+            let rect = sprite.pixels, extent = Float(size)
+            return Sprite(texture:larger,pixels:rect,ink:sprite.ink,colored:sprite.colored,uv:SIMD4(Float(rect.minX)/extent,Float(rect.minY)/extent,Float(rect.maxX)/extent,Float(rect.maxY)/extent))
         }
         sprites = sprites.mapValues(remap); glyphs = glyphs.mapValues(remap)
         generation &+= 1; growths += 1
         return true
     }
     private func addPage(width: Int,height: Int) -> Bool {
-        let desc = MTLTextureDescriptor.texture2DDescriptor(pixelFormat:.bgra8Unorm,width:max(1024,width),height:max(1024,height),mipmapped:false)
+        let minimum = pages.isEmpty && width <= 512 && height <= 512 ? 512 : 1024
+        let desc = MTLTextureDescriptor.texture2DDescriptor(pixelFormat:.bgra8Unorm,width:max(minimum,width),height:max(minimum,height),mipmapped:false)
         desc.usage = .shaderRead
         guard let texture = device.makeTexture(descriptor:desc) else { return false }
         pages.append(Page(texture:texture)); return true
@@ -379,7 +397,7 @@ final class MetalTerminalRenderer {
         struct Instance { float4 rect; float4 uv; float4 color; float4 mode; };
         struct Out { float4 position [[position]]; float2 uv; float4 color; float mode; };
         vertex Out terminal_vertex(uint id [[vertex_id]],uint instance [[instance_id]],constant Instance *items [[buffer(0)]]) {
-            constexpr float2 corners[6] = {float2(0,0),float2(1,0),float2(0,1),float2(1,0),float2(1,1),float2(0,1)};
+            constexpr float2 corners[4] = {float2(0,0),float2(1,0),float2(0,1),float2(1,1)};
             Instance item=items[instance]; float2 p=corners[id];
             Out out; out.position=float4(mix(item.rect.xy,item.rect.zw,p),0,1);
             out.uv=float2(mix(item.uv.x,item.uv.z,p.x),mix(item.uv.w,item.uv.y,p.y));
@@ -701,7 +719,7 @@ final class MetalTerminalRenderer {
                 encoder.endEncoding(); return rejected()
             }
             encoder.setVertexBuffer(instances,offset:0,index:0);encoder.setFragmentTexture(batch.texture,index:0)
-            encoder.drawPrimitives(type:.triangle,vertexStart:0,vertexCount:6,instanceCount:batch.instances.count)
+            encoder.drawPrimitives(type:.triangleStrip,vertexStart:0,vertexCount:4,instanceCount:batch.instances.count)
         }
         encoder.endEncoding()
         if intermediate != nil && !effects.encode(command,target:target,frame:frame) { return rejected() }

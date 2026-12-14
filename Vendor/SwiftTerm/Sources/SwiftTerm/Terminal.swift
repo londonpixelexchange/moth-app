@@ -1534,6 +1534,44 @@ open class Terminal {
         return true
     }
 
+    /// Adjacent spans separated by palette changes can share a single row
+    /// lookup and damage mark. Stop before a wrap or any other control so
+    /// the normal parser still owns all callbacks and partial sequences.
+    @inline(never)
+    func consumeColoredSpans(_ data: ArraySlice<UInt8>, from start: Int, firstEnd: Int)
+        -> (end: Int, lastCSI: FastCSI)? {
+        guard charset == nil, readingBuffer.pointee.putbackBuffer.isEmpty,
+              let row = buffer.ordinaryRunContext(),
+              firstEnd-start < row.availableColumns else { return nil }
+        var end = firstEnd, column = row.column + (firstEnd-start)
+        var last: FastCSI?
+        while column < row.cols, end < data.endIndex, data[end] == 0x1b,
+              let command = EscapeSequenceParser.decodeFastCSI(data, from:end),
+              // Extended colour parameters retain the ordinary SGR parser.
+              command.kind != 38, command.kind != 48, command.kind != 138, command.kind != 148,
+              let paint = command.applyingColor(to:curAttr) {
+            var next = command.end
+            let limit = min(data.endIndex, next + row.cols-column)
+            while next < limit, data[next] >= 32, data[next] < 127 { next += 1 }
+            let length = next-command.end
+            guard length > 0, next == data.endIndex || data[next] < 32 || data[next] >= 127 else { break }
+            if last == nil {
+                row.line.writeASCII(data[start..<firstEnd], at:row.column, attribute:curAttr)
+            }
+            row.line.writeASCII(data[command.end..<next], at:column, attribute:paint)
+            curAttr = paint
+            column += length
+            end = next
+            last = command
+        }
+        guard let last else { return nil }
+        let buffer = self.buffer
+        buffer.x = column
+        buffer.lastBufferStorage = (row.lineIndex,column-1,row.cols,row.rows)
+        updateRange(borrowing:buffer,buffer.y)
+        return (end,last)
+    }
+
     /// The parser has checked the entire span already. Keep the ordinary path
     /// whenever it must finish UTF-8 bytes or apply a designated character set.
     func handleASCII(_ data: ArraySlice<UInt8>) {
@@ -1670,47 +1708,21 @@ open class Terminal {
                         let lastx = last.x >= cols ? cols-1 : last.x
                         var cd = existingLine [lastx]
 
-                        // Attempt the combination
-                        let newStr = String ([getCharacter (for: cd), Character(firstScalar)])
-
-                        // If the resulting string is 1 grapheme cluster, then it combined properly
-                        if newStr.count == 1 {
-                            if let newCh = newStr.first {
-                                let oldSize = cd.width
-                                let isVs16 = firstScalar.value == 0xFE0F
-                                let isVs15 = firstScalar.value == 0xFE0E
-                                let needsEmojiVariationCheck = isVs16 || isVs15
-                                if needsEmojiVariationCheck {
-                                    let baseScalar = getCharacter(for: cd).unicodeScalars.last
-                                    if baseScalar == nil || !UnicodeUtil.isEmojiVs16Base(rune: baseScalar!) {
-                                        continue
-                                    }
-                                }
-                                if isVs16 {
-                                    if oldSize != 2 && lastx + 1 < cols {
-                                        updateCharData(&cd, char: newCh, size: 2)
-                                        let nextX = lastx + 1
-                                        let empty = makeCharData (attribute: cd.attribute, code: 0, size: 0)
-                                        existingLine [nextX] = empty
-                                        buffer.x += 1
-                                    } else {
-                                        updateCharData(&cd, char: newCh, size: Int32(oldSize))
-                                    }
-                                } else if isVs15 {
-                                    updateCharData(&cd, char: newCh, size: 1)
-                                    if oldSize == 2 && buffer.x > 0 {
-                                        buffer.x -= 1
-                                    }
-                                } else {
-                                    updateCharData(&cd, char: newCh, size: Int32 (cd.width))
-                                    if cd.width != oldSize {
-                                        buffer.x += 1
-                                    }
-                                }
-                                existingLine [lastx] = cd
-                                updateRange(borrowing: buffer, last.y)
-                                continue
+                        if let combined = combinedCode(base:cd.code, scalar:firstScalar) {
+                            let oldSize = cd.width
+                            if firstScalar.value == 0xFE0F && oldSize != 2 && lastx + 1 < cols {
+                                updateCharData(&cd, code:combined, size:2)
+                                existingLine[lastx + 1] = makeCharData(attribute:cd.attribute, code:0, size:0)
+                                buffer.x += 1
+                            } else if firstScalar.value == 0xFE0E {
+                                updateCharData(&cd, code:combined, size:1)
+                                if oldSize == 2 && buffer.x > 0 { buffer.x -= 1 }
+                            } else {
+                                updateCharData(&cd, code:combined, size:Int32(oldSize))
                             }
+                            existingLine[lastx] = cd
+                            updateRange(borrowing:buffer, last.y)
+                            continue
                         }
                     }
                 }
@@ -1728,6 +1740,20 @@ open class Terminal {
         }
         updateRange(borrowing: buffer, buffer.y)
         readingBuffer.pointee.done ()
+    }
+
+    private func combinedCode(base: Int32, scalar: UnicodeScalar) -> Int32? {
+        if let hit = scalarPrintCache.composition(base:base, scalar:scalar.value) { return hit }
+        let previous = character(for:base)
+        if scalar.value == 0xFE0E || scalar.value == 0xFE0F {
+            guard let tail = previous.unicodeScalars.last, UnicodeUtil.isEmojiVs16Base(rune:tail) else { return nil }
+        }
+        var text = String(previous)
+        text.unicodeScalars.append(scalar)
+        guard text.count == 1, let combined = text.first else { return nil }
+        let result = code(for:combined)
+        scalarPrintCache.remember(base:base, scalar:scalar.value, result:result)
+        return result
     }
 
     private func code (for char: Character) -> Int32
@@ -5560,6 +5586,7 @@ open class Terminal {
             buffer.clearImagesFromLine(at: bottomRow)
             bottomLine.renderMode = .single
         } else if buffer.scrollTop == 0 {
+            if buffer.hasScrollback { buffer.lines[topRow].compactForHistory() }
             // Determine whether the buffer is going to be trimmed after insertion.
             let willBufferBeTrimmed = buffer.lines.isFull
 
@@ -5929,7 +5956,8 @@ open class Terminal {
 
     private func snapshotBuffer (_ source: Buffer, detached: Bool = false) -> Buffer
     {
-        let copy = Buffer(cols: source.cols, rows: source.rows, tabStopWidth: tabStopWidth, scrollback: source.scrollback)
+        let copy = Buffer(cols: source.cols, rows: source.rows, tabStopWidth: tabStopWidth, scrollback: source.scrollback,
+                          snapshotOf:source, detached:detached)
         copy.reflowEnabled = source.reflowEnabled
         copy.xDisp = source.xDisp
         copy.yDisp = source.yDisp
@@ -5953,7 +5981,6 @@ open class Terminal {
         copy.savedCharset = source.savedCharset
         copy.scrollback = source.scrollback
 
-        copy.copyLinesForSnapshot(from:source, detached:detached)
         copy.lastBufferStorage = source.lastBufferStorage
         return copy
     }

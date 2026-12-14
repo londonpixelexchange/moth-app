@@ -1178,3 +1178,4 @@
 "● Recording macro · Stop from the Macros menu" = "● Probíhá záznam makra · Zastavte ho v nabídce Makra";
 "Drag selected terminal text into Finder to create a text clipping." = "Přetažením vybraného textu z terminálu do Finderu vytvoříte textový výstřižek.";
 "Holding Command over a tab no longer changes the pointer to a text cursor." = "Když je ukazatel nad kartou, podržením klávesy Command se už nezmění na textový kurzor.";
+"Moth uses less memory for scrollback and redraws less often when the cursor moves or logs scroll." = "Moth používá méně paměti pro historii výstupu a při pohybu kurzoru nebo posouvání výpisů méně často překresluje obrazovku.";

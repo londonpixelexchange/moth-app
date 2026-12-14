@@ -216,9 +216,75 @@ class CircularList<T> {
     }
 }
 
+// Rows retain only the change log, never the ring or its frozen cells.
+final class SnapshotChanges {
+    var indices: [Int] = []
+    var valid = true
+    var discard: (() -> Void)?
+
+    func record(_ index: Int) {
+        guard discard != nil else { return }
+        indices.append(index)
+        // Bound stale cell storage when synchronized output stops and a
+        // long stream recycles the entire history without another frame.
+        if indices.count >= 512 { discard?(); invalidate() }
+    }
+
+    func invalidate() {
+        valid = false
+        discard = nil
+        indices = []
+    }
+}
+
 internal class CircularBufferLineList {
-    private var array: [BufferLine?]
+    private var array: [BufferLine?] {
+        // Replacing or rearranging slots invalidates physical row indices.
+        didSet { frozenRows = nil }
+    }
+    private final class FrozenRows {
+        let changes = SnapshotChanges()
+        var rows: [BufferLine?]
+        init(capacity: Int) {
+            rows = Array(repeating:nil, count:capacity)
+            changes.discard = { [weak self] in self?.rows = [] }
+        }
+        deinit { changes.discard = nil }
+    }
+    private var frozenRows: FrozenRows?
+
+    // Each live row reports its first mutation since the last frame. Reusing
+    // the array is cheap once the previous display buffer has been released.
+    // Swift copy-on-write also protects frames retained by a reader.
+    private func synchronizedRows() -> [BufferLine?] {
+        if let frozen = frozenRows, frozen.changes.valid {
+            for index in frozen.changes.indices {
+                frozen.rows[index] = array[index]?.snapshot(tracking:frozen.changes, at:index)
+            }
+            frozen.changes.indices.removeAll(keepingCapacity:true)
+            return frozen.rows
+        }
+        let frozen = FrozenRows(capacity:array.count)
+        for offset in 0..<_count {
+            let index = getCyclicIndex(offset)
+            frozen.rows[index] = array[index]?.snapshot(tracking:frozen.changes, at:index)
+        }
+        frozenRows = frozen
+        return frozen.rows
+    }
     private var startIndex: Int
+
+    init(snapshotOf source: CircularBufferLineList, detached: Bool) {
+        maxLength = source.maxLength
+        startIndex = source.startIndex
+        _count = source._count
+        if !detached && source._count >= 256 {
+            array = source.synchronizedRows()
+        } else {
+            array = Array(repeating:nil, count:source.maxLength)
+            copySnapshot(from:source, detached:detached)
+        }
+    }
 
     func copySnapshot(from source: CircularBufferLineList, detached: Bool = false) {
         // Empty buffers can retain their backing capacity after a resize.
@@ -246,6 +312,7 @@ internal class CircularBufferLineList {
                     array.append (nil)
                 }
             }
+            if _count != newValue { frozenRows = nil }
             _count = newValue
         }
     }
@@ -282,7 +349,22 @@ internal class CircularBufferLineList {
     var makeEmpty: ((_ idx: Int) -> BufferLine)? = nil
 
     /// Called when a line is about to be recycled, with true if the line had images
-    var onLineRecycled: ((_ hadImages: Bool) -> Void)? = nil
+    var onLineRecycled: ((_ hadImages: Bool) -> Void)? {
+        didSet { tracksImagesOnly = false }
+    }
+    private var tracksImagesOnly = false
+
+    /// The buffer only counts images. Other observers still receive every
+    /// recycle, including image-free rows in a batch.
+    func trackRecycledImages(_ decrement: @escaping () -> Void) {
+        onLineRecycled = { if $0 { decrement() } }
+        tracksImagesOnly = true
+    }
+
+    private func notifyImageFreeRecycles(_ count: Int) {
+        guard !tracksImagesOnly, onLineRecycled != nil else { return }
+        for _ in 0..<count { onLineRecycled?(false) }
+    }
 
     /// Called when a line is pushed, with true if the line has images
     var onLinePushed: ((_ hasImages: Bool) -> Void)? = nil
@@ -325,14 +407,18 @@ internal class CircularBufferLineList {
     
     func push (_ value: BufferLine)
     {
-        array [getCyclicIndex(count)] = value
+        // An append to unused space preserves every earlier physical slot.
+        let growing = count < array.count ? frozenRows : nil
+        let index = getCyclicIndex(count)
+        array[index] = value
         if count == array.count {
-            startIndex = startIndex + 1
-            if startIndex == array.count {
-                startIndex = 0
-            }
+            startIndex = (startIndex + 1) % array.count
         } else {
-            count = count + 1
+            count += 1
+            if let growing {
+                growing.changes.record(index)
+                frozenRows = growing
+            }
         }
         onLinePushed?(value.images != nil)
     }
@@ -343,14 +429,12 @@ internal class CircularBufferLineList {
             print ("can only recycle when the buffer is full")
             abort ()
         }
-        let index = getCyclicIndex(count)
-        startIndex += 1
-        startIndex = startIndex % maxLength
-        let hadImages = array[index]?.images != nil
-        array[index]?.clear(with: attribute)
-        array[index]?.isWrapped = isWrapped
-        onLineRecycled?(hadImages)
-        //array [index] = makeEmpty! (-1)
+        let line = array[getCyclicIndex(count)]
+        startIndex = (startIndex + 1) % maxLength
+        let hadImages = line?.images != nil
+        line?.clear(with:attribute)
+        if isWrapped { line?.isWrapped = true }
+        if hadImages || !tracksImagesOnly { onLineRecycled?(hadImages) }
     }
 
     /// Steady-state full-width output with no image-bearing rows. Borrow the
@@ -385,7 +469,7 @@ internal class CircularBufferLineList {
             }
         }
         startIndex = head
-        for _ in 0..<consumed { onLineRecycled?(false) }
+        notifyImageFreeRecycles(consumed)
         return (position,consumed,lastColumn)
     }
     
@@ -439,7 +523,7 @@ internal class CircularBufferLineList {
             }
         }
         startIndex = head
-        for _ in 0..<consumed { onLineRecycled?(false) }
+        notifyImageFreeRecycles(consumed)
         return (position,consumed,lastColumn)
     }
 
@@ -467,7 +551,7 @@ internal class CircularBufferLineList {
             }
         }
         startIndex = head
-        for _ in 0..<consumed { onLineRecycled?(false) }
+        notifyImageFreeRecycles(consumed)
         return (position,consumed,columns,lastColumn)
     }
 
