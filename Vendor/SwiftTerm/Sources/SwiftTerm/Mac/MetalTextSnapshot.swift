@@ -81,17 +81,28 @@ struct MetalTextSnapshot {
             }
             let count = units.count-start
             guard count > 0,units.count <= utf16Count else { return nil }
-            columns.append(contentsOf:repeatElement(cell.column,count:count))
-            widths.append(contentsOf:repeatElement(cell.width,count:count))
+            if count == 1 {
+                columns.append(cell.column)
+                widths.append(cell.width)
+            } else {
+                columns.append(contentsOf:repeatElement(cell.column,count:count))
+                widths.append(contentsOf:repeatElement(cell.width,count:count))
+            }
         }
         guard units.count == utf16Count,currentStyle >= 0 else { return nil }
-        spans.append((currentStyle,NSRange(location:spanStart,length:units.count-spanStart)))
-        // Exactly one string and attributed context, without per-cell String
-        // or per-span NSAttributedString construction/append on main.
-        let text = NSMutableAttributedString(string:String(decoding:units,as:UTF16.self),attributes:styles[spans[0].style].attributes)
-        for span in spans.dropFirst() { text.setAttributes(styles[span.style].attributes,range:span.range) }
+        let string = String(decoding:units,as:UTF16.self)
+        let text: NSAttributedString
+        if spans.isEmpty {
+            // No style transition. Build the immutable shaping context directly.
+            text = NSAttributedString(string:string,attributes:styles[currentStyle].attributes)
+        } else {
+            let builder = NSMutableAttributedString(string:string,attributes:styles[spans[0].style].attributes)
+            for span in spans.dropFirst() { builder.setAttributes(styles[span.style].attributes,range:span.range) }
+            builder.setAttributes(styles[currentStyle].attributes,range:NSRange(location:spanStart,length:units.count-spanStart))
+            text = builder.copy() as! NSAttributedString
+        }
         return [ViewLineSegmentInput(column:first.column,characterCount:cells.count,
-                                     attributedString:text.copy() as! NSAttributedString,
+                                     attributedString:text,
                                      utf16Columns:columns,utf16Widths:widths,cellWidth:cellWidth)]
     }
 

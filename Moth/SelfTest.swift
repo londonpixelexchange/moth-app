@@ -221,6 +221,7 @@ enum SelfTest {
         checks["reorderedWords"] = query("height line").first == "typography.lineHeight"
         checks["exactKey"] = query("advanced.gpuAcceleration").first == "advanced.gpuAcceleration"
         checks["findCustomShaders"] = query("custom shader").contains("advanced.gpuAcceleration")
+        checks["findDesktopNotifications"] = query("osc 777").first == "bell.desktopNotifications"
         checks["alias"] = query("transparency").first == "window.opacity"
         checks["option"] = query("blink").first == "cursor.animation"
         checks["shortcut"] = query("split right").first == "keybindings.splitRight"
@@ -4285,6 +4286,64 @@ private final class DirectoryInheritanceChecks {
 }
 
 private enum TabOverflowChecks {
+    private static func checkBells(_ controller: TerminalWindowController, into checks: inout [String:Bool]) {
+        let bar = controller.tabBar, app = controller.application
+        let first = controller.workspaces[0], second = controller.workspaces[1]
+        func marked(_ ws: Workspace) -> Bool {
+            bar.buttons.first { $0.workspaceID == ws.id }?.button.image === TerminalTabItem.bellDot
+        }
+        SelfTest.focusForKeyboardTest(controller)
+        first.active.terminal.feed(text:"\u{7}")
+        checks["visibleTabBellDoesNotMarkTab"] = !marked(first) && !first.hasPendingBell
+        let pane = second.active!
+        var config = controller.config
+        config.bell.badge = false
+        config.bell.desktopNotifications = true
+        pane.apply(config)
+        var received: [UUID] = []
+        let handler = second.notification
+        second.notification = { id, title, body in
+            if title == "Build" && body == "Done" { received.append(id) }
+        }
+        let message = "\u{1b}]777;notify;Build;Done\u{7}"
+        pane.terminal.replayingSession = true
+        pane.terminal.feed(text:"\u{7}" + message)
+        pane.terminal.replayingSession = false
+        checks["replayingBackgroundOutputDoesNotAlert"] = !marked(second) && received.isEmpty
+        pane.terminal.feed(text:message)
+        checks["backgroundNotificationUsesSendingPane"] = pane.window == nil && received == [pane.id] && !marked(second)
+        second.notification = handler
+        let item = bar.buttons[1], width = item.preferredWidth
+        pane.terminal.feed(text:"\u{7}\u{7}")
+        checks["backgroundBellsMarkOnlySourceWithoutDockBadge"] = marked(second) && !marked(first)
+            && bar.buttons[1] === item && item.preferredWidth == width && bar.allTabsMenu().items[1].image != nil
+        let other = TerminalWindowController(application:app)
+        app.windows.append(other); other.showWindow(nil); SelfTest.focusForKeyboardTest(other)
+        first.active.terminal.feed(text:"\u{7}")
+        checks["nonKeyWindowMarksSelectedTab"] = marked(first) && marked(second)
+        controller.selectTab(at:1)
+        checks["selectingTabWithoutActivatingWindowKeepsBell"] = marked(first) && marked(second)
+        SelfTest.focusForKeyboardTest(controller)
+        checks["activatingWindowClearsOnlyVisibleTab"] = marked(first) && !marked(second)
+        let split = other.workspace, sender = split.active!
+        split.split(vertical:true,config:config)
+        split.toggleMaximizePane()
+        sender.apply(config)
+        split.notification = { id, _, _ in received.append(id) }
+        sender.terminal.feed(text:message)
+        checks["notificationFromHiddenSplitUsesSendingPane"] = sender.window == nil && received == [pane.id, sender.id]
+        TerminalNotifications.shared.focus(sender.id,in:app)
+        checks["notificationRevealsHiddenSplit"] = split.isPaneMaximized && split.active === sender
+            && sender.window === other.window && other.window?.firstResponder === sender.terminal
+        other.stop(); other.window?.close()
+        SelfTest.focusForKeyboardTest(controller)
+        _ = controller.moveTab(id:first.id,toInsertionIndex:2)
+        checks["bellFollowsTabAfterReorder"] = marked(first) && bar.buttons[1].hasPendingBell
+        _ = controller.moveTab(id:first.id,toInsertionIndex:0)
+        controller.selectTab(at:0)
+        checks["selectingTabClearsItsBell"] = !marked(first) && !first.hasPendingBell
+        pane.apply(controller.config)
+    }
     static func run(_ app: App) {
         var checks: [String:Bool] = [:]
         app.windows.forEach { $0.stop(); $0.window?.close() }
@@ -4313,6 +4372,7 @@ private enum TabOverflowChecks {
         checks["overflowControlsAppearOnlyWhenNeeded"] = !bar.overflowButton.isHidden && !bar.previousButton.isHidden && !bar.nextButton.isHidden
         controller.selectTab(at:0); layout()
         checks["selectingFirstTabRevealsBeginning"] = selectedVisible() && bar.scrollView.contentView.bounds.minX < 0.5 && !bar.previousButton.isEnabled && bar.nextButton.isEnabled
+        checkBells(controller, into:&checks); layout()
         app.lastTerminalWindow = controller; app.buildMenu()
         let command9 = NSEvent.keyEvent(with:.keyDown,location:.zero,modifierFlags:.command,timestamp:0,windowNumber:controller.window!.windowNumber,context:nil,characters:"9",charactersIgnoringModifiers:"9",isARepeat:false,keyCode:25)!
         let selectedByKey = NSApp.mainMenu?.performKeyEquivalent(with:command9) == true; layout()
@@ -4373,6 +4433,10 @@ private enum TabOverflowChecks {
         let remainingPIDs = Set(controller.workspaces.flatMap(\.panes).map { $0.terminal.process.shellPid })
         checks["tabNavigationPreservesOriginalPTYProcesses"] = remainingPIDs.count == 11 && remainingPIDs.isSubset(of:originalPIDs)
         controller.selectTab(at:0); app.config.window.showStatusBar = true; app.applyAppearance(); layout()
+        controller.workspaces[2].active.title = "shell@host:~"
+        controller.refreshFooter()
+        controller.workspaces[2].active.terminal.feed(text:"\u{7}")
+        layout()
         let hover = bar.buttons[1].closeButton
         let entered = NSEvent.enterExitEvent(with:.mouseEntered,location:.zero,modifierFlags:[],timestamp:0,windowNumber:controller.window!.windowNumber,context:nil,eventNumber:1,trackingNumber:0,userData:nil)!
         hover.mouseEntered(with:entered)
@@ -6001,6 +6065,14 @@ private final class FeatureIntegrationChecks {
         let colorHits = terminal.gpuShapeCacheHits
         terminal.feed(text:"\r\u{1b}[32m"+recolored)
         checks["terminalMetalShapeTemplatesRepaintUniformColors"] = gpuMatchesReference(terminal,label:"shape-recolor") && terminal.gpuShapeCacheHits > colorHits
+
+        terminal.getTerminal().resetFromHost()
+        let styled = "ffi -> != 界 e\u{301} 🦋\u{1b}[0m plain\u{1b}[K"
+        terminal.feed(text:"\u{1b}[4;31;44m"+styled)
+        _ = terminal.gpuFrameImage()
+        let splitHits = terminal.gpuShapeCacheHits
+        terminal.feed(text:"\r\u{1b}[4;32;45m"+styled)
+        checks["terminalMetalShapeTemplatesRepaintStyledUnicode"] = gpuMatchesReference(terminal,label:"shape-styled-recolor") && terminal.gpuShapeCacheHits > splitHits
 
         terminal.getTerminal().resetFromHost()
         terminal.feed(text:"Arabic: العربية لا لأ نَمُوذَج\r\nHebrew: שלום עולם abc\r\nIndic: नमस्ते कक्षा क्षि\r\nPairs: AV To fi ffi -> != ===\r\nEmoji: 🦋 👩‍💻 🧑🏽‍🚀 ❤️ ☀︎ e\u{301}")

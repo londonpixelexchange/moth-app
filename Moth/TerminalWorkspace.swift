@@ -499,9 +499,7 @@ class ShellView: LocalProcessTerminalView {
     var allowsDesktopNotifications = false
     override func notify(source: Terminal,title: String,body: String) {
         guard !replayingSession, !readOnly, allowsDesktopNotifications else { return }
-        if let notificationHandler { notificationHandler(title,body); return }
-        guard let owner = contextOwner else { return }
-        TerminalNotifications.shared.deliver(title:title,body:body,pane:owner.2.id,application:owner.0.application)
+        notificationHandler?(title,body)
     }
     override func bell(source: Terminal) { if !replayingSession { onBell?() } }
 
@@ -571,7 +569,8 @@ final class Pane: NSView, LocalProcessTerminalViewDelegate {
     var title = "Shell"
     var ended = false
     var onFocus: (() -> Void)?
-    var onBell: (() -> Void)?
+    var onBell: ((Pane, Bool) -> Void)?
+    var hasPendingBell = false
     var onClose: (() -> Void)?
     var onExit: (() -> Void)?
     private var stopping = false
@@ -615,7 +614,7 @@ final class Pane: NSView, LocalProcessTerminalViewDelegate {
     private func ringBell() {
         guard Thread.isMainThread else { DispatchQueue.main.async { [weak self] in self?.ringBell() }; return }
         guard bellConfig.mode != "off" else { return }
-        if bellConfig.badge { onBell?() }
+        onBell?(self, bellConfig.badge)
         guard CACurrentMediaTime()-lastBell >= 0.2 else { return }
         lastBell = CACurrentMediaTime()
         if ["sound","both"].contains(bellConfig.mode) {
@@ -952,8 +951,19 @@ final class Workspace {
     static let maximumPanes = 9
     let id = UUID()
     let root = NSView()
-    var panes: [Pane] = []
-    var active: Pane!
+    // Terminal titles and dimensions also trigger changed, but neither is
+    // part of the recovery manifest.
+    var recoveryChanged: (() -> Void)?
+    var panes: [Pane] = [] {
+        didSet {
+            recoveryChanged?()
+            // A split can move between tabs without either tab changing title.
+            if oldValue.contains(where: \.hasPendingBell) || hasPendingBell { pendingBellChanged?(self) }
+        }
+    }
+    var active: Pane! {
+        didSet { if active !== oldValue { recoveryChanged?() } }
+    }
     private(set) var broadcastingInput = false
     var inputPanes: [Pane] { orderedPanes.filter { !$0.ended && !$0.terminal.readOnly && !$0.terminal.sessionEnded && $0.terminal.process.running && !$0.terminal.replayingSession } }
     func setBroadcastingInput(_ enabled: Bool) {
@@ -966,6 +976,9 @@ final class Workspace {
     }
     var changed: (() -> Void)?
     var bell: (() -> Void)?
+    var pendingBellChanged: ((Workspace) -> Void)?
+    var hasPendingBell: Bool { panes.contains(where: \.hasPendingBell) }
+    var notification: ((UUID, String, String) -> Void)?
     var closeRequested: ((Pane) -> Void)?
     var sessionEnded: ((Pane) -> Void)?
     private let startProcesses: Bool
@@ -1103,9 +1116,23 @@ final class Workspace {
             for target in self.inputPanes where target !== pane { target.terminal.sendPaneText(text,submit:submit) }
         }
         pane.onFocus = { [weak self, weak pane] in guard let self, let pane else { return }; self.active = pane; self.highlight(); self.changed?() }
-        pane.onBell = { [weak self] in self?.bell?() }
+        pane.onBell = { [weak self] pane, badge in
+            guard let self else { return }
+            if badge { self.bell?() }
+            guard !pane.hasPendingBell else { return }
+            pane.hasPendingBell = true
+            self.pendingBellChanged?(self)
+        }
+        // Background tabs and splits hidden by a maximised pane have no window.
+        pane.terminal.notificationHandler = { [weak self, id = pane.id] title, body in
+            self?.notification?(id, title, body)
+        }
         pane.onClose = { [weak self, weak pane] in guard let pane else { return }; self?.closeRequested?(pane) }
-        pane.onExit = { [weak self,weak pane] in guard let pane else { return }; self?.sessionEnded?(pane) }
+        pane.onExit = { [weak self,weak pane] in
+            guard let pane else { return }
+            self?.recoveryChanged?()
+            self?.sessionEnded?(pane)
+        }
         pane.changed = { [weak self] in self?.highlight(); self?.changed?() }
     }
     func mount(_ view: NSView, in host: NSView) {

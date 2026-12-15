@@ -683,12 +683,22 @@ public class EscapeSequenceParser {
         return count == 0 ? nil : (value,index)
     }
 
+    // The caller already checked ESC. Complete row batches only need the
+    // end of a reset and can skip the general parameter decoder.
+    @inline(__always)
+    static func sgrResetEnd(_ data: ArraySlice<UInt8>,from start: Int) -> Int? {
+        let p = start+2
+        guard p < data.endIndex,data[start+1] == 0x5b else { return nil }
+        if data[p] == 0x6d { return p+1 }
+        if data[p] == 0x30,p+1 < data.endIndex,data[p+1] == 0x6d { return p+2 }
+        return nil
+    }
+
     @inline(never)
     static func decodeFastCSI(_ data: ArraySlice<UInt8>,from start: Int) -> FastCSI? {
         let end = data.endIndex,p = start+2
         guard p < end,data[start+1] == 0x5b else { return nil }
-        if data[p] == 0x6d { return FastCSI(end:p+1,kind:0,first:0,second:0,third:0) }
-        if data[p] == 0x30,p+1 < end,data[p+1] == 0x6d { return FastCSI(end:p+2,kind:0,first:0,second:0,third:0) }
+        if let reset = sgrResetEnd(data,from:start) { return FastCSI(end:reset,kind:0,first:0,second:0,third:0) }
         let extended = p+4 < end && (data[p] == 0x33 || data[p] == 0x34) && data[p+1] == 0x38
             && data[p+2] == 0x3b && data[p+4] == 0x3b
         if !extended {

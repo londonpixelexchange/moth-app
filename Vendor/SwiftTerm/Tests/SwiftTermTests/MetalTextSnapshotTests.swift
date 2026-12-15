@@ -65,6 +65,22 @@ struct MetalTextSnapshotTests {
         }
     }
 
+    @Test(arguments:["ordinary", "a\u{1b}[31mb\u{1b}[0mc", "界🦋e\u{301}"])
+    func completeRowsHonorExactBudgetAndOwnImmutableInputs(text: String) throws {
+        let terminal = view(text),model = terminal.getTerminal()
+        let packet = try snapshot(terminal)
+        let buffer = model.displayBuffer,row = buffer.yDisp,line = buffer.lines[row]
+        guard case .text(let exact) = terminal.captureMetalTextRow(row:row,line:line,cols:buffer.cols,maximumBytes:packet.estimatedBytes)
+        else { Issue.record("Exact row budget must fit"); return }
+        let inputs = try #require(exact.makeInputs())
+        compare(inputs,terminal.buildAttributedString(row:row,line:line,cols:buffer.cols))
+        guard case .rejected = terminal.captureMetalTextRow(row:row,line:line,cols:buffer.cols,maximumBytes:packet.estimatedBytes-1)
+        else { Issue.record("The final cell must fit the row budget"); return }
+        let original = inputs.map { $0.attributedString.string }
+        terminal.feed(text:"\r\u{1b}[2Knew")
+        #expect(inputs.map { $0.attributedString.string } == original)
+    }
+
     @Test(arguments:[false,true]) func byteSpansPreserveSelectionsAcrossPrefixAndBlankTail(decorated: Bool) throws {
         let terminal = view(""),model = terminal.getTerminal()
         model.resize(cols:96,rows:4)

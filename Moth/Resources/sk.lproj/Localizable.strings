@@ -1181,3 +1181,7 @@
 "Moth uses less memory for scrollback and redraws less often when the cursor moves or logs scroll." = "Moth používa menej pamäte na históriu výstupu a pri pohybe kurzora alebo posúvaní výpisov menej často prekresľuje obrazovku.";
 "Selected text now uses native macOS drag previews." = "Pri presúvaní vybraného textu sa teraz zobrazuje natívny náhľad systému macOS.";
 "Programs can now request Bluetooth access without macOS terminating them because of a missing privacy description." = "Programy teraz môžu požiadať o prístup k Bluetooth bez toho, aby ich macOS ukončil pre chýbajúci opis účelu prístupu.";
+"An orange dot marks tabs that ring the bell in the background. Viewing the tab clears the dot." = "Oranžová bodka označuje taby, v ktorých na pozadí zaznel zvonček. Keď tab zobrazíte, bodka zmizne.";
+"Scrolling and Unicode output use less processing time, and session recovery uses less memory." = "Posúvanie a zobrazovanie textu v kódovaní Unicode vyžadujú menej času procesora a obnovenie relácie využíva menej pamäte.";
+"Desktop notifications now work in background tabs and in panes hidden behind a maximised pane. Clicking a notification opens the sending pane." = "Hlásenia na plochu teraz fungujú aj v taboch na pozadí a v paneloch skrytých za maximalizovaným panelom. Kliknutím na hlásenie otvoríte panel, ktorý ho odoslal.";
+"Bell in background tab" = "Zvonček v tabe na pozadí";

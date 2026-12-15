@@ -19,6 +19,93 @@ struct OutputDisplaySchedulingTests {
         #expect(TerminalView.outputDisplayInterval(maximumFramesPerSecond:-1) == 16_666_666)
     }
 
+    @Test func timerJitterDoesNotAccumulateOrTriggerCatchUpFrames() {
+        let interval = TerminalView.outputDisplayInterval(maximumFramesPerSecond:120)
+        var last: UInt64 = 0
+        for frame in 1...120 {
+            let target = last + interval
+            let now = target + 1_000_000
+            last = TerminalView.outputRefreshTime(now:now, target:target, interval:interval)
+            #expect(last == UInt64(frame)*interval)
+            #expect(last + interval > now)
+        }
+        let target = last + interval, delayed = target + interval/4 + 1
+        #expect(TerminalView.outputRefreshTime(now:delayed, target:target, interval:interval) == delayed)
+        #expect(TerminalView.outputRefreshTime(now:last, target:target, interval:interval) == last)
+        #expect(TerminalView.outputRefreshTime(now:delayed, target:nil, interval:interval) == delayed)
+    }
+
+    @Test func keyboardSendArmsOneShortLivedEchoOnlyWhenIdle() throws {
+        let view = TerminalView(frame:CGRect(x:0,y:0,width:600,height:200))
+        view.coalesceOutputCallbacks = true
+        view.updateDisplay()
+        view.lastDisplayUpdateNanoseconds = 0
+        view.send(txt:"a")
+        #expect(view.keyboardInputTime == nil)
+        let key = try #require(NSEvent.keyEvent(with:.keyDown, location:.zero, modifierFlags:.control,
+            timestamp:0, windowNumber:0, context:nil, characters:"a", charactersIgnoringModifiers:"a",
+            isARepeat:false, keyCode:0))
+        view.keyDown(with:key)
+        let input = try #require(view.keyboardInputTime)
+        #expect(view.consumeKeyboardEcho(now:input+1_000_000))
+        #expect(!view.consumeKeyboardEcho(now:input+2_000_000))
+        view.keyDown(with:key)
+        let second = try #require(view.keyboardInputTime)
+        #expect(!view.consumeKeyboardEcho(now:second+50_000_001))
+        view.feed(text:"output")
+        view.keyDown(with:key)
+        #expect(view.keyboardInputTime == nil)
+    }
+
+    @Test func keyboardEchoLeavesBulkOutputOverlaysAndSynchronizedFramesToAppKit() {
+        let view = TerminalView(frame:CGRect(x:0,y:0,width:600,height:200))
+        view.coalesceOutputCallbacks = true
+        view.keyboardInputTime = 100
+        view.queuePendingDisplay(bulkOutput:true)
+        #expect(view.keyboardInputTime == nil)
+        view.commandActive = true
+        view.keyboardInputTime = 100
+        #expect(!view.consumeKeyboardEcho(now:200))
+        view.commandActive = false
+        view.selection.active = true
+        view.keyboardInputTime = 100
+        #expect(!view.consumeKeyboardEcho(now:200))
+        view.selection.active = false
+        view.feed(text:"\u{1b}[?2026hbuffered")
+        view.keyboardInputTime = 100
+        #expect(!view.consumeKeyboardEcho(now:200))
+        view.feed(text:"\u{1b}[?2026l")
+        view.keyboardInputTime = 100
+        #expect(view.consumeKeyboardEcho(now:200))
+        #expect(!view.submitKeyboardEcho())
+        #expect(view.metalRenderController == nil)
+        view.keyboardInputTime = 100
+        view.invalidateRendererVisibility()
+        #expect(view.keyboardInputTime == nil)
+    }
+
+    @Test func keyboardEchoSubmitsOnceAndFallsBackWhenDeclined() {
+        let view = EchoAdmissionView(frame:CGRect(x:0,y:0,width:600,height:200))
+        view.coalesceOutputCallbacks = true
+        view.updateDisplay()
+        let observer = DisplayObserver()
+        view.terminalDelegate = observer
+        view.notifyUpdateChanges = true
+        for accept in [true,false] {
+            view.accept = accept
+            view.lastDisplayUpdateNanoseconds = 0
+            view.feed(text:"x")
+            view.keyboardInputTime = DispatchTime.now().uptimeNanoseconds
+            view.updateDisplay()
+            #expect(view.invalidationsAfterAdmission == (accept ? 0 : 1))
+            #expect(!view.pendingDisplay && view.keyboardInputTime == nil)
+            #expect(view.getTerminal().getUpdateRange() == nil)
+        }
+        #expect(view.submissions == 2)
+        #expect(observer.updates == 2)
+        #expect(observer.contents.last?.hasPrefix("xx") == true)
+    }
+
     @Test func fastDisplayDoesNotWaitForASixtyHzInterval() async {
         let view = TerminalView(frame:CGRect(x:0,y:0,width:600,height:200))
         await mainQueueTurn()
@@ -50,6 +137,21 @@ struct OutputDisplaySchedulingTests {
         await mainQueueTurn()
         #expect(delegate.updates == 2)
         #expect(delegate.contents.last?.hasPrefix("abcd") == true)
+    }
+}
+
+private final class EchoAdmissionView: TerminalView {
+    var accept = false
+    var submissions = 0
+    var invalidationsAfterAdmission = 0
+    override func submitKeyboardEcho() -> Bool {
+        submissions += 1
+        invalidationsAfterAdmission = 0
+        return accept
+    }
+    override func setNeedsDisplay(_ invalidRect: NSRect) {
+        invalidationsAfterAdmission += 1
+        super.setNeedsDisplay(invalidRect)
     }
 }
 

@@ -365,11 +365,14 @@ final class MetalRenderController {
             submittedVersion = version
         }
         let geometry = frame.geometry
-        CATransaction.begin();CATransaction.setDisableActions(true)
-        layer.frame = geometry.surface
-        layer.contentsScale = geometry.scale
-        layer.drawableSize = CGSize(width:geometry.surfaceWidth,height:geometry.surfaceHeight)
-        CATransaction.commit()
+        let size = CGSize(width:geometry.surfaceWidth,height:geometry.surfaceHeight)
+        if layer.frame != geometry.surface || layer.contentsScale != geometry.scale || layer.drawableSize != size {
+            CATransaction.begin();CATransaction.setDisableActions(true)
+            layer.frame = geometry.surface
+            layer.contentsScale = geometry.scale
+            layer.drawableSize = size
+            CATransaction.commit()
+        }
         let request = Request(frame:frame,capture:captureImage,offscreen:offscreen)
         if captureImage {
             resultLock.lock();capturedImage = nil;resultLock.unlock()

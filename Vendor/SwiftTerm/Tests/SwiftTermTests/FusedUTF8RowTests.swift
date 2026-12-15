@@ -32,6 +32,21 @@ struct FusedUTF8RowTests {
         }
     }
 
+    @Test func ordinaryWideBlocksMatchScalarProperties() {
+        var cache = UnicodeScalarPrintCache()
+        for range in [0x3041...0x3096, 0x30a1...0x30fa, 0x4e00...0x9fff, 0xac00...0xd7a3] {
+            for value in range {
+                let scalar = UnicodeScalar(value)!
+                let info = cache.info(for:scalar)
+                let decoded = Array(String(scalar).utf8).withUnsafeBufferPointer {
+                    OrdinaryUTF8Decoder.scalar($0,at:0,cache:&cache,allowCombining:true)
+                }
+                #expect(!info.shouldTryCombine && info.width == 2)
+                #expect(decoded?.code == Int32(value) && decoded?.width == info.width && decoded?.bytes == 3)
+            }
+        }
+    }
+
     @Test func ordinaryUTF8ValidationSurvivesVariedScalarsAndTails() {
         var cache = UnicodeScalarPrintCache()
         let values = [UInt32(0x80),0x3bb,0x754c,0xe9,0x2192,0x1f98b,0x10ffff]

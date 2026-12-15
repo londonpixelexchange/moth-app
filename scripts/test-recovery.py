@@ -148,6 +148,36 @@ with tempfile.TemporaryDirectory(prefix='moth-recovery-', dir='/tmp') as directo
                 if key not in info: continue
                 try: os.kill(info[key],signal.SIGKILL)
                 except ProcessLookupError: pass
+with tempfile.TemporaryDirectory(prefix='moth-recovery-hangup-',dir='/tmp') as directory:
+    root = Path(directory)
+    path = root/'pty'
+    # The shell needs its controlling terminal during hangup to finish job
+    # control. Simulate a short exit handler and use the app's stop handshake.
+    script = """import os, signal, sys, time
+from pathlib import Path
+root = Path(sys.argv[1])
+def hangup(signum, frame):
+    time.sleep(.02)
+    # The foreground group can still be reported after PTY disconnection.
+    if os.tcgetpgrp(0) == os.getpgrp() and os.write(1, b'exit') == 4:
+        (root/'finished').touch()
+    os._exit(0)
+signal.signal(signal.SIGHUP, hangup)
+(root/'ready').touch()
+signal.pause()
+"""
+    helper = subprocess.Popen([str(APP),'--session-broker',str(path),'24','80',sys.executable,'-c',script,str(root)],
+                              stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+    try:
+        wait_path(root/'ready')
+        with socket.socket(socket.AF_UNIX) as stop:
+            stop.connect(str(path))
+            send(stop,'T')
+        helper.wait(timeout=3)
+        checks['explicitStopPreservesTerminalDuringShellHangup'] = (root/'finished').exists()
+    finally:
+        if helper.poll() is None: helper.kill(); helper.wait()
+
 with tempfile.TemporaryDirectory(prefix='moth-recovery-exit-',dir='/tmp') as directory:
     path = Path(directory)/'pty'
     helper = subprocess.Popen([str(APP),'--session-broker',str(path),'24','80','/bin/sh','-c',"printf 'FINAL_OUTPUT\\n'; sleep 0.2; exit 7"],stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
@@ -159,9 +189,85 @@ with tempfile.TemporaryDirectory(prefix='moth-recovery-exit-',dir='/tmp') as dir
         sock.close(); helper.wait(timeout=3)
     finally:
         if helper.poll() is None: helper.kill(); helper.wait()
+with tempfile.TemporaryDirectory(prefix='moth-recovery-history-',dir='/tmp') as directory:
+    path = Path(directory)/'pty'
+    script = """import os,tty
+tty.setraw(0)
+os.write(1,b'READY')
+for block in (bytes(range(256))*256, os.urandom(65536), b'Z'*65536):
+    os.read(0,1)
+    for _ in range(32):
+        view = memoryview(block)
+        while view:
+            view = view[os.write(1,view):]
+os.read(0,1)
+os.write(1,b'!')
+os.read(0,1)
+"""
+    helper = subprocess.Popen([str(APP),'--session-broker',str(path),'24','80',sys.executable,'-c',script],
+                              stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+    sock = None
+    try:
+        wait_path(path)
+        sock, hello = connect(path)
+        packets = []
+        ready = bytearray()
+        replay_done = False
+        while len(ready) < 5 or not replay_done:
+            kind, body = receive(sock)
+            assert kind in ('O','E')
+            if kind == 'E':
+                replay_done = True
+            else:
+                ready.extend(body[8:])
+                packets.append(('P',body))
+        assert ready == b'READY'
+        for i in range(3):
+            resize = struct.pack('!II',25+i,80+i)
+            send(sock,'R',resize)
+            packets.append(('R',resize))
+            send(sock,'I',b'g')
+            remaining = 2*1024*1024
+            while remaining > 0:
+                kind, body = receive(sock)
+                assert kind == 'O' and len(body) > 8
+                remaining -= len(body)-8
+                packets.append(('P' if i == 0 else 'O',body))
+            assert remaining == 0
+            if i == 0: send(sock,'A',body[:8])
+        # Abandon a replay partway through the history, then reconnect.
+        time.sleep(.4)
+        sock.close()
+        sock, _ = connect(path)
+        assert receive(sock) == packets[0]
+        for attempt in range(2):
+            sock.close()
+            sock, status = connect(path)
+            assert status[0] == hello[0] and status[4] == 0
+            for packet in packets: assert receive(sock) == packet
+            assert receive(sock) == ('E',b'')
+            if attempt == 0:
+                # Advance through both compacted and plain packets. A new
+                # live byte confirms the ACK reached the broker before close.
+                send(sock,'A',packets[-1][1][:8])
+                send(sock,'I',b'g')
+                kind, body = receive(sock)
+                assert kind == 'O' and body[8:] == b'!'
+                packets = [('P' if k == 'O' else k, v) for k,v in packets]
+                packets.append((kind,body))
+        checks['idleHistoryPreservesPacketBoundariesAndAcknowledgements'] = True
+    finally:
+        if sock:
+            try: send(sock,'T')
+            except OSError: pass
+            sock.close()
+        try: helper.wait(timeout=3)
+        except subprocess.TimeoutExpired: helper.kill(); helper.wait()
 with tempfile.TemporaryDirectory(prefix='moth-recovery-bound-',dir='/tmp') as directory:
     path=Path(directory)/'pty'; done=Path(directory)/'ready'
-    script=f"dd if=/dev/zero bs=65536 count=1100 2>/dev/null; touch '{done}'; sleep 30"
+    # Allow the first block to compact, then evict part of it with a second
+    # burst. The limit applies to the original sizes of both blocks.
+    script=f"dd if=/dev/zero bs=65536 count=512 2>/dev/null; sleep 1; dd if=/dev/zero bs=65536 count=588 2>/dev/null; touch '{done}'; sleep 30"
     helper=subprocess.Popen([str(APP),'--session-broker',str(path),'24','80','/bin/sh','-c',script],stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
     try:
         wait_path(done); sock,hello=connect(path); retained=0
@@ -169,7 +275,7 @@ with tempfile.TemporaryDirectory(prefix='moth-recovery-bound-',dir='/tmp') as di
             kind,body=receive(sock)
             if kind in ('O','P'): retained+=len(body)-8
             if kind=='E': break
-        checks['recoveryJournalIsBoundedAndReportsTruncation']=hello[4]==1 and 0<retained<=64*1024*1024
+        checks['recoveryJournalIsBoundedAndReportsTruncation']=hello[4]==1 and 63*1024*1024<retained<=64*1024*1024
         send(sock,'T'); sock.close(); helper.wait(timeout=3)
     finally:
         if helper.poll() is None: helper.kill(); helper.wait()

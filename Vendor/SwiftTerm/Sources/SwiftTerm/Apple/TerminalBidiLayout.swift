@@ -73,6 +73,9 @@ extension TerminalView {
         // A retained row can precede a viewport resize. Decline that stale
         // width before scanning the immutable cell snapshot.
         guard cols >= 0,cols <= reader.columnCount else { return nil }
+        // Byte storage contains only ASCII followed by implicit blanks.
+        // Neither portion can introduce a directional run.
+        if reader.byteSpanEnd(from:0,limit:cols) != nil { return nil }
         var needs = false,col = 0
         while col < cols {
             let cell = reader[col]

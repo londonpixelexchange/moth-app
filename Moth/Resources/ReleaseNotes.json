@@ -1,5 +1,30 @@
 [
   {
+    "version": "0.34.3",
+    "build": 91,
+    "status": "released",
+    "sections": [
+      {
+        "title": "Added",
+        "items": [
+          "An orange dot marks tabs that ring the bell in the background. Viewing the tab clears the dot."
+        ]
+      },
+      {
+        "title": "Improved",
+        "items": [
+          "Scrolling and Unicode output use less processing time, and session recovery uses less memory."
+        ]
+      },
+      {
+        "title": "Fixed",
+        "items": [
+          "Desktop notifications now work in background tabs and in panes hidden behind a maximised pane. Clicking a notification opens the sending pane."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.34.2",
     "build": 90,
     "status": "released",

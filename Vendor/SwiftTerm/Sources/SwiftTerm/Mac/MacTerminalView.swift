@@ -104,9 +104,16 @@ open class TerminalView: NSView, NSTextInputClient, NSUserInterfaceValidations, 
     var pendingDisplay: Bool = false
     var lastDisplayUpdateNanoseconds: UInt64 = 0
     var outputDisplayIntervalNanoseconds: UInt64 = 16_666_666
+    var scheduledOutputTime: UInt64?
     static func outputDisplayInterval(maximumFramesPerSecond: Int) -> UInt64 {
         let rate = maximumFramesPerSecond > 0 ? maximumFramesPerSecond : 60
         return max(1,1_000_000_000/UInt64(rate))
+    }
+    // Anchor the next interval to the requested refresh when a timer fires
+    // slightly late. A stall starts a fresh interval, with no catch-up draws.
+    static func outputRefreshTime(now: UInt64, target: UInt64?, interval: UInt64) -> UInt64 {
+        guard let target, now >= target, now-target <= interval/4 else { return now }
+        return target
     }
     
     var cellDimension: CellDimension!
@@ -273,6 +280,26 @@ open class TerminalView: NSView, NSTextInputClient, NSUserInterfaceValidations, 
     public var pressAndHoldShowsAccentMenu = false
     private var repeatableTextKey: (keyCode: UInt16, text: String)?
     private var keyDownCode: UInt16?
+    var keyboardInputTime: UInt64?
+
+    // Only a send from a key event can qualify the next small output batch.
+    // A single timestamp suffices, even if a key generates several writes.
+    func noteKeyboardSend() {
+        guard keyDownCode != nil, coalesceOutputCallbacks, usesGPU, !pendingDisplay else { return }
+        let now = DispatchTime.now().uptimeNanoseconds
+        guard now >= lastDisplayUpdateNanoseconds, now-lastDisplayUpdateNanoseconds >= outputDisplayIntervalNanoseconds else { return }
+        keyboardInputTime = now
+    }
+
+    func consumeKeyboardEcho(now: UInt64) -> Bool {
+        guard let input = keyboardInputTime else { return false }
+        keyboardInputTime = nil
+        return now >= input && now-input <= 50_000_000 && coalesceOutputCallbacks && usesGPU &&
+            terminal.displayBuffer === terminal.buffer && !terminal.userScrolling &&
+            !terminal.buffer.hasAnyImages && !selection.active && !isComposing &&
+            terminalEffect == nil && !commandActive && urlPreview == nil
+    }
+
     var isComposing = false
     var metalCaptureStyleGeneration: UInt64 = 0
     private let metalControllerLock = NSLock()
@@ -351,6 +378,7 @@ open class TerminalView: NSView, NSTextInputClient, NSUserInterfaceValidations, 
     /// completed image. Call before an origin-only window visibility animation.
     public func invalidateRendererVisibility() {
         precondition(Thread.isMainThread)
+        keyboardInputTime = nil
         metalRenderController?.invalidate()
         needsDisplay = true
     }
@@ -877,7 +905,8 @@ open class TerminalView: NSView, NSTextInputClient, NSUserInterfaceValidations, 
         let buffer = terminal.displayBuffer
         let end = min(buffer.lines.count,buffer.yDisp+terminal.rows)
         guard buffer.yDisp < end else { return [] }
-        return (buffer.yDisp..<end).filter { row in (0..<terminal.cols).contains { buffer.lines[row][$0].attribute.style.contains(.blink) } }
+        let columns = terminal.cols
+        return (buffer.yDisp..<end).filter { buffer.lines[$0].hasBlink(inFirst: columns) }
     }
     private func updateTextBlinkTimer() {
         guard window?.isVisible == true,!isHiddenOrHasHiddenAncestor,!blinkingTextRows().isEmpty else {
@@ -990,11 +1019,30 @@ open class TerminalView: NSView, NSTextInputClient, NSUserInterfaceValidations, 
         }
     }
     public override var wantsUpdateLayer: Bool { usesGPU }
+    // For a focused, idle terminal the first echo can join the compositor's
+    // upcoming frame without waiting for AppKit to request a layer update.
+    // Keep layout, overlays and in-flight work on the normal display path.
+    func submitKeyboardEcho() -> Bool {
+        guard usesGPU, !metalNeedsNativeRecovery, !measuresFrames,
+              !needsDisplay, !needsLayout, !inLiveResize, metalDisplayVisible,
+              window?.isKeyWindow == true, window?.firstResponder === self,
+              let controller = metalRenderController, !controller.layer.isHidden,
+              controller.queueStatistics.activeCount == 0 else { return false }
+        return updateMetalContents()
+    }
+
+    private func updateMetalContents() -> Bool {
+        guard renderGPUFrame() else { return false }
+        layer?.contents = nil
+        updateTextBlinkTimer()
+        return true
+    }
+
     public override func updateLayer() {
         if measuresFrames { measureChanges() }
         // Hidden windows keep their completed image and admit no normal work.
         if usesGPU,!metalDisplayVisible { return }
-        if renderGPUFrame() { layer?.contents = nil; updateTextBlinkTimer(); return }
+        if updateMetalContents() { return }
         let scale = backingScaleFactor()
         metalRenderController?.layer.isHidden = true
         layer?.contents = rasterizedImage(in:bounds,width:Int(ceil(bounds.width*scale)),height:Int(ceil(bounds.height*scale)))
@@ -1187,11 +1235,11 @@ open class TerminalView: NSView, NSTextInputClient, NSUserInterfaceValidations, 
     }
 
     open override func keyDown(with event: NSEvent) {
-        if let encoded = kittyKey(event) { selection.active = false; send(txt:encoded); return }
-        if !event.isARepeat { repeatableTextKey = nil }
         let previousKeyDownCode = keyDownCode
         keyDownCode = event.keyCode
         defer { keyDownCode = previousKeyDownCode }
+        if let encoded = kittyKey(event) { selection.active = false; send(txt:encoded); return }
+        if !event.isARepeat { repeatableTextKey = nil }
 
         selection.active = false
         let eventFlags = event.modifierFlags
@@ -2027,7 +2075,7 @@ open class TerminalView: NSView, NSTextInputClient, NSUserInterfaceValidations, 
         // Intermediate toggles need not cycle the AppKit view hierarchy.
         if coalesceOutputCallbacks && outputUpdateDepth > 0 { return }
         if caretView.superview == nil {
-            addSubview(caretView)
+            updateCursorPosition()
         }
     }
 

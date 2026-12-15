@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.34.3
+
+### Added
+
+- An orange dot marks tabs that ring the bell in the background. Viewing the tab clears the dot.
+
+### Improved
+
+- Scrolling and Unicode output use less processing time, and session recovery uses less memory.
+
+### Fixed
+
+- Desktop notifications now work in background tabs and in panes hidden behind a maximised pane. Clicking a notification opens the sending pane.
+
 ## 0.34.2
 
 ### Improved

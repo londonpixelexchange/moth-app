@@ -14,7 +14,7 @@ with tempfile.TemporaryDirectory(prefix='moth-socket-', dir='/private/tmp') as t
     root = Path(tmp)
     library = root / 'session.dylib'
     subprocess.run(['xcrun', 'clang', '-dynamiclib', '-Wall', '-Wextra', '-Werror',
-                    str(ROOT / 'Moth/Native/MothSession.c'), '-o', str(library)], check=True)
+                    str(ROOT / 'Moth/Native/MothSession.c'), '-lcompression', '-o', str(library)], check=True)
     native = ctypes.CDLL(str(library), use_errno=True)
     native.moth_control_listen.argtypes = [ctypes.c_char_p]
     native.moth_control_listen.restype = ctypes.c_int

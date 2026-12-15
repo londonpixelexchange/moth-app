@@ -450,6 +450,12 @@ enum OrdinaryUTF8Decoder {
             let third = bytes[start+2]
             guard third & 0xc0 == 0x80 else { return nil }
             value = (value << 6) | UInt32(third & 0x3f)
+            // All code points in these blocks are independent wide glyphs.
+            // Keep diverse CJK text out of the small scalar metadata cache.
+            if count == 3, (0x4e00...0x9fff).contains(value) || (0xac00...0xd7a3).contains(value)
+                || (0x3041...0x3096).contains(value) || (0x30a1...0x30fa).contains(value) {
+                return Scalar(code:Int32(value),width:2,bytes:3)
+            }
             if count == 4 {
                 let fourth = bytes[start+3]
                 guard fourth & 0xc0 == 0x80 else { return nil }
