@@ -96,7 +96,7 @@
 "Baseline offset (pt)" = "Hliðrun grunnlínu (pt)";
 "Batched terminal input, compact cell storage, reusable scrollback rows and bounded text-rendering caches." = "Inntak í lotum, þétt geymsla reita, endurnýtanlegar línur úttakssögu og takmörkuð skyndiminni fyrir textateikningu.";
 "Bell" = "Bjalla";
-"Bell mode: off, visual, sound, or both. Style: border, flash, or window-border; intensity 0–1; thickness 1–12 points. Use a macOS sound name, a bundled Moth sound, or an absolute audio file path, volume 0–1, duration 0.08–1 seconds, and an optional six-digit colour." = "Bjölluhamur: off, visual, sound eða both. Stíll: border, flash eða window-border. Styrkur 0–1, þykkt 1–12 punktar. Notaðu heiti macOS-hljóðs, meðfylgjandi Moth-hljóð eða algilda slóð að hljóðskrá, hljóðstyrk 0–1, lengd 0,08–1 sekúndu og sex stafa lit ef vill.";
+"Bell mode: off, visual, sound, or both. Style: border, flash, or window-border; intensity 0–1; thickness 1–12 points. Use a macOS sound name, a bundled Moth sound, or an absolute audio file path, volume 0–1, duration 0.08–1 seconds, and an optional six-digit colour." = "Bjölluhamur: off, visual, sound eða both. Stíll: border, flash eða window-border. Styrkur 0–1, þykkt 1–12 punktar. Notaðu heiti macOS-hljóðs, meðfylgjandi Moth-hljóð eða algilda slóð að hljóðskrá, hljóðstyrk 0–1, lengd 0.08–1 sekúndu og valfrjálsan sex stafa lit.";
 "Bell sound" = "Bjölluhljóð";
 "Bells" = "Bjöllur";
 "Black" = "Svartur";
@@ -285,10 +285,10 @@
 "Cursor down" = "Bendill niður";
 "Cursor left" = "Bendill til vinstri";
 "Cursor position" = "Staðsetning bendils";
-"Cursor radius must be 0–16 points and thickness 0.5–8 points." = "Radíus bendils verður að vera 0–16 punktar og þykkt 0,5–8 punktar.";
+"Cursor radius must be 0–16 points and thickness 0.5–8 points." = "Radíus bendils verður að vera 0–16 punktar og þykkt 0.5–8 punktar.";
 "Cursor report" = "Bendilskýrsla";
 "Cursor right" = "Bendill til hægri";
-"Cursor shape: block, underline, or bar. Animation: blink, breathe, or noblink. Period: 0.2–5 seconds." = "Lögun bendils: block, underline eða bar. Hreyfing: blink, breathe eða noblink. Lotutími: 0,2–5 sekúndur.";
+"Cursor shape: block, underline, or bar. Animation: blink, breathe, or noblink. Period: 0.2–5 seconds." = "Lögun bendils: block, underline eða bar. Hreyfing: blink, breathe eða noblink. Lotutími: 0.2–5 sekúndur.";
 "Cursor up" = "Bendill upp";
 "Custom" = "Sérsniðið";
 "Custom Metal Shader" = "Sérsniðið Metal-skyggingarforrit";
@@ -354,7 +354,7 @@
 "Drag to move pane. Drop at an edge to split, or in the centre to swap." = "Dragðu til að færa reit. Slepptu við brún til að skipta eða í miðju til að víxla.";
 "Draw box, block and Powerline glyphs procedurally" = "Teikna ramma, kubba og Powerline-tákn með reiknireglum";
 "Drips" = "Dropar";
-"Drop-down height must be 0.2–1, with a Command shortcut." = "Hæð fellanlega skjáhermisins verður að vera 0,2–1 og flýtilykillinn að innihalda Command.";
+"Drop-down height must be 0.2–1, with a Command shortcut." = "Hæð fellanlega skjáhermisins verður að vera 0.2–1 og flýtilykillinn að innihalda Command.";
 "Drop-down terminal" = "Fellanlegur skjáhermir";
 "Dropping a text clipping into a terminal inserts its text contents, preserving Unicode, whitespace and line breaks." = "Þegar textaúrklippu er sleppt í skjáherminn er textinn settur inn með Unicode-stöfum, auðum bilum og línuskilum óbreyttum.";
 "Duplicate environment variable: {0}" = "Tvítekin umhverfisbreyta: {0}";

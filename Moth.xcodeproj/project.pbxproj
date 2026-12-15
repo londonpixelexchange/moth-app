@@ -50,7 +50,38 @@
         B13C0000000000000000000B = { isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "sv"; path = "Resources/sv.lproj/Localizable.strings"; sourceTree = "<group>"; };
         B13C0000000000000000000C = { isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "en-GB"; path = "Resources/en-GB.lproj/Localizable.strings"; sourceTree = "<group>"; };
         B13C0000000000000000000D = { isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "en-US"; path = "Resources/en-US.lproj/Localizable.strings"; sourceTree = "<group>"; };
-        B13D00000000000000000001 = { isa = PBXVariantGroup; children = (B13C00000000000000000000, B13C00000000000000000001, B13C00000000000000000002, B13C00000000000000000003, B13C00000000000000000004, B13C00000000000000000005, B13C00000000000000000006, B13C00000000000000000007, B13C00000000000000000008, B13C00000000000000000009, B13C0000000000000000000A, B13C0000000000000000000B, B13C0000000000000000000C, B13C0000000000000000000D,); name = Localizable.strings; sourceTree = "<group>"; };
+        B13C0000000000000000000E = { isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "ca"; path = "Resources/ca.lproj/Localizable.strings"; sourceTree = "<group>"; };
+        B13C0000000000000000000F = { isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "el"; path = "Resources/el.lproj/Localizable.strings"; sourceTree = "<group>"; };
+        B13C00000000000000000010 = { isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "en"; path = "Resources/en.lproj/Localizable.strings"; sourceTree = "<group>"; };
+        B13C00000000000000000011 = { isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "en-AU"; path = "Resources/en-AU.lproj/Localizable.strings"; sourceTree = "<group>"; };
+        B13C00000000000000000012 = { isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "en-CA"; path = "Resources/en-CA.lproj/Localizable.strings"; sourceTree = "<group>"; };
+        B13C00000000000000000013 = { isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "en-IN"; path = "Resources/en-IN.lproj/Localizable.strings"; sourceTree = "<group>"; };
+        B13C00000000000000000014 = { isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "en-PH"; path = "Resources/en-PH.lproj/Localizable.strings"; sourceTree = "<group>"; };
+        B13C00000000000000000015 = { isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "es-419"; path = "Resources/es-419.lproj/Localizable.strings"; sourceTree = "<group>"; };
+        B13C00000000000000000017 = { isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "fi"; path = "Resources/fi.lproj/Localizable.strings"; sourceTree = "<group>"; };
+        B13C00000000000000000018 = { isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "fr-CA"; path = "Resources/fr-CA.lproj/Localizable.strings"; sourceTree = "<group>"; };
+        B13C00000000000000000019 = { isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "hi"; path = "Resources/hi.lproj/Localizable.strings"; sourceTree = "<group>"; };
+        B13C0000000000000000001A = { isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "hr"; path = "Resources/hr.lproj/Localizable.strings"; sourceTree = "<group>"; };
+        B13C0000000000000000001B = { isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "id"; path = "Resources/id.lproj/Localizable.strings"; sourceTree = "<group>"; };
+        B13C0000000000000000001C = { isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "ko"; path = "Resources/ko.lproj/Localizable.strings"; sourceTree = "<group>"; };
+        B13C0000000000000000001D = { isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "ms"; path = "Resources/ms.lproj/Localizable.strings"; sourceTree = "<group>"; };
+        B13C0000000000000000001E = { isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "nl"; path = "Resources/nl.lproj/Localizable.strings"; sourceTree = "<group>"; };
+        B13C0000000000000000001F = { isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "pl"; path = "Resources/pl.lproj/Localizable.strings"; sourceTree = "<group>"; };
+        B13C00000000000000000020 = { isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "pt-BR"; path = "Resources/pt-BR.lproj/Localizable.strings"; sourceTree = "<group>"; };
+        B13C00000000000000000021 = { isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "pt-PT"; path = "Resources/pt-PT.lproj/Localizable.strings"; sourceTree = "<group>"; };
+        B13C00000000000000000022 = { isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "ro"; path = "Resources/ro.lproj/Localizable.strings"; sourceTree = "<group>"; };
+        B13C00000000000000000023 = { isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "ru"; path = "Resources/ru.lproj/Localizable.strings"; sourceTree = "<group>"; };
+        B13C00000000000000000024 = { isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "sl"; path = "Resources/sl.lproj/Localizable.strings"; sourceTree = "<group>"; };
+        B13C00000000000000000025 = { isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "th"; path = "Resources/th.lproj/Localizable.strings"; sourceTree = "<group>"; };
+        B13C00000000000000000026 = { isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "tr"; path = "Resources/tr.lproj/Localizable.strings"; sourceTree = "<group>"; };
+        B13C00000000000000000027 = { isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "uk"; path = "Resources/uk.lproj/Localizable.strings"; sourceTree = "<group>"; };
+        B13C00000000000000000028 = { isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "vi"; path = "Resources/vi.lproj/Localizable.strings"; sourceTree = "<group>"; };
+        B13C00000000000000000029 = { isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "yue-Hans"; path = "Resources/yue-Hans.lproj/Localizable.strings"; sourceTree = "<group>"; };
+        B13C0000000000000000002D = { isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "ar"; path = "Resources/ar.lproj/Localizable.strings"; sourceTree = "<group>"; };
+        B13C0000000000000000002A = { isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-HK"; path = "Resources/zh-HK.lproj/Localizable.strings"; sourceTree = "<group>"; };
+        B13C0000000000000000002B = { isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hans"; path = "Resources/zh-Hans.lproj/Localizable.strings"; sourceTree = "<group>"; };
+        B13C0000000000000000002C = { isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hant"; path = "Resources/zh-Hant.lproj/Localizable.strings"; sourceTree = "<group>"; };
+        B13D00000000000000000001 = { isa = PBXVariantGroup; children = (B13C00000000000000000000, B13C00000000000000000001, B13C00000000000000000002, B13C00000000000000000003, B13C00000000000000000004, B13C00000000000000000005, B13C00000000000000000006, B13C00000000000000000007, B13C00000000000000000008, B13C00000000000000000009, B13C0000000000000000000A, B13C0000000000000000000B, B13C0000000000000000000C, B13C0000000000000000000D, B13C0000000000000000000E, B13C0000000000000000000F, B13C00000000000000000010, B13C00000000000000000011, B13C00000000000000000012, B13C00000000000000000013, B13C00000000000000000014, B13C00000000000000000015, B13C00000000000000000017, B13C00000000000000000018, B13C00000000000000000019, B13C0000000000000000001A, B13C0000000000000000001B, B13C0000000000000000001C, B13C0000000000000000001D, B13C0000000000000000001E, B13C0000000000000000001F, B13C00000000000000000020, B13C00000000000000000021, B13C00000000000000000022, B13C00000000000000000023, B13C00000000000000000024, B13C00000000000000000025, B13C00000000000000000026, B13C00000000000000000027, B13C00000000000000000028, B13C00000000000000000029, B13C0000000000000000002D, B13C0000000000000000002A, B13C0000000000000000002B, B13C0000000000000000002C,); name = Localizable.strings; sourceTree = "<group>"; };
         B13D00000000000000000002 = { isa = PBXBuildFile; fileRef = B13D00000000000000000001; };
         A02800000000000000000001 = { isa = "PBXFileReference"; path = "Resources/ReleaseNotes.json"; lastKnownFileType = "text.json"; sourceTree = "<group>"; };
         A02800000000000000000002 = { isa = "PBXBuildFile"; fileRef = "A02800000000000000000001"; };
@@ -169,6 +200,37 @@
                 "sv",
                 "en-GB",
                 "en-US",
+                "ca",
+                "el",
+                "en-AU",
+                "en-CA",
+                "en-IN",
+                "en-PH",
+                "es-419",
+                "fi",
+                "fr-CA",
+                "hi",
+                "hr",
+                "id",
+                "ko",
+                "ms",
+                "nl",
+                "pl",
+                "pt-BR",
+                "pt-PT",
+                "ro",
+                "ru",
+                "sl",
+                "th",
+                "tr",
+                "uk",
+                "vi",
+                "ar",
+                "yue-Hans",
+                "zh-HK",
+                "zh-Hans",
+                "zh-Hant",
+
 				"en",
 				"Base",
 			);

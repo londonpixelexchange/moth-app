@@ -96,7 +96,7 @@
 "Baseline offset (pt)" = "Alapvonal eltolása (pont)";
 "Batched terminal input, compact cell storage, reusable scrollback rows and bounded text-rendering caches." = "Kötegelt terminálbevitel, tömör cellatárolás, újrafelhasználható előzménysorok és korlátozott méretű szövegmegjelenítési gyorsítótárak.";
 "Bell" = "Csengő";
-"Bell mode: off, visual, sound, or both. Style: border, flash, or window-border; intensity 0–1; thickness 1–12 points. Use a macOS sound name, a bundled Moth sound, or an absolute audio file path, volume 0–1, duration 0.08–1 seconds, and an optional six-digit colour." = "Csengőmód: off, visual, sound vagy both. Stílus: border, flash vagy window-border. Erősség: 0–1, vastagság: 1–12 pont. Adj meg macOS-hangnevet, mellékelt Moth-hangot vagy hangfájlhoz vezető abszolút elérési utat, 0–1 közötti hangerőt, 0,08–1 másodperces időtartamot és igény szerint egy hatjegyű színkódot.";
+"Bell mode: off, visual, sound, or both. Style: border, flash, or window-border; intensity 0–1; thickness 1–12 points. Use a macOS sound name, a bundled Moth sound, or an absolute audio file path, volume 0–1, duration 0.08–1 seconds, and an optional six-digit colour." = "Csengőmód: off, visual, sound vagy both. Stílus: border, flash vagy window-border. Erősség: 0–1, vastagság: 1–12 pont. Adj meg macOS-hangnevet, mellékelt Moth-hangot vagy hangfájlhoz vezető abszolút elérési utat, 0–1 közötti hangerőt, 0.08–1 másodperces időtartamot és igény szerint egy hatjegyű színkódot.";
 "Bell sound" = "Csengőhang";
 "Bells" = "Csengők";
 "Black" = "Fekete";
@@ -158,7 +158,7 @@
 "Check the cell padding, baseline and decoration settings." = "Ellenőrizd a cellák belső margójának, az alapvonalnak és a szövegdíszítésnek a beállításait.";
 "Check the theme, font, font size (9–32), history limit (0–100000), and executable shell path." = "Ellenőrizd a témát, a betűtípust, a betűméretet (9–32), az előzménykorlátot (0–100000) és a parancsértelmező futtatható fájljának elérési útját.";
 "Check the typography preset version and install its font before applying it." = "A tipográfiai beállításkészlet alkalmazása előtt ellenőrizd a verzióját, és telepítsd a hozzá tartozó betűtípust.";
-"Check the window border and background settings. Window opacity must be 0–1. Colours need six hexadecimal digits, without #." = "Ellenőrizd az ablakkeret és a háttér beállításait. Az ablak fedettsége 0 és 1 közé essen. A színeket hat hexadecimális számjeggyel add meg, # jel nélkül.";
+"Check the window border and background settings. Window opacity must be 0–1. Colours need six hexadecimal digits, without #." = "Ellenőrizd az ablakkeret és a háttér beállításait. Az ablak fedettsége 0–1 legyen. A színeket hat hexadecimális számjeggyel add meg, # jel nélkül.";
 "Check your internet connection and try again." = "Ellenőrizd az internetkapcsolatot, és próbáld újra.";
 "Checking for Updates…" = "Frissítések keresése…";
 "Checking for updates…" = "Frissítések keresése…";
@@ -178,7 +178,7 @@
 "Choose a local text file." = "Válassz egy helyi szövegfájlt.";
 "Choose a macOS alert, a Moth sound, or your own audio file." = "Válassz macOS-jelzőhangot, Moth-hangot vagy saját hangfájlt.";
 "Choose a picture first" = "Először válassz képet";
-"Choose a session name between 1 and 120 characters." = "Adj meg egy 1–120 karakter hosszú munkamenetnevet.";
+"Choose a session name between 1 and 120 characters." = "Adj meg egy legalább 1 és legfeljebb 120 karakter hosszú munkamenetnevet.";
 "Choose a shorter range, smaller grid or lower output scale." = "Válassz rövidebb tartományt, kisebb rácsot vagy kisebb kimeneti méretarányt.";
 "Choose a smaller region for SVG." = "Az SVG-hez válassz kisebb területet.";
 "Choose a starting palette, then make it your own." = "Válassz kiinduló palettát, majd szabd személyre.";
@@ -285,10 +285,10 @@
 "Cursor down" = "Kurzor lefelé";
 "Cursor left" = "Kurzor balra";
 "Cursor position" = "Kurzorpozíció";
-"Cursor radius must be 0–16 points and thickness 0.5–8 points." = "A kurzor sugara 0–16 pont, vastagsága 0,5–8 pont lehet.";
+"Cursor radius must be 0–16 points and thickness 0.5–8 points." = "A kurzor sugara 0–16 pont, vastagsága 0.5–8 pont legyen.";
 "Cursor report" = "Kurzorjelentés";
 "Cursor right" = "Kurzor jobbra";
-"Cursor shape: block, underline, or bar. Animation: blink, breathe, or noblink. Period: 0.2–5 seconds." = "Kurzor alakja: block, underline vagy bar. Animáció: blink, breathe vagy noblink. Periódusidő: 0,2–5 másodperc.";
+"Cursor shape: block, underline, or bar. Animation: blink, breathe, or noblink. Period: 0.2–5 seconds." = "Kurzor alakja: block, underline vagy bar. Animáció: blink, breathe vagy noblink. Periódusidő: 0.2–5 másodperc.";
 "Cursor up" = "Kurzor felfelé";
 "Custom" = "Egyéni";
 "Custom Metal Shader" = "Egyéni Metal-árnyalóprogram";
@@ -354,7 +354,7 @@
 "Drag to move pane. Drop at an edge to split, or in the centre to swap." = "Húzással helyezheted át a panelt. Felosztáshoz a szélen, a panelek felcseréléséhez középen engedd el.";
 "Draw box, block and Powerline glyphs procedurally" = "Keretek, blokkok és Powerline-karakterjelek algoritmikus rajzolása";
 "Drips" = "Csepegés";
-"Drop-down height must be 0.2–1, with a Command shortcut." = "A legördülő terminál magassága 0,2 és 1 közé essen, a billentyűparancs pedig tartalmazza a Command billentyűt.";
+"Drop-down height must be 0.2–1, with a Command shortcut." = "A legördülő terminál magassága 0.2–1 legyen, a billentyűparancs pedig tartalmazza a Command billentyűt.";
 "Drop-down terminal" = "Legördülő terminál";
 "Dropping a text clipping into a terminal inserts its text contents, preserving Unicode, whitespace and line breaks." = "A terminálba húzott szövegkivágás tartalma a Unicode-karakterek, a térközök és a sortörések megőrzésével kerül be a terminálba.";
 "Duplicate environment variable: {0}" = "Ismétlődő környezeti változó: {0}";

@@ -22,7 +22,7 @@
 "A saved tab can contain up to nine panes." = "Un onglet enregistré peut contenir jusqu’à neuf volets.";
 "A subtle accompaniment to your typing." = "Un accompagnement discret pour votre frappe.";
 "A theme supplies starting colours. Font, cursor and background settings can be customised in this window. Choosing a theme resets custom theme colours." = "Le thème fournit les couleurs de départ. Vous pouvez personnaliser la police, le curseur et l’arrière-plan dans cette fenêtre. Le choix d’un thème réinitialise les couleurs personnalisées du thème.";
-"ANSI colours must contain 16 six-digit colours (normal 0–7, then bright 8–15), or [] for defaults." = "Indiquez 16 couleurs ANSI à six chiffres (normales de 0 à 7, puis vives de 8 à 15) ou [] pour les couleurs par défaut.";
+"ANSI colours must contain 16 six-digit colours (normal 0–7, then bright 8–15), or [] for defaults." = "Indiquez 16 couleurs ANSI à six chiffres (normales 0–7, puis vives 8–15) ou [] pour les couleurs par défaut.";
 "ANSI faint colour" = "Couleur du texte ANSI atténué";
 "ANSI palette" = "Palette ANSI";
 "ANSI style" = "Style ANSI";
@@ -82,7 +82,7 @@
 "Back" = "Retour";
 "Background" = "Arrière-plan";
 "Background colour and gradient" = "Couleur et dégradé de l’arrière-plan";
-"Background image: use fit or fill, strength 0–1 and a local file path." = "Image d’arrière-plan : utilisez fit ou fill, une intensité de 0 à 1 et un chemin de fichier local.";
+"Background image: use fit or fill, strength 0–1 and a local file path." = "Image d’arrière-plan : utilisez fit ou fill, une intensité 0–1 et un chemin de fichier local.";
 "Background opacity" = "Opacité de l’arrière-plan";
 "Background speed" = "Vitesse de l’arrière-plan";
 "Background strength" = "Intensité de l’arrière-plan";
@@ -96,7 +96,7 @@
 "Baseline offset (pt)" = "Décalage de la ligne de base (pt)";
 "Batched terminal input, compact cell storage, reusable scrollback rows and bounded text-rendering caches." = "Traitement des entrées du terminal par lots, stockage compact des cellules, lignes d’historique réutilisables et caches de rendu du texte à taille limitée.";
 "Bell" = "Cloche";
-"Bell mode: off, visual, sound, or both. Style: border, flash, or window-border; intensity 0–1; thickness 1–12 points. Use a macOS sound name, a bundled Moth sound, or an absolute audio file path, volume 0–1, duration 0.08–1 seconds, and an optional six-digit colour." = "Mode de la cloche : off, visual, sound ou both. Style : border, flash ou window-border. Intensité de 0 à 1 et épaisseur de 1 à 12 points. Indiquez un nom de son macOS, un son fourni avec Moth ou un chemin absolu de fichier audio, un volume de 0 à 1, une durée de 0,08 à 1 seconde et, si vous le souhaitez, une couleur à six chiffres.";
+"Bell mode: off, visual, sound, or both. Style: border, flash, or window-border; intensity 0–1; thickness 1–12 points. Use a macOS sound name, a bundled Moth sound, or an absolute audio file path, volume 0–1, duration 0.08–1 seconds, and an optional six-digit colour." = "Mode de la cloche : off, visual, sound ou both. Style : border, flash ou window-border. Intensité 0–1 et épaisseur 1–12 points. Indiquez un nom de son macOS, un son fourni avec Moth ou un chemin absolu de fichier audio, un volume 0–1, une durée 0.08–1 seconde et, si vous le souhaitez, une couleur à six chiffres.";
 "Bell sound" = "Son de la cloche";
 "Bells" = "Cloches";
 "Black" = "Noir";
@@ -156,9 +156,9 @@
 "Check for new releases of Moth." = "Rechercher les nouvelles versions de Moth.";
 "Check for updates when Moth launches" = "Rechercher les mises à jour au lancement de Moth";
 "Check the cell padding, baseline and decoration settings." = "Vérifiez les réglages de marge intérieure des cellules, de ligne de base et de décoration.";
-"Check the theme, font, font size (9–32), history limit (0–100000), and executable shell path." = "Vérifiez le thème, la police, sa taille (9 à 32), la limite de l’historique (0 à 100 000) et le chemin de l’exécutable du shell.";
+"Check the theme, font, font size (9–32), history limit (0–100000), and executable shell path." = "Vérifiez le thème, la police, sa taille (9–32), la limite de l’historique (0–100000) et le chemin de l’exécutable du shell.";
 "Check the typography preset version and install its font before applying it." = "Vérifiez la version du préréglage typographique et installez sa police avant de l’appliquer.";
-"Check the window border and background settings. Window opacity must be 0–1. Colours need six hexadecimal digits, without #." = "Vérifiez les réglages de bordure et d’arrière-plan de la fenêtre. L’opacité de la fenêtre doit être comprise entre 0 et 1. Les couleurs doivent comporter six chiffres hexadécimaux, sans #.";
+"Check the window border and background settings. Window opacity must be 0–1. Colours need six hexadecimal digits, without #." = "Vérifiez les réglages de bordure et d’arrière-plan de la fenêtre. L’opacité de la fenêtre doit être 0–1. Les couleurs doivent comporter six chiffres hexadécimaux, sans #.";
 "Check your internet connection and try again." = "Vérifiez votre connexion Internet et réessayez.";
 "Checking for Updates…" = "Recherche de mises à jour…";
 "Checking for updates…" = "Recherche de mises à jour…";
@@ -285,10 +285,10 @@
 "Cursor down" = "Curseur vers le bas";
 "Cursor left" = "Curseur vers la gauche";
 "Cursor position" = "Position du curseur";
-"Cursor radius must be 0–16 points and thickness 0.5–8 points." = "Le rayon du curseur doit être compris entre 0 et 16 points et son épaisseur entre 0,5 et 8 points.";
+"Cursor radius must be 0–16 points and thickness 0.5–8 points." = "Le rayon du curseur doit être 0–16 points et son épaisseur 0.5–8 points.";
 "Cursor report" = "Rapport sur le curseur";
 "Cursor right" = "Curseur vers la droite";
-"Cursor shape: block, underline, or bar. Animation: blink, breathe, or noblink. Period: 0.2–5 seconds." = "Forme du curseur : block, underline ou bar. Animation : blink, breathe ou noblink. Période : de 0,2 à 5 secondes.";
+"Cursor shape: block, underline, or bar. Animation: blink, breathe, or noblink. Period: 0.2–5 seconds." = "Forme du curseur : block, underline ou bar. Animation : blink, breathe ou noblink. Période : 0.2–5 secondes.";
 "Cursor up" = "Curseur vers le haut";
 "Custom" = "Personnalisé";
 "Custom Metal Shader" = "Shader Metal personnalisé";
@@ -354,7 +354,7 @@
 "Drag to move pane. Drop at an edge to split, or in the centre to swap." = "Faites glisser le volet pour le déplacer. Déposez-le sur un bord pour scinder la vue ou au centre pour échanger les volets.";
 "Draw box, block and Powerline glyphs procedurally" = "Tracer les filets, les blocs et les glyphes Powerline par programmation";
 "Drips" = "Gouttes";
-"Drop-down height must be 0.2–1, with a Command shortcut." = "La hauteur du terminal déroulant doit être comprise entre 0,2 et 1 et son raccourci doit inclure la touche Commande.";
+"Drop-down height must be 0.2–1, with a Command shortcut." = "La hauteur du terminal déroulant doit être 0.2–1 et son raccourci doit inclure la touche Commande.";
 "Drop-down terminal" = "Terminal déroulant";
 "Dropping a text clipping into a terminal inserts its text contents, preserving Unicode, whitespace and line breaks." = "Déposer un extrait de texte dans le terminal insère son contenu en conservant les caractères Unicode, les espaces et les sauts de ligne.";
 "Duplicate environment variable: {0}" = "Variable d’environnement en double : {0}";
@@ -530,7 +530,7 @@
 "Keyboard Sounds" = "Sons du clavier";
 "Keyboard sound files must be 32 MB or smaller." = "Les fichiers audio du clavier ne doivent pas dépasser 32 Mo.";
 "Keyboard sound style" = "Style des sons du clavier";
-"Keyboard sound: choose a built-in style; volume/reverb 0–1; ascending, descending, random or arpeggiating pattern; musical key C–B (use # for sharps), and a diatonic mode such as lydian or locrian." = "Son du clavier : choisissez un style intégré, un volume et une réverbération de 0 à 1, un motif ascendant, descendant, aléatoire ou en arpège, une tonalité de C à B (# pour les dièses) et un mode diatonique, par exemple lydian ou locrian.";
+"Keyboard sound: choose a built-in style; volume/reverb 0–1; ascending, descending, random or arpeggiating pattern; musical key C–B (use # for sharps), and a diatonic mode such as lydian or locrian." = "Son du clavier : choisissez un style intégré, un volume et une réverbération 0–1, un motif ascendant, descendant, aléatoire ou en arpège, une tonalité C–B (# pour les dièses) et un mode diatonique, par exemple lydian ou locrian.";
 "Keyboard sounds" = "Sons du clavier";
 "Kitty keyboard negotiation, styled and coloured underlines, and optional native OSC 777 notifications." = "Négociation du protocole de clavier Kitty, soulignements avec styles et couleurs et notifications natives OSC 777 facultatives.";
 "Korean" = "Coréen";
@@ -569,7 +569,7 @@
 "METAL" = "METAL";
 "Macro" = "Macro";
 "Macro ‘{0}’ has an invalid, duplicate or reserved shortcut." = "La macro « {0} » utilise un raccourci invalide, en double ou réservé.";
-"Macro ‘{0}’ needs a name, either text or recorded keys, and matching delays (0–5 seconds, 120 seconds total)." = "La macro « {0} » doit comporter un nom, du texte ou des frappes enregistrées et les délais correspondants (de 0 à 5 secondes, 120 secondes au total).";
+"Macro ‘{0}’ needs a name, either text or recorded keys, and matching delays (0–5 seconds, 120 seconds total)." = "La macro « {0} » doit comporter un nom, soit du texte soit des frappes enregistrées, et les délais correspondants (0–5 secondes, 120 secondes au total).";
 "Macros" = "Macros";
 "Magenta" = "Magenta";
 "Make everyday actions easy to reach." = "Gardez vos actions courantes à portée de main.";
@@ -711,7 +711,7 @@
 "Padding" = "Marge intérieure";
 "Padding (pt)" = "Marge intérieure (pt)";
 "Page Setup…" = "Format d’impression…";
-"Paint type: solid or linear. Use 2–6 six-digit colours for gradients, or an empty list to inherit; angle: 0–360 degrees." = "Type de remplissage : solid ou linear. Indiquez 2 à 6 couleurs à six chiffres pour les dégradés ou une liste vide pour hériter des couleurs. Angle : 0 à 360 degrés.";
+"Paint type: solid or linear. Use 2–6 six-digit colours for gradients, or an empty list to inherit; angle: 0–360 degrees." = "Type de remplissage : solid ou linear. Indiquez 2–6 couleurs à six chiffres pour les dégradés ou une liste vide pour hériter des couleurs. Angle : 0–360 degrés.";
 "Palette" = "Palette";
 "Pane Border" = "Bordure du volet";
 "Pane border" = "Bordure du volet";
@@ -1082,7 +1082,7 @@
 "Turn off Dynamic background" = "Désactiver Dynamic Background";
 "Turn or scroll to change direction; wraps at 360°." = "Tournez ou faites défiler pour changer de direction. Après 360°, la valeur repart de zéro.";
 "Typeface" = "Police de caractères";
-"Typography: line height 1–2, character spacing 0–6 pt, and four-character OpenType tags with values 0–99." = "Typographie : hauteur de ligne de 1 à 2, espacement des caractères de 0 à 6 pt et balises OpenType de quatre caractères avec des valeurs de 0 à 99.";
+"Typography: line height 1–2, character spacing 0–6 pt, and four-character OpenType tags with values 0–99." = "Typographie : hauteur de ligne 1–2, espacement des caractères 0–6 pt et balises OpenType de quatre caractères avec des valeurs 0–99.";
 "URLs spanning full-width terminal rows are recognised and underlined as one link, including when hovering over a continuation row." = "Les URL qui occupent plusieurs lignes entières du terminal sont reconnues et soulignées comme un seul lien, même lorsque le pointeur survole la suite du lien.";
 "UTF-8 is recommended. Legacy encodings convert both terminal output and keyboard/pasted text. The choice also appears in Window → Text Encoding; Advanced controls which encodings are offered." = "L’UTF-8 est recommandé. Les anciens encodages convertissent aussi bien les sorties du terminal que le texte saisi ou collé. Ce choix se retrouve dans Fenêtre → Encodage du texte. La section Avancé détermine les encodages proposés.";
 "Unable to draw this frame" = "Impossible de dessiner cette image";
