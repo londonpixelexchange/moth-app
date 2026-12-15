@@ -12,7 +12,7 @@ for MOTH_BROKER_ARCH in $ARCHS; do
  /usr/bin/xcrun --sdk macosx clang -O2 -arch "$MOTH_BROKER_ARCH" \
   -isysroot "$SDKROOT" "-mmacosx-version-min=$MACOSX_DEPLOYMENT_TARGET" \
   "$SRCROOT/Moth/Native/MothSessionBroker.c" "$SRCROOT/Moth/Native/MothSession.c" \
-  -o "$MOTH_BROKER_SLICE"
+  -lcompression -o "$MOTH_BROKER_SLICE"
  set -- "$@" "$MOTH_BROKER_SLICE"
 done
 /usr/bin/xcrun lipo -create "$@" -output "$MOTH_BROKER_OUTPUT"

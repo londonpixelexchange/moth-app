@@ -1055,6 +1055,10 @@ final class AppearancePanel: NSWindowController, NSTextFieldDelegate, NSTableVie
         check("bell.badge","Count bells on the Dock icon",\.bell.badge,in:page)
         check("bell.desktopNotifications","Allow terminal programs to send desktop notifications",\.bell.desktopNotifications,in:page)
         note(localized("macOS asks for notification permission when a program first sends a notification. Clicking a notification opens its pane."),in:page)
+        let example = NSTextField(labelWithString: #"printf '\033]777;notify;Build;Done\007'"#)
+        example.font = .monospacedSystemFont(ofSize:12,weight:.regular)
+        example.isSelectable = true
+        page.addArrangedSubview(example)
         page.addArrangedSubview(button("Preview Bell") { [weak self] in self?.application.previewBell(nil) })
     }
     private func buildKeyboardSounds() {
@@ -1399,6 +1403,7 @@ private extension AppearancePanel {
             "textEncoding":"Session text encoding", "bell.sound":"Bell sound", "keyboardSound.pattern":"Note pattern"
         ]
         let aliases = [
+            "bell.desktopNotifications":"osc 777 osc777 notify banner",
             "window.opacity":"transparency transparent see through alpha", "window.glassMode":"blur vibrancy",
             "window.chromePosition":"tab bar location titlebar footer position", "window.padding":"margin inset spacing",
             "advanced.gpuAcceleration":"gpu acceleration graphics rendering hardware custom shader editor effects", "advanced.allowRemoteClipboard":"pasteboard copy osc52",

@@ -1181,3 +1181,7 @@
 "Moth uses less memory for scrollback and redraws less often when the cursor moves or logs scroll." = "A Moth kevesebb memóriát használ a visszagörgethető előzményekhez, és ritkábban rajzolja újra a képernyőt a kurzor mozgatásakor vagy a naplók görgetésekor.";
 "Selected text now uses native macOS drag previews." = "A kijelölt szöveg húzásakor mostantól a macOS saját előnézete jelenik meg.";
 "Programs can now request Bluetooth access without macOS terminating them because of a missing privacy description." = "A programok mostantól kérhetnek Bluetooth-hozzáférést anélkül, hogy a macOS a használat céljának hiányzó leírása miatt leállítaná őket.";
+"An orange dot marks tabs that ring the bell in the background. Viewing the tab clears the dot." = "Narancssárga pont jelzi azokat a lapfüleket, amelyeken a háttérben megszólalt a csengő. A pont eltűnik, amikor megtekinti a lapot.";
+"Scrolling and Unicode output use less processing time, and session recovery uses less memory." = "A görgetés és a Unicode-szöveg megjelenítése kevesebb processzoridőt igényel, a munkamenet helyreállítása pedig kevesebb memóriát használ.";
+"Desktop notifications now work in background tabs and in panes hidden behind a maximised pane. Clicking a notification opens the sending pane." = "Az asztali értesítések mostantól a háttérben lévő lapokon és a teljes méretű panel mögött rejtőző paneleken is működnek. Az értesítésre kattintva megnyílik az azt küldő panel.";
+"Bell in background tab" = "Csengő egy háttérben lévő lapon";

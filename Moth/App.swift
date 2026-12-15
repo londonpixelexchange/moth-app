@@ -42,6 +42,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     var shuttingDown = false
     var paneControlServer: PaneControlServer?
     var recoveryTimer: Timer?
+    var recoveryCheckpointWriter: (([TerminalWindowController]) throws -> Void)?
     var recoveryError: Error?
     lazy var timeTravel = TimeTravel(app:self)
     lazy var protocolInspector = ProtocolInspector()
@@ -77,7 +78,12 @@ final class App: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         NSApp.dockTile.badgeLabel = String(bellCount)
     }
     @objc func clearBellBadge(_ sender: Any?) { bellCount = 0; NSApp.dockTile.badgeLabel = nil }
-    func applicationDidBecomeActive(_ notification: Notification) { clearBellBadge(nil); updateSecureInput(); ((NSApp.keyWindow?.windowController as? TerminalWindowController) ?? windows.last(where: { $0.pendingInitialFocus }))?.finishInitialFocus() }
+    func applicationDidBecomeActive(_ notification: Notification) {
+        clearBellBadge(nil); updateSecureInput()
+        let keyController = NSApp.keyWindow?.windowController as? TerminalWindowController
+        keyController?.clearActiveTabBell()
+        (keyController ?? windows.last(where: { $0.pendingInitialFocus }))?.finishInitialFocus()
+    }
     func applicationDidResignActive(_ notification: Notification) { updateSecureInput() }
     func applicationWillTerminate(_ notification: Notification) { shuttingDown = true; paneControlServer?.stop(); recoveryTimer?.invalidate(); appearancePanel?.flushAudioEdits(); if let fullscreenKeyMonitor { NSEvent.removeMonitor(fullscreenKeyMonitor) }; secureKeyboardEntry = false; updateSecureInput(); macroPlayer.stop(); MacroRecorder.shared.cancel() }
     @objc func resetTerminal(_ sender: Any?) {
@@ -101,7 +107,9 @@ final class App: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         appearancePanel?.selectProfile(active?.profileID); appearancePanel?.refresh(); appearancePanel?.showWindow(nil); appearancePanel?.window?.makeKeyAndOrderFront(nil)
     }
 
-    var windows: [TerminalWindowController] = []
+    var windows: [TerminalWindowController] = [] {
+        didSet { scheduleRecoveryCheckpoint() }
+    }
     var watcher: ConfigWatcher?
     private var systemAppearanceObserver: NSKeyValueObservation?
     var configError: Error?
@@ -602,7 +610,9 @@ final class App: NSObject, NSApplicationDelegate, NSMenuItemValidation {
 
 final class TerminalWindowController: NSWindowController, NSWindowDelegate {
     unowned let application: App
-    var profileID: String?
+    var profileID: String? {
+        didSet { if profileID != oldValue { application.scheduleRecoveryCheckpoint() } }
+    }
     var profileSnapshot: TerminalProfile?
     var zoomFontSize: Double?
     private var configuredFontName: String?
@@ -615,8 +625,12 @@ final class TerminalWindowController: NSWindowController, NSWindowDelegate {
         var result = baseConfiguration
         if let zoomFontSize { result.fontSize = zoomFontSize }; return result
     }
-    var workspaces: [Workspace] = []
-    var index = 0
+    var workspaces: [Workspace] = [] {
+        didSet { application.scheduleRecoveryCheckpoint() }
+    }
+    var index = 0 {
+        didSet { if index != oldValue { application.scheduleRecoveryCheckpoint() } }
+    }
     var pendingInitialFocus = false
     private var initialFocusRetry:DispatchWorkItem?
     private var initialFocusAttempts=0
@@ -801,7 +815,9 @@ final class TerminalWindowController: NSWindowController, NSWindowDelegate {
             button.font = .systemFont(ofSize: 11, weight: i == index ? .medium : .regular)
             button.lineBreakMode = .byTruncatingMiddle; button.setAccessibilityLabel(localized("Tab {0}: {1}", values: ["\(i+1)", "\(ws.title)"]))
             button.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-            tabs.addArrangedSubview(TerminalTabItem(button:button))
+            let item = TerminalTabItem(button:button)
+            item.hasPendingBell = ws.hasPendingBell
+            tabs.addArrangedSubview(item)
         }
         tabBar.tabsChanged(selected:workspace.id)
     }
@@ -814,13 +830,30 @@ final class TerminalWindowController: NSWindowController, NSWindowDelegate {
         let directory = workspaces.indices.contains(index) ? workspace.active.localWorkingDirectory : nil
         addWorkspace(Workspace(config:config,inheritedDirectory:directory)); index = workspaces.count-1; showWorkspace()
     }
+    func clearActiveTabBell() {
+        guard workspaces.indices.contains(index), workspace.hasPendingBell else { return }
+        updateTabBell(workspace)
+    }
+    private func updateTabBell(_ ws: Workspace) {
+        if workspaces.indices.contains(index), workspace === ws, ws.root.superview === stage,
+           NSApp.isActive, let window, window.isKeyWindow, window.isVisible, !window.isMiniaturized {
+            for pane in ws.panes { pane.hasPendingBell = false }
+        }
+        tabBar.buttons.first { $0.workspaceID == ws.id }?.hasPendingBell = ws.hasPendingBell
+    }
     private func addWorkspace(_ ws: Workspace) {
         ws.bell = { [weak application] in application?.recordBell() }
+        ws.pendingBellChanged = { [weak self] ws in self?.updateTabBell(ws) }
+        ws.notification = { [weak application] pane, title, body in
+            guard let application else { return }
+            TerminalNotifications.shared.deliver(title:title,body:body,pane:pane,application:application)
+        }
         ws.closeRequested = { [weak self,weak ws] pane in
             guard let self,let ws,let index = self.workspaces.firstIndex(where: { $0 === ws }) else { return }
             self.index = index; ws.active = pane; ws.highlight(); self.window?.makeFirstResponder(pane.terminal); self.closePane()
         }
         ws.sessionEnded = { [weak self,weak ws] pane in guard let self,let ws,self.config.closeOnExit,pane.ended else { return }; self.removeSession(pane,from:ws) }
+        ws.recoveryChanged = { [weak self] in self?.application.scheduleRecoveryCheckpoint() }
         ws.changed = { [weak self] in self?.refreshFooter() }
         workspaces.append(ws)
     }
@@ -833,6 +866,7 @@ final class TerminalWindowController: NSWindowController, NSWindowDelegate {
         fitMinimumSize()
         stage.subviews.forEach { $0.removeFromSuperview() }
         workspace.mount(workspace.root, in: stage)
+        clearActiveTabBell()
         stage.layoutSubtreeIfNeeded(); workspace.applyRestoredGeometry(); refreshFooter()
         window?.initialFirstResponder = workspace.active.terminal
         window?.makeFirstResponder(workspace.active.terminal)
@@ -980,12 +1014,14 @@ final class TerminalWindowController: NSWindowController, NSWindowDelegate {
         guard programs.isEmpty || application.confirm(localized("Close this window?"), detail: localized("Running programs: {0}. Their sessions will end.", values: ["\(programs.joined(separator: ", "))"]), button: localized("Close Window")) else { return false }
         stop(); return true
     }
-    func windowWillClose(_ notification: Notification) { if !application.keepingSessions { stop() }; application.windows.removeAll { $0 === self }; if SessionRecovery.enabled && !application.keepingSessions && !application.shuttingDown { try? SessionRecovery.save(application.windows) } }
-    func windowDidBecomeKey(_ notification: Notification) { finishInitialFocus(); application.lastTerminalWindow = self; KeyboardSoundPlayer.shared.update(config.keyboardSound); application.buildMenu(); content.layoutSubtreeIfNeeded(); if !workspaces.isEmpty { workspace.applyRestoredGeometry() }; refreshFooter() }
+    func windowDidMove(_ notification: Notification) { application.scheduleRecoveryCheckpoint() }
+    func windowDidResize(_ notification: Notification) { application.scheduleRecoveryCheckpoint() }
+    func windowWillClose(_ notification: Notification) { if !application.keepingSessions { stop() }; application.windows.removeAll { $0 === self }; application.saveRecoveryCheckpoint() }
+    func windowDidBecomeKey(_ notification: Notification) { clearActiveTabBell(); finishInitialFocus(); application.lastTerminalWindow = self; KeyboardSoundPlayer.shared.update(config.keyboardSound); application.buildMenu(); content.layoutSubtreeIfNeeded(); if !workspaces.isEmpty { workspace.applyRestoredGeometry() }; refreshFooter() }
     func windowDidEnterFullScreen(_ notification: Notification) { content.needsLayout = true }
     func windowDidExitFullScreen(_ notification: Notification) { content.needsLayout = true }
     func windowDidMiniaturize(_ notification: Notification) { content.pauseMotion(true) }
-    func windowDidDeminiaturize(_ notification: Notification) { content.pauseMotion(false) }
+    func windowDidDeminiaturize(_ notification: Notification) { content.pauseMotion(false); clearActiveTabBell() }
 }
 
 enum ThemePreview {
@@ -1352,16 +1388,16 @@ final class TerminalNotifications: NSObject, UNUserNotificationCenterDelegate {
         let id = response.notification.request.content.userInfo["pane"] as? String
         DispatchQueue.main.async { [weak self] in
             defer { completion() }
-            guard let app = self?.application else { return }
-            for window in app.windows {
-                for workspace in window.workspaces {
-                    if let pane = workspace.panes.first(where:{$0.id.uuidString == id}) {
-                        window.selectTab(at:window.workspaces.firstIndex(where:{$0 === workspace})!); workspace.active = pane; workspace.highlight()
-                        window.presentAndFocus(); return
-                    }
-                }
-            }
+            guard let app = self?.application, let id, let paneID = UUID(uuidString:id) else { return }
+            self?.focus(paneID, in:app)
         }
+    }
+    func focus(_ paneID: UUID, in app: App) {
+        guard let (window, workspace, pane) = app.owner(ofPane:paneID),
+              let index = window.workspaces.firstIndex(where: { $0 === workspace }) else { return }
+        window.selectTab(at:index)
+        if workspace.active !== pane { workspace.focusPane(pane) }
+        window.presentAndFocus()
     }
     func userNotificationCenter(_ center: UNUserNotificationCenter,willPresent notification: UNNotification,withCompletionHandler completion: @escaping (UNNotificationPresentationOptions) -> Void) { completion([.banner,.list]) }
 }

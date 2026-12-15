@@ -27,17 +27,37 @@ struct ThroughputCoreTests {
 
     @Test(arguments:[7,19,80])
     func cachedCompositionsMatchBytewiseReaderAcrossWraps(columns: Int) {
-        let (fast,fd) = TerminalTestHarness.makeTerminal(cols:columns,rows:4,scrollback:12)
-        let (slow,sd) = TerminalTestHarness.makeTerminal(cols:columns,rows:4,scrollback:12)
+        let sample = "界e\u{301} 👩🏽‍💻 e\u{301} 👩‍💻 ❤️ x\u{301}\u{327}\r\n"
+        checkBytewise(String(repeating:sample,count:30), columns:columns, scrollback:12)
+    }
+
+    @Test(arguments:[0, 1, 13])
+    func consecutiveMixedRowsMatchIndependentDecoding(scrollback: Int) {
+        let rows = (0..<80).map { i -> String in
+            switch i % 20 {
+            case 10: return "000000 a\u{301} repeated accent\r\n"
+            case 11: return "000000 e\u{301} repeated accent\r\n"
+            case 12: return "00000\t λ界 café 🦋 event received\r\n"
+            case 13: return "000000 λ界 café 🦋 event rejected\r\n"
+            case 14...17: return "日本語 🦋 もう一度\r\n"
+            default: return "\(100000+i) λ界 café 🦋 event received\r\n"
+            }
+        }.joined()
+        checkBytewise("\u{1b}[34;42m"+rows, columns:48, scrollback:scrollback)
+    }
+
+    private func checkBytewise(_ text: String, columns: Int, scrollback: Int) {
+        let (fast,fd) = TerminalTestHarness.makeTerminal(cols:columns,rows:4,scrollback:scrollback)
+        let (slow,sd) = TerminalTestHarness.makeTerminal(cols:columns,rows:4,scrollback:scrollback)
         withExtendedLifetime((fd,sd)) {
             slow.ordinaryUnicodeRunsEnabled = false
-            let sample = "界e\u{301} 👩🏽‍💻 e\u{301} 👩‍💻 ❤️ x\u{301}\u{327}\r\n"
-            let bytes = Array(String(repeating:sample,count:30).utf8)
+            let bytes = Array(text.utf8)
             for part in [bytes[...],bytes.dropLast(3),bytes.suffix(3)] {
                 #expect(fast.beginCoalescingOutputCallbacks())
                 fast.feed(buffer:part)
                 fast.endCoalescingOutputCallbacks()
                 for byte in part { slow.feed(buffer:[byte][...]) }
+                #expect(fast.buffer.linesTop == slow.buffer.linesTop)
                 #expect(fast.buffer.lastBufferStorage == slow.buffer.lastBufferStorage)
                 #expect(fast.buffer.x == slow.buffer.x && fast.buffer.y == slow.buffer.y)
                 #expect(fast.buffer.lines.count == slow.buffer.lines.count)

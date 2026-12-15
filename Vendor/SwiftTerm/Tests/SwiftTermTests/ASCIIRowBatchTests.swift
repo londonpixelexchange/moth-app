@@ -3,6 +3,96 @@ import Testing
 
 @Suite(.serialized)
 struct ASCIIRowBatchTests {
+    @Test func longRowsRespectControlAndUnicodeBoundaries() {
+        let (fast,sink) = TerminalTestHarness.makeTerminal(cols:160,rows:5,scrollback:20)
+        let (reference,other) = TerminalTestHarness.makeTerminal(cols:160,rows:5,scrollback:20)
+        withExtendedLifetime((sink,other)) {
+            let warm = String(repeating:"warm\r\n",count:30)
+            fast.feed(text:warm);reference.feed(text:warm)
+            for suffix in ["","λ界","\u{1b}[6n","\u{1b}[31mend\u{1b}[m"] {
+                let rows = [63,64,65,127,128,129,160,161].map {
+                    String(repeating:"A",count:$0)+suffix+"\r\n"
+                }
+                let bytes = Array(("skip"+rows.joined()).utf8)
+                #expect(fast.beginCoalescingOutputCallbacks())
+                fast.feed(buffer:bytes[4...])
+                fast.endCoalescingOutputCallbacks()
+                reference.feed(buffer:bytes[4...])
+                compare(fast,reference)
+                #expect(sink.sentData == other.sentData)
+            }
+        }
+    }
+
+    @Test func growingHistoryDamageMatchesPrintedRows() {
+        let (fast,sink) = TerminalTestHarness.makeTerminal(cols:40,rows:4,scrollback:96)
+        let (reference,other) = TerminalTestHarness.makeTerminal(cols:40,rows:4,scrollback:96)
+        withExtendedLifetime((sink,other)) {
+            let warm = String(repeating:"warm\r\n",count:6)
+            fast.feed(text:warm);reference.feed(text:warm)
+            let colored = String(repeating:"\u{1b}[44mcolored row\u{1b}[0m\r\n",count:30)
+            for text in ["single\r\n","one\r\ntwo\r\n",colored,"界\r\nλ\r\n","café\r\n界"] {
+                fast.clearUpdateRange();reference.clearUpdateRange()
+                #expect(fast.beginCoalescingOutputCallbacks())
+                fast.feed(text:text)
+                fast.endCoalescingOutputCallbacks()
+                reference.feed(text:text)
+                #expect(fast.getUpdateRange()?.startY == reference.getUpdateRange()?.startY)
+                #expect(fast.getUpdateRange()?.endY == reference.getUpdateRange()?.endY)
+                let damage = fast.getScrollInvariantUpdateRange()
+                let expected = reference.getScrollInvariantUpdateRange()
+                #expect(damage?.startY == expected?.startY)
+                #expect(damage?.endY == expected?.endY)
+            }
+        }
+    }
+
+    @Test(arguments:[17, 512, 65536])
+    func growingHistoryMatchesOrdinaryRowsThroughFirstRotation(chunk: Int) {
+        let (fast,sink) = TerminalTestHarness.makeTerminal(cols:40,rows:4,scrollback:96)
+        let (reference,other) = TerminalTestHarness.makeTerminal(cols:40,rows:4,scrollback:96)
+        withExtendedLifetime((sink,other)) {
+            let plain = String(repeating:"short row\r\n",count:25)
+            let rgb = (0..<40).map { "\u{1b}[38;2;\($0);8;9mvalue \($0)\u{1b}[0m\r\n" }.joined()
+            let palette = String(repeating:"\u{1b}[44mcolored tail\r\n\u{1b}[m",count:35)
+            let query = "\u{1b}[6n"
+            let input = Array(("prefix"+plain+query+rgb+query+palette+query+plain+"café 界"+query).utf8)
+            for offset in stride(from:6,to:input.count,by:chunk) {
+                let part = input[offset..<min(offset+chunk,input.count)]
+                #expect(fast.beginCoalescingOutputCallbacks())
+                fast.feed(buffer:part)
+                fast.endCoalescingOutputCallbacks()
+                reference.feed(buffer:part)
+                compare(fast,reference)
+                #expect(sink.sentData == other.sentData)
+                #expect(fast.currentAttribute == reference.currentAttribute)
+                #expect(fast.parser.currentState == reference.parser.currentState && fast.parser._pars == reference.parser._pars)
+                for row in 0..<fast.buffer.lines.count {
+                    #expect(fast.buffer.lines[row].renderRevision == reference.buffer.lines[row].renderRevision)
+                }
+            }
+        }
+    }
+
+    @Test func cursorReportsPreserveDecimalBoundaries() {
+        let (terminal,sink) = TerminalTestHarness.makeTerminal(cols:1200,rows:10)
+        for column in [1,9,10,99,100,101,999,1000,1200] {
+            terminal.feed(text:"\u{1b}[10;\(column)H\u{1b}[6n")
+            #expect(sink.sentData.last == Array("\u{1b}[10;\(column)R".utf8))
+        }
+    }
+
+    @Test func cursorReportsKeepOriginAndControlEncoding() {
+        let (terminal,sink) = TerminalTestHarness.makeTerminal(cols:160,rows:60)
+        terminal.feed(text:"\u{1b}[35;125H\u{1b}[6n")
+        #expect(sink.sentData.last == Array("\u{1b}[35;125R".utf8))
+        terminal.feed(text:"\u{1b}[5;40r\u{1b}[?6h\u{1b}[10;8H\u{1b}[6n")
+        #expect(sink.sentData.last == Array("\u{1b}[10;8R".utf8))
+        terminal.cc.send8bit = true
+        terminal.feed(text:"\u{1b}[6n")
+        #expect(sink.sentData.last == [0x9b]+Array("10;8R".utf8))
+    }
+
     @Test(arguments:[1,7,64,65536]) func paletteCommandsMatchOrdinaryAttributesAndMetadata(chunk: Int) {
         let (fast,sink) = TerminalTestHarness.makeTerminal(cols:48,rows:4,scrollback:5)
         let (reference,other) = TerminalTestHarness.makeTerminal(cols:48,rows:4,scrollback:5)
@@ -30,6 +120,18 @@ struct ASCIIRowBatchTests {
         }
     }
 
+    @Test func resetLookaheadStopsAtTheEndOfTheSlice() {
+        for sequence in ["\u{1b}[m","\u{1b}[0m","\u{1b}[31m","\u{1b}[0K","\u{1b}[0;m","\u{1b}]m"] {
+            let bytes = Array(("skip"+sequence+"x").utf8)
+            for end in 5...bytes.count {
+                let slice = bytes[4..<end]
+                let reset = EscapeSequenceParser.sgrResetEnd(slice,from:4)
+                let valid = sequence == "\u{1b}[m" || sequence == "\u{1b}[0m"
+                #expect(reset == (valid && end >= bytes.count-1 ? bytes.count-1:nil))
+            }
+        }
+    }
+
     @Test(arguments:[1,7,64,1024,65536]) func coloredScrollRowsMatchOrdinaryParsing(chunk: Int) {
         for resetAfterLineFeed in [false,true] {
             let (fast,sink) = TerminalTestHarness.makeTerminal(cols:32,rows:4,scrollback:5)
@@ -38,7 +140,8 @@ struct ASCIIRowBatchTests {
                 let warm = String(repeating:"warm\r\n",count:20)
                 fast.feed(text:warm);reference.feed(text:warm)
                 let rows = (0..<80).map { index in
-                    "\u{1b}[38;2;\(index);33;211m\u{1b}[48;2;\(index);5;6mrow \(index) text" + (resetAfterLineFeed ? "\r\n\u{1b}[0m":"\u{1b}[0m\r\n")
+                    let reset = index.isMultiple(of:2) ? "\u{1b}[0m":"\u{1b}[m"
+                    return "\u{1b}[38;2;\(index);33;211m\u{1b}[48;2;\(index);5;6mrow \(index) text" + (resetAfterLineFeed ? "\r\n"+reset:reset+"\r\n")
                 }.joined()
                 let wrapped = "\u{1b}[38;2;1;2;3m"+String(repeating:"wide",count:20)+"\r\n\u{1b}[0m"
                 let bytes = Array(("\u{1b}[1;4;58;2;99;88;77m"+rows+"\u{1b}[6n\u{1b}[31mlegacy\u{1b}[0m\r\n"+wrapped+rows+"\u{1b}[38;2;1;2;3m界e\u{301}\u{1b}[0m\r\n").utf8)

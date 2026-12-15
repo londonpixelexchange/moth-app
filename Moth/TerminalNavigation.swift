@@ -193,11 +193,30 @@ final class TerminalTabItem: NSView {
     let button: TerminalTabButton
     let closeButton = TabCloseButton()
     var workspaceID: UUID { button.workspaceID }
-    var preferredWidth: CGFloat { min(170,max(92,ceil(button.intrinsicContentSize.width)+38)) }
+    let preferredWidth: CGFloat
+    static let bellDot: NSImage = {
+        let dot = NSImage(size:NSSize(width:13,height:10),flipped:false) { _ in
+            NSColor.systemOrange.setFill()
+            NSBezierPath(ovalIn:NSRect(x:5,y:2,width:6,height:6)).fill()
+            return true
+        }
+        dot.accessibilityDescription = localized("Bell in background tab")
+        return dot
+    }()
+    var hasPendingBell = false {
+        didSet {
+            guard oldValue != hasPendingBell else { return }
+            button.image = hasPendingBell ? Self.bellDot : nil
+            button.setAccessibilityHelp(hasPendingBell ? localized("Bell in background tab") : nil)
+        }
+    }
 
     init(button: TerminalTabButton) {
         self.button = button
+        // Measure before adding the dot so a bell never shifts other tabs or close targets.
+        preferredWidth = min(170,max(92,ceil(button.intrinsicContentSize.width)+38))
         super.init(frame:.zero)
+        button.imagePosition = .imageLeading
         closeButton.image = NSImage(systemSymbolName:"xmark",accessibilityDescription:localized("Close Tab"))?
             .withSymbolConfiguration(.init(pointSize:10,weight:.medium))
         closeButton.isBordered = false
@@ -375,6 +394,7 @@ final class TerminalTabBar: NSView {
             }
             item.target = controller; item.representedObject = workspace.id
             item.state = i == controller.index ? .on : .off
+            if workspace.hasPendingBell { item.image = TerminalTabItem.bellDot }
             item.toolTip = workspace.title; menu.addItem(item)
         }
         return menu
@@ -391,7 +411,7 @@ final class TerminalTabBar: NSView {
 extension App {
     func owner(ofTab id: UUID) -> TerminalWindowController? { windows.first { $0.workspaces.contains { $0.id == id } } }
     func checkpointTransferredSessions() {
-        if SessionRecovery.enabled && !keepingSessions && !shuttingDown { try? SessionRecovery.save(windows) }
+        saveRecoveryCheckpoint()
         buildMenu()
     }
 }

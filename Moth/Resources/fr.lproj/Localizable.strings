@@ -1181,3 +1181,7 @@
 "Moth uses less memory for scrollback and redraws less often when the cursor moves or logs scroll." = "Moth utilise moins de mémoire pour l’historique de défilement et redessine moins souvent l’écran lorsque le curseur se déplace ou que les journaux défilent.";
 "Selected text now uses native macOS drag previews." = "Le glisser-déposer du texte sélectionné utilise désormais l’aperçu natif de macOS.";
 "Programs can now request Bluetooth access without macOS terminating them because of a missing privacy description." = "Les programmes peuvent désormais demander l’accès au Bluetooth sans que macOS les ferme faute de description de l’usage prévu.";
+"An orange dot marks tabs that ring the bell in the background. Viewing the tab clears the dot." = "Un point orange signale les onglets où la cloche a sonné en arrière-plan. Il disparaît dès que vous affichez l’onglet.";
+"Scrolling and Unicode output use less processing time, and session recovery uses less memory." = "Le défilement et l’affichage de texte Unicode demandent moins de temps processeur et la récupération de session utilise moins de mémoire.";
+"Desktop notifications now work in background tabs and in panes hidden behind a maximised pane. Clicking a notification opens the sending pane." = "Les notifications de bureau fonctionnent désormais dans les onglets en arrière-plan et dans les volets masqués derrière un volet agrandi. Cliquez sur une notification pour ouvrir le volet qui l’a envoyée.";
+"Bell in background tab" = "Cloche dans un onglet en arrière-plan";

@@ -365,7 +365,7 @@ open class Terminal {
     func applyBatchedCSI(kind: Int,first: Int,second: Int,third: Int) -> Bool {
         guard coalescingOutputCallbacks else { return false }
         if kind == 72 {
-            setCursor(col:max(1,second)-1,row:max(1,first)-1)
+            setCursor(col:max(1,second)-1,row:max(1,first)-1,redrawIfUnchanged:false)
             return true
         }
         guard let attribute = FastCSI(end:0,kind:kind,first:first,second:second,third:third).applyingColor(to:curAttr) else { return false }
@@ -1290,12 +1290,12 @@ open class Terminal {
     // TODO: was this unused
     var lastBufferCol: Int = 0
     
-    /// Consume complete, fitting CRLF rows once history has reached its steady
-    /// state. No delegate can observe intermediate rows in an output batch.
+    /// Batch complete, fitting CRLF rows while history grows and rotates.
+    /// No delegate can observe intermediate rows in an output batch.
     /// Other modes and incomplete input stay on the ordinary parser path.
     struct ASCIIRowContext {
         let buffer: Buffer
-        let cols: Int,rows: Int,base: Int
+        let cols: Int,rows: Int
     }
 
     func asciiRowContext() -> ASCIIRowContext? {
@@ -1304,9 +1304,62 @@ open class Terminal {
               !marginMode,!insertMode,!userScrolling,!buffer.hasAnyImages,
               buffer.marginLeft <= 0,buffer.marginRight >= 0,
               buffer.x == 0,buffer.y == rows-1,buffer.scrollTop == 0,
-              buffer.scrollBottom == rows-1,buffer.hasScrollback,buffer.lines.isFull,
+              buffer.scrollBottom == rows-1,buffer.hasScrollback,
               buffer.yBase+rows == buffer.lines.count else { return nil }
-        return ASCIIRowContext(buffer:buffer,cols:cols,rows:rows,base:buffer.yBase)
+        return ASCIIRowContext(buffer:buffer,cols:cols,rows:rows)
+    }
+
+    /// Record the first and last printed rows before moving the viewport.
+    /// A trailing CRLF creates a blank row that only needs scroll damage.
+    private func finishGrowingRows(borrowing buffer: borrowing Buffer, rows: Int) {
+        let base = buffer.lines.count-rows
+        updateRange(borrowing:buffer,rows-1)
+        guard base > buffer.yBase else { return }
+        refreshDamage.include(rows-1,effectiveY:buffer.lastBufferStorage.y)
+        buffer.yBase = base
+        buffer.yDisp = base
+        updateScrollRange(borrowing:buffer)
+        deferredScrollCallback = true
+        deferredLineFeedCallback = true
+    }
+
+    /// Append complete lines until the history ring fills. The next parser
+    /// iteration can then switch to recycling. No callbacks run in this batch.
+    private func appendASCIIRows(_ data: ArraySlice<UInt8>, from start: Int, firstEnd: Int?,
+                                 firstCSI: FastCSI?, context: borrowing ASCIIRowContext) -> Int {
+        let buffer = context.buffer, lines = buffer.lines, cols = context.cols
+        let attribute = curAttr, blank = eraseAttr()
+        var position = start
+        data.withUnsafeBufferPointer { bytes in
+            while position < data.endIndex, !lines.isFull {
+                let index = lines.count-1, line = lines[index]
+                guard line.renderMode == .single, line.count == cols else { break }
+                let text: Range<Int>, paint: Attribute, nextBlank: Attribute
+                if firstCSI != nil {
+                    guard let row = CircularBufferLineList.coloredRow(data,bytes:bytes,from:position,cols:cols,
+                            attribute:position == start ? attribute:CharData.defaultAttr,
+                            firstCSI:position == start ? firstCSI:nil) else { break }
+                    text = row.text; paint = row.paint; nextBlank = row.blank
+                    position = row.end
+                } else {
+                    let end: Int
+                    if position == start, let firstEnd { end = firstEnd }
+                    else { end = data.startIndex + EscapeSequenceParser.printableASCIIEnd(bytes,from:position-data.startIndex) }
+                    guard end > position, end-position <= cols, end+1 < data.endIndex,
+                          data[end] == 13, data[end+1] == 10 else { break }
+                    text = position..<end; paint = attribute; nextBlank = blank
+                    position = end+2
+                }
+                line.writeASCII(data[text],at:0,attribute:paint)
+                buffer.lastBufferStorage = (index,text.count-1,cols,context.rows)
+                lines[lines.count-context.rows].compactForHistory()
+                lines.push(copyBlankLine(borrowing:buffer,attribute:nextBlank,isWrapped:false))
+            }
+        }
+        guard position > start else { return start }
+        if firstCSI != nil { curAttr = CharData.defaultAttr }
+        finishGrowingRows(borrowing:buffer,rows:context.rows)
+        return position
     }
 
     func consumeASCIIRows(_ data: ArraySlice<UInt8>,from start: Int,firstEnd: Int? = nil) -> Int {
@@ -1315,7 +1368,10 @@ open class Terminal {
     }
 
     func consumeASCIIRows(_ data: ArraySlice<UInt8>,from start: Int,firstEnd: Int?,context: borrowing ASCIIRowContext) -> Int {
-        let buffer = context.buffer,cols = context.cols,rows = context.rows,base = context.base
+        let buffer = context.buffer,cols = context.cols,rows = context.rows,base = context.buffer.yBase
+        if !buffer.lines.isFull {
+            return appendASCIIRows(data,from:start,firstEnd:firstEnd,firstCSI:nil,context:context)
+        }
         let attribute = curAttr,blank = eraseAttr()
         let result = buffer.lines.consumeASCIIRows(data,from:start,firstEnd:firstEnd,cols:cols,attribute:attribute,blank:blank)
         let consumed = result.rows
@@ -1333,7 +1389,10 @@ open class Terminal {
 
     func consumeColoredASCIIRows(_ data: ArraySlice<UInt8>,from start: Int,firstCSI: FastCSI) -> Int {
         guard data.endIndex-start >= 512,let context = asciiRowContext() else { return start }
-        let buffer = context.buffer,base = context.base,rows = context.rows,cols = context.cols
+        let buffer = context.buffer,base = context.buffer.yBase,rows = context.rows,cols = context.cols
+        if !buffer.lines.isFull {
+            return appendASCIIRows(data,from:start,firstEnd:nil,firstCSI:firstCSI,context:context)
+        }
         let result = buffer.lines.consumeColoredASCIIRows(data,from:start,firstCSI:firstCSI,cols:cols,
                                                         attribute:curAttr,blank:CharData.defaultAttr)
         guard result.rows > 0 else { return start }
@@ -1373,7 +1432,7 @@ open class Terminal {
         guard charset == nil,readingBuffer.pointee.putbackBuffer.isEmpty,!marginMode,!insertMode,
               !userScrolling,!buffer.hasAnyImages,buffer.x == 0,buffer.y == rows-1,
               buffer.scrollTop == 0,buffer.scrollBottom == rows-1,buffer.marginLeft <= 0,buffer.marginRight >= 0,buffer.hasScrollback,
-              buffer.lines.isFull,buffer.yBase+rows == buffer.lines.count,buffer.yDisp == buffer.yBase else { return start }
+              buffer.yBase+rows == buffer.lines.count,buffer.yDisp == buffer.yBase else { return start }
         let base = buffer.yBase,last = buffer.lastBufferStorage
         if last.cols == cols && last.rows == rows {
             guard last.y >= 0,last.y < buffer.lines.count else { return start }
@@ -1382,6 +1441,39 @@ open class Terminal {
         }
         guard let continuation = buffer.ordinaryRunContext()?.continuation else { return start }
         let attribute = curAttr,blank = eraseAttr()
+        if !buffer.lines.isFull {
+            // While history is growing the last character stays on the
+            // preceding line after CRLF. Use the normal push operation so
+            // frozen rows and image tracking observe each new slot.
+            let lines = buffer.lines
+            var position = start
+            data.withUnsafeBufferPointer { bytes in
+                while position < data.endIndex, !lines.isFull {
+                    let index = lines.count-1, line = lines[index]
+                    guard line.renderMode == .single, line.count == cols else { break }
+                    let remaining = UnsafeBufferPointer(rebasing:bytes[(position-data.startIndex)...])
+                    guard case .written(let written) = line.writeOrdinaryUTF8(remaining,at:0,maximumColumns:cols,
+                            attribute:attribute,continuation:continuation,cache:&scalarPrintCache) else { break }
+                    // The separate ASCII and Unicode sinks each advance the
+                    // render revision for a mixed prefix, even in one feed.
+                    if remaining[0] < 0x80, written.bytes > written.columns {
+                        line.recordSkippedASCIIWrites(1)
+                    }
+                    position += written.bytes
+                    buffer.lastBufferStorage = (index,written.lastLeadOffset,cols,rows)
+                    guard position+1 < data.endIndex, data[position] == 13, data[position+1] == 10 else {
+                        buffer.x = written.columns
+                        break
+                    }
+                    lines[lines.count-rows].compactForHistory()
+                    lines.push(copyBlankLine(borrowing:buffer,attribute:blank,isWrapped:false))
+                    position += 2
+                }
+            }
+            guard position > start else { return start }
+            finishGrowingRows(borrowing:buffer,rows:rows)
+            return position
+        }
         let result = data.withUnsafeBufferPointer {
             buffer.lines.consumeOrdinaryRows(UnsafeBufferPointer(rebasing:$0[(start-data.startIndex)...]),
                                              cols:cols,attribute:attribute,continuation:continuation,blank:blank,cache:&scalarPrintCache)
@@ -2585,13 +2677,14 @@ open class Terminal {
     //
     func cmdCursorPosition (_ pars: [Int], _ collect: cstring)
     {
-        setCursor (col: pars.count >= 2 ? (max (1, pars [1])-1) : 0, row: pars.count >= 1 ? (max (1, pars [0]) - 1) : 0)
+        setCursor (col: pars.count >= 2 ? (max (1, pars [1])-1) : 0,
+                   row: pars.count >= 1 ? (max (1, pars [0]) - 1) : 0,
+                   redrawIfUnchanged: false)
     }
     
-    func setCursor (col: Int, row: Int)
+    func setCursor (col: Int, row: Int, redrawIfUnchanged: Bool = true)
     {
         let buffer = self.buffer
-        updateRange(borrowing:buffer,buffer.y)
         if col >= 0,row >= 0 {
             let column = col + (originMode && usingMargins() ? buffer.marginLeft : 0)
             let destination = row + (originMode ? buffer.scrollTop : 0)
@@ -2600,12 +2693,18 @@ open class Terminal {
                     ? min(buffer.scrollBottom,max(buffer.scrollTop,destination))
                     : min(rows-1,destination)
                 if destination == boundedRow {
+                    let oldRow = buffer.y, oldColumn = buffer.x
                     buffer.positionCursor(column:column,row:boundedRow)
-                    updateRange(borrowing:buffer,boundedRow)
+                    // CUP alone causes no damage at the same position. Compare
+                    // after applying margins and the destination line's width.
+                    if redrawIfUnchanged || oldRow != boundedRow || oldColumn != buffer.x {
+                        refreshDamage.includeRows(oldRow,boundedRow,base:buffer._yDisp)
+                    }
                     return
                 }
             }
         }
+        updateRange(borrowing:buffer,buffer.y)
         if originMode {
             buffer.x = col + (usingMargins () ? buffer.marginLeft : 0)
             buffer.y = buffer.scrollTop + row
@@ -3881,7 +3980,15 @@ open class Terminal {
                 
                 // Need the max, because the cursor could be before the leftMargin
                 let x = max (1, buffer.x + 1 - (originMode ? buffer.marginLeft : 0))
-                sendResponse (cc.CSI, "\(y);\(x)R")
+                var reply = [UInt8]()
+                reply.reserveCapacity(12)
+                if cc.send8bit { reply.append(0x9b) }
+                else { reply.append(0x1b); reply.append(0x5b) }
+                Self.appendCoordinate(y, to: &reply)
+                reply.append(0x3b)
+                Self.appendCoordinate(x, to: &reply)
+                reply.append(0x52)
+                tdel?.send(source:self,data:reply[...])
             default:
                 break;
             }
@@ -3936,6 +4043,18 @@ open class Terminal {
                 break
             }
         }
+    }
+
+    /// Cursor coordinates are one-based. Encode the common range directly
+    /// and retain decimal formatting for arbitrarily large terminal sizes.
+    private static func appendCoordinate(_ value: Int, to reply: inout [UInt8]) {
+        if value >= 1000 {
+            reply.append(contentsOf: String(value).utf8)
+            return
+        }
+        if value >= 100 { reply.append(48 + UInt8(value / 100)) }
+        if value >= 10 { reply.append(48 + UInt8(value / 10 % 10)) }
+        reply.append(48 + UInt8(value % 10))
     }
 
     //

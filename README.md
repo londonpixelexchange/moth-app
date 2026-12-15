@@ -61,10 +61,20 @@ context menu can copy the last command's output. Disable the startup wrappers
 with `advanced.shellIntegration = false`. Existing bash DEBUG traps are preserved;
 command tracking requires that trap to be available.
 
-Enable native notifications in Settings → Bell, or set
-`bell.desktopNotifications = true`. Programs can send OSC 777 notifications;
-macOS requests permission on first use. Historical output replay does not notify
-again. OSC 52 clipboard writes are separately enabled through
+When a bell rings in another tab or an inactive window, an orange dot marks
+the tab until you view it. To try this, run `sleep 3 && printf '\a'` and switch tabs.
+
+To receive desktop notifications from programs, enable them in Settings → Bell
+or set `bell.desktopNotifications = true`. Try this OSC 777 command in a shell.
+
+```sh
+printf '\033]777;notify;Build;Done\007'
+```
+
+macOS requests permission on first use. Click the notification to return to the
+sending pane. The final `\007` ends the notification without ringing the bell.
+Replaying session history never sends notifications again.
+OSC 52 clipboard writes are separately enabled through
 `advanced.allowRemoteClipboard = true`.
 
 When a command requests access to Bluetooth, the camera or another protected

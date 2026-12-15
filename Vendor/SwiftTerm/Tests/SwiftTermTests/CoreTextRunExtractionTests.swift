@@ -63,7 +63,8 @@ struct CoreTextRunExtractionTests {
             let end = min(max(0,source.location+source.length-1),input.utf16Columns.count-1)
             prepared.append(PreparedViewRun(attributes:attrs,font:font,glyphs:glyphs,positions:positions,
                                             startColumn:(start...end).map { input.utf16Columns[$0] }.min()!,
-                                            endColumn:(start...end).map { input.utf16Columns[$0]+input.utf16Widths[$0] }.max()!))
+                                            endColumn:(start...end).map { input.utf16Columns[$0]+input.utf16Widths[$0] }.max()!,
+                                            sourceRange:source))
         }
         return prepared
     }
@@ -80,6 +81,7 @@ struct CoreTextRunExtractionTests {
             #expect(a.glyphs == b.glyphs)
             #expect(a.positions == b.positions)
             #expect(a.startColumn == b.startColumn && a.endColumn == b.endColumn)
+            #expect(a.sourceRange.location == b.sourceRange.location && a.sourceRange.length == b.sourceRange.length)
             #expect(a.font.isEqual(b.font))
             #expect((a.attributes as NSDictionary).isEqual(b.attributes as NSDictionary))
         }
@@ -108,6 +110,51 @@ struct CoreTextRunExtractionTests {
             compare(extract(value),expected)
             compare(extract(value,pointers:[]),expected)
         }
+    }
+
+    private func splitPaint(_ text: NSAttributedString) -> MetalTerminalRenderer.SplitPaint? {
+        var range = NSRange()
+        let first = text.attributes(at:0,effectiveRange:&range)
+        return MetalTerminalRenderer.SplitPaint(text,attributes:first,range:range)
+    }
+
+    @Test func recoloringTwoStylesMatchesIndependentShaping() throws {
+        func line(_ color: NSColor,selected: Bool) -> NSAttributedString {
+            var first: [NSAttributedString.Key:Any] = [.font:font,.ligature:1,.foregroundColor:color,
+                .underlineStyle:1,.underlineColor:color,.backgroundColor:NSColor.black]
+            if selected { first[.selectionBackgroundColor] = NSColor.yellow }
+            let text = NSMutableAttributedString(string:"ffi -> 界 e\u{301} 👩🏽‍💻 אבג ",attributes:first)
+            text.append(NSAttributedString(string:"suffix العربية",attributes:[.font:font,.ligature:1,
+                .foregroundColor:NSColor.white,.backgroundColor:color,.strikethroughStyle:1,.strikethroughColor:color]))
+            return text
+        }
+        let before = line(.red,selected:true),after = line(.green,selected:false)
+        let original = try #require(splitPaint(before))
+        let updated = try #require(splitPaint(after))
+        #expect(original.text == updated.text && original.boundary == updated.boundary)
+        let cached = input(before).prepare().runs
+        #expect(cached.count > 2)
+        let repainted = try #require(updated.repaint(cached))
+        compare(repainted,oldExtractor(input(after)))
+        let restored = try #require(original.repaint(repainted))
+        compare(restored,oldExtractor(input(before)))
+    }
+
+    @Test func colorOnlyBoundariesAndAmbiguousSourceRangesKeepExactShaping() throws {
+        let text = NSMutableAttributedString(string:"ffi",attributes:[.font:font,.ligature:1,.foregroundColor:NSColor.red])
+        text.addAttribute(.foregroundColor,value:NSColor.blue,range:NSRange(location:1,length:2))
+        #expect(splitPaint(text) == nil)
+        text.addAttribute(.underlineStyle,value:1,range:NSRange(location:0,length:1))
+        let pair = try #require(splitPaint(text))
+        #expect(pair.boundary == 1)
+        for range in [CFRange(location:0,length:2),CFRange(location:-1,length:1),
+                      CFRange(location:1,length:0),CFRange(location:2,length:2)] {
+            let run = PreparedViewRun(attributes:[:],font:font,glyphs:[1],positions:[.zero],
+                                      startColumn:0,endColumn:1,sourceRange:range)
+            #expect(pair.repaint([run]) == nil)
+        }
+        text.addAttribute(.kern,value:1,range:NSRange(location:2,length:1))
+        #expect(splitPaint(text) == nil)
     }
 
     @Test func nonmonotonicAndOutOfRangeCustomMapsRetainDictionaryAnchors() {

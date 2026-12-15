@@ -4,6 +4,25 @@ import Testing
 @testable import SwiftTerm
 
 struct SegmentShapeKeyTests {
+    @Test func oneOffTextStopsChurningTheCacheAndRepeatedTextRestoresIt() {
+        var admission = MetalTerminalRenderer.ShapeAdmission()
+        let text = NSAttributedString(string:"界 café 🦋")
+        func lookup(_ string: NSAttributedString) -> Bool { admission.shouldLookup(string) }
+        for i in 0..<4 {
+            #expect(lookup(NSAttributedString(string:"row \(i)")))
+            admission.record(hit:false)
+        }
+        #expect(!lookup(text))
+        #expect(lookup(text))
+        admission.record(hit:false)
+        #expect(lookup(text))
+        admission.record(hit:true)
+        #expect(lookup(NSAttributedString(string:"brand new")))
+        for _ in 0..<4 { admission.record(hit:false) }
+        admission.beginFrame()
+        #expect(lookup(NSAttributedString(string:"new frame")))
+    }
+
     private typealias Key = MetalTerminalRenderer.SegmentShapeKey
     private func key(_ text: NSAttributedString,column: Int = 0,cellWidth: CGFloat = 8) -> Key {
         Key(text:text,column:column,utf16Columns:Array(0..<text.length),utf16Widths:Array(repeating:1,count:text.length),cellWidth:cellWidth)

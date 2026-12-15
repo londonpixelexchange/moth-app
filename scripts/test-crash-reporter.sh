@@ -9,6 +9,11 @@ trap 'rm -rf "$MOTH_CRASH_TEST"' EXIT
 cat > "$MOTH_CRASH_TEST/main.swift" <<'SWIFT'
 import Foundation
 
+// This fixture compiles the reporter without the application entry point.
+func localized(_ source: String) -> String {
+    Bundle.main.localizedString(forKey: source, value: source, table: nil)
+}
+
 let folder = URL(fileURLWithPath: CommandLine.arguments[1])
 let id = "11111111-2222-3333-4444-555555555555"
 let header: [String: Any] = ["bundleID": "dev.getmoth.Moth", "app_version": "1.2.3", "build_version": "42", "os_version": "macOS test", "timestamp": "private timestamp", "crashReporterKey": "private-machine-key"]

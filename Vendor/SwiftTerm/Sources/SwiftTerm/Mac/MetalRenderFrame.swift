@@ -440,7 +440,8 @@ final class MetalRenderFrameCapture {
                                                                   utf16Widths:original.utf16Widths,cellWidth:cell.width)
                                 let runs = source.prepare().runs.map { run in
                                     PreparedViewRun(attributes:Self.frozenAttributes(run.attributes),font:run.font,glyphs:run.glyphs,
-                                                    positions:run.positions,startColumn:run.startColumn,endColumn:run.endColumn)
+                                                    positions:run.positions,startColumn:run.startColumn,endColumn:run.endColumn,
+                                                    sourceRange:run.sourceRange)
                                 }
                                 mainPreparedSegments += 1
                                 return ViewLineSegment(input:frozen,runs:runs)

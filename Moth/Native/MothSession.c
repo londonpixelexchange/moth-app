@@ -4,6 +4,7 @@
 
 #include "MothSession.h"
 #include <sys/socket.h>
+#include <sys/select.h>
 #include <sys/un.h>
 #include <sys/ioctl.h>
 #include <sys/stat.h>
@@ -20,6 +21,8 @@
 #include <time.h>
 #include <arpa/inet.h>
 #include <libkern/OSByteOrder.h>
+#include <compression.h>
+#include <sys/mman.h>
 
 // The helper owns the shell and PTY output. A GUI disconnect never signals the shell.
 // One authenticated local client at a time. All sockets and PTYs are close-on-exec.
@@ -27,18 +30,67 @@
 #define JOURNAL_LIMIT (64u * 1024u * 1024u)
 #define PACKET_LIMIT (1024u * 1024u)
 #define OUTPUT_LIMIT (256u * 1024u)
-typedef struct Packet { struct Packet *next; size_t size; unsigned char bytes[]; } Packet;
-typedef struct { Packet *head, *tail; size_t size; int truncated; } Journal;
+#define JOURNAL_HOT (1024u * 1024u)
+// Charge the original size, including the same two-word header, even after
+// compression. Reconnect sees exactly the same history and truncation point.
+typedef struct Packet {
+    struct Packet *next;
+    uint32_t size;
+    uint32_t encoded_size:31; // Zero for plain packets.
+    uint32_t mapped:1;
+    unsigned char bytes[];
+} Packet;
+typedef struct {
+    Packet *head, *tail, *scanned;
+    size_t size, unscanned;
+    int truncated;
+} Journal;
 static void packet_header(unsigned char *bytes, uint8_t type, uint32_t size) {
     bytes[0] = type;
     uint32_t network_size = htonl(size);
     memcpy(bytes + 1, &network_size, sizeof(network_size));
 }
-static Packet *journal_packet(const unsigned char *bytes, size_t size) {
+// Return large payloads to the kernel as soon as they become cold. The
+// general allocator can keep freed blocks resident for the life of the tab.
+static Packet *journal_alloc(size_t size) {
+    if (size >= 16384) {
+        Packet *p = mmap(NULL, sizeof(*p) + size, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANON, -1, 0);
+        if (p != MAP_FAILED) {
+            p->mapped = 1;
+            return p;
+        }
+    }
     Packet *p = malloc(sizeof(*p) + size);
+    if (p) p->mapped = 0;
+    return p;
+}
+static void journal_free(Packet *p) {
+    if (p->mapped) munmap(p, sizeof(*p) + p->size);
+    else free(p);
+}
+static Packet *journal_pop(Journal *j) {
+    Packet *p = j->head;
+    size_t cost = sizeof(*p) + p->size;
+    j->head = p->next;
+    j->size -= cost;
+    if (!j->scanned) j->unscanned -= cost;
+    else if (j->scanned == p) j->scanned = NULL;
+    j->truncated = 1;
+    return p;
+}
+static Packet *journal_packet(Journal *j, const unsigned char *bytes, size_t size) {
+    // Reuse an exact-size packet only when appending would evict it anyway.
+    // A sustained stream can cycle through the journal without allocating.
+    Packet *p = j->head;
+    if (p && !p->encoded_size && p != j->tail && p->size == size && j->size + sizeof(*p) + size > JOURNAL_LIMIT) {
+        p = journal_pop(j);
+    } else {
+        p = journal_alloc(size);
+    }
     if (!p) return NULL;
     p->next = NULL;
-    p->size = size;
+    p->size = (uint32_t)size;
+    p->encoded_size = 0;
     memcpy(p->bytes, bytes, size);
     return p;
 }
@@ -46,7 +98,9 @@ static Packet *packet(uint8_t type, const void *data, uint32_t size) {
     Packet *p = malloc(sizeof(*p) + size + 5);
     if (!p) return NULL;
     p->next = NULL;
+    p->mapped = 0;
     p->size = size + 5;
+    p->encoded_size = 0;
     packet_header(p->bytes, type, size);
     if (size) memcpy(p->bytes + 5, data, size);
     return p;
@@ -55,9 +109,56 @@ static void journal_add(Journal *j, Packet *p) {
     if (!p) { j->truncated=1; return; }
     if (j->tail) j->tail->next = p; else j->head = p;
     j->tail = p; j->size += sizeof(*p)+p->size;
-    while (j->size > JOURNAL_LIMIT && j->head != j->tail) {
-        Packet *old = j->head; j->head = old->next; j->size -= sizeof(*old)+old->size; free(old); j->truncated = 1;
+    j->unscanned += sizeof(*p) + p->size;
+    while (j->size > JOURNAL_LIMIT && j->head != j->tail) journal_free(journal_pop(j));
+}
+// On Darwin a zero-timeout poll can arm a timer for every packet. Use
+// select for the common read-only check. The main poll still handles all
+// events, including hangups, pending writes and large descriptors.
+static int journal_idle(struct pollfd *fds, nfds_t count) {
+    fd_set readers;
+    FD_ZERO(&readers);
+    int highest = -1;
+    for (nfds_t i = 0; i < count; i++) {
+        int fd = fds[i].fd;
+        if (fd < 0) continue;
+        if (fd >= FD_SETSIZE || fds[i].events != POLLIN) return poll(fds, count, 0) == 0;
+        FD_SET(fd, &readers);
+        if (fd > highest) highest = fd;
     }
+    struct timeval now = {0,0};
+    return select(highest+1, &readers, NULL, NULL, &now) == 0;
+}
+// Only run after a quiet interval. Check for pending I/O between large
+// packets or batches of small ones. Leave the newest MiB in its live form.
+static int journal_compact_step(Journal *j, unsigned char *frame) {
+    for (int i = 0; i < 64; i++) {
+        Packet **link = j->scanned ? &j->scanned->next : &j->head;
+        Packet *p = *link;
+        if (!p || j->unscanned < JOURNAL_HOT + sizeof(*p) + p->size) return 0;
+        j->unscanned -= sizeof(*p) + p->size;
+        j->scanned = p;
+        if (p->size < 1024 || p->size > 13 + OUTPUT_LIMIT) continue;
+        // Sample the prefix to avoid a full pass over high-entropy data.
+        if (p->size >= 16384 && !compression_encode_buffer(frame, 1536, p->bytes, 2048,
+                                                           NULL, COMPRESSION_LZ4_RAW)) break;
+        size_t n = compression_encode_buffer(frame, p->size * 3 / 4, p->bytes, p->size,
+                                             NULL, COMPRESSION_LZ4_RAW);
+        if (n) {
+            Packet *smaller = malloc(sizeof(*smaller) + n);
+            if (smaller) {
+                smaller->mapped = 0;
+                smaller->next = p->next;
+                smaller->size = p->size;
+                smaller->encoded_size = (uint32_t)n;
+                memcpy(smaller->bytes, frame, n);
+                *link = j->scanned = smaller;
+                journal_free(p);
+            }
+        }
+        break;
+    }
+    return 1;
 }
 // Terminal queries can stop their producer until the frontend replies.
 // A query-shaped suffix is therefore a useful packet boundary. False matches
@@ -185,8 +286,15 @@ int moth_session_send(int fd, uint8_t type, const void *data, uint32_t count) {
 }
 int moth_session_send_from(int fd, uint8_t type, const void *data, uint32_t count, uint32_t offset) {
     if (count > PACKET_LIMIT) { errno = EMSGSIZE; return -1; }
+    if (offset > count + 5) { errno = EINVAL; return -1; }
+    // ACKs, resizes and small input packets need no heap allocation.
+    unsigned char small[5 + 64];
+    if (count <= sizeof(small) - 5) {
+        packet_header(small, type, count);
+        if (count) memcpy(small + 5, data, count);
+        return write_all(fd, small + offset, count + 5 - offset);
+    }
     Packet *p = packet(type,data,count); if (!p) return -1;
-    if (offset > p->size) { free(p); errno=EINVAL; return -1; }
     int result = write_all(fd,p->bytes+offset,p->size-offset); free(p); return result;
 }
 // One nonblocking send. The caller owns ordering and queues any suffix.
@@ -216,8 +324,8 @@ static void child_changed(int unused) {
 }
 static void end_shell(int master, pid_t child) {
     pid_t foreground = tcgetpgrp(master);
-    if (foreground > 0 && foreground != getpgrp()) kill(-foreground,SIGHUP);
-    kill(-child,SIGHUP); kill(child,SIGHUP);
+    if (foreground > 0 && foreground != child && foreground != getpgrp()) kill(-foreground,SIGHUP);
+    if (child > 0 && kill(-child,SIGHUP) < 0) kill(child,SIGHUP);
 }
 // ACKs may wait for the next bounded output batch; input, resize and close
 // packets interrupt gathering. Peek only a bounded prefix without consuming
@@ -265,7 +373,9 @@ int moth_session_broker(const char *path, int rows, int cols, const char *shell,
     // frame budget. A blocked poll starts a fresh, bounded burst window.
     size_t output_limit = 64u * 1024u;
     size_t output_burst_bytes = 0;
+    int resumed_after_idle = 0;
     Journal journal = {0}; uint64_t sequence = 0, acknowledged = 0,input_nonce=0;
+    unsigned char frame[13 + OUTPUT_LIMIT];
     int input_handoff=0;
     unsigned char *input = malloc(PACKET_LIMIT + 5); size_t input_count = 0;
     unsigned char *pending = malloc(PACKET_LIMIT); size_t pending_count = 0, pending_offset = 0;
@@ -275,11 +385,21 @@ int moth_session_broker(const char *path, int rows, int cols, const char *shell,
         if (pending_count > pending_offset) fds[1].events |= POLLOUT;
         int timeout=-1;
         if (reaped) { long remaining=86400-(time(NULL)-ended_at); timeout=remaining>0 ? (int)(remaining*1000) : 0; }
+        int can_compact = timeout != 0 && journal.unscanned >= 2 * JOURNAL_HOT;
+        if (can_compact) timeout = 200;
         uint64_t poll_started = clock_gettime_nsec_np(CLOCK_UPTIME_RAW);
         int ready = poll(fds,4,timeout);
-        if (ready >= 0 && clock_gettime_nsec_np(CLOCK_UPTIME_RAW)-poll_started >= 2000000u) {
-            output_limit = 64u * 1024u;
+        uint64_t elapsed = clock_gettime_nsec_np(CLOCK_UPTIME_RAW) - poll_started;
+        if (ready >= 0 && elapsed >= 2000000u) {
+            // After a quiet display interval, let more of the initial redraw
+            // reach the frontend together. Never wait for a packet to fill.
+            resumed_after_idle = elapsed >= 16000000u;
+            output_limit = (resumed_after_idle ? 128u : 64u) * 1024u;
             output_burst_bytes = 0;
+        }
+        if (ready == 0 && can_compact) {
+            while (journal_compact_step(&journal, frame) && journal_idle(fds, 4)) {}
+            continue;
         }
         if (fds[3].revents & POLLIN) { unsigned char bytes[64]; while (read(wake[0],bytes,sizeof(bytes))>0) {} }
         if (ready < 0 && errno != EINTR) break;
@@ -307,9 +427,19 @@ int moth_session_broker(const char *path, int rows, int cols, const char *shell,
                     // Replay uses the original grid, then every recorded resize. Never reply to
                     // historical terminal queries or replay bells/clipboard writes in the GUI.
                     for (Packet *p=journal.head; !ok && p; p=p->next) {
-                        uint8_t saved_type = p->bytes[0];
-                        if (saved_type == 'O' && p->size >= 13) { uint64_t value; memcpy(&value,p->bytes+5,8); if (OSSwapBigToHostInt64(value) <= acknowledged) p->bytes[0]='P'; }
-                        ok=write_all(client,p->bytes,p->size); p->bytes[0]=saved_type;
+                        unsigned char *bytes = p->bytes;
+                        if (p->encoded_size) {
+                            if (p->size > sizeof(frame) ||
+                                compression_decode_buffer(frame, p->size, bytes, p->encoded_size,
+                                                          NULL, COMPRESSION_LZ4_RAW) != p->size) {
+                                ok = -1;
+                                break;
+                            }
+                            bytes = frame;
+                        }
+                        uint8_t saved_type = bytes[0];
+                        if (saved_type == 'O' && p->size >= 13) { uint64_t value; memcpy(&value,bytes+5,8); if (OSSwapBigToHostInt64(value) <= acknowledged) bytes[0]='P'; }
+                        ok=write_all(client,bytes,p->size); bytes[0]=saved_type;
                     }
                     if (!ok) ok=moth_session_send(client,'E',NULL,0);
                     replay_timeout.tv_sec=2; setsockopt(client,SOL_SOCKET,SO_SNDTIMEO,&replay_timeout,sizeof(replay_timeout));
@@ -351,16 +481,28 @@ int moth_session_broker(const char *path, int rows, int cols, const char *shell,
             if(moth_session_send_input_handoff(client,master,input_nonce)) {close(client);client=-1;input_count=0;}
         }
         if (!eof && (fds[1].revents & (POLLIN|POLLHUP|POLLERR))) {
-            unsigned char frame[13 + OUTPUT_LIMIT];
             unsigned char *output = frame + 13;
-            size_t count=0; unsigned int calls=0; int empty_reads=0;
+            size_t count=0; unsigned int calls=0; int empty_reads=0, query=0;
             // Gather only bytes available now. The byte cap returns control to
             // input/resize/ACK handling even if the shell continuously writes.
-            const size_t frame_limit = output_limit;
+            // Darwin commonly delivers 1 KiB PTY chunks. Keep those intact
+            // while fitting the journal header and framing in the page budget.
+            const size_t frame_limit = (output_limit - sizeof(Packet) - 13) & ~(size_t)1023;
+            // A slow producer can take several milliseconds to fill the first
+            // packet after idle. Start parsing promptly, then gather normally.
+            const int first = resumed_after_idle && output_burst_bytes == 0;
+            const uint64_t started = first ? clock_gettime_nsec_np(CLOCK_UPTIME_RAW) : 0;
             while (count < frame_limit && calls++ < 2048) {
-                if (client >= 0 && count > 0 && (calls & 15) == 0 && control_waiting(client,input_count)) break;
+                if (count && (calls & 15) == 0) {
+                    if (first && clock_gettime_nsec_np(CLOCK_UPTIME_RAW) - started >= 250000u) break;
+                    if (client >= 0 && control_waiting(client,input_count)) break;
+                }
                 ssize_t n=read(master,output+count,frame_limit-count);
-                if (n>0) { count+=(size_t)n; empty_reads=0;if(query_suffix(output,count))break;continue; }
+                if (n>0) {
+                    count+=(size_t)n; empty_reads=0;
+                    if (query_suffix(output,count)) { query=1; break; }
+                    continue;
+                }
                 // Retry a bounded number of immediately nonblocking reads
                 // while a burst producer refills the queue. Tiny replies get
                 // a smaller retry budget; control probes and total call/byte
@@ -371,14 +513,23 @@ int moth_session_broker(const char *path, int rows, int cols, const char *shell,
                 break;
             }
             if (count>0) {
-                if (output_burst_bytes < 512u * 1024u) output_burst_bytes += count;
-                output_limit = output_burst_bytes >= 512u * 1024u ? OUTPUT_LIMIT : 64u * 1024u;
+                // Shorter follow-ups overlap parsing with the rest of a redraw.
+                // A query ends the burst even if poll never sleeps for a reply.
+                if (query) {
+                    output_burst_bytes = 0;
+                    resumed_after_idle = 0;
+                } else if (output_burst_bytes < 512u * 1024u) {
+                    output_burst_bytes += count;
+                }
+                output_limit = output_burst_bytes >= 512u * 1024u ? OUTPUT_LIMIT
+                              : (resumed_after_idle ? 64u : 128u) * 1024u;
                 uint64_t value=OSSwapHostToBigInt64(++sequence);
                 packet_header(frame, 'O', (uint32_t)count + 8);
                 memcpy(frame + 5, &value, sizeof(value));
                 size_t frame_size = 13 + count;
-                journal_add(&journal, journal_packet(frame, frame_size));
                 int sent = client < 0 ? 0 : write_all(client, frame, frame_size);
+                // Journal even a failed send before processing any reconnect.
+                journal_add(&journal, journal_packet(&journal, frame, frame_size));
                 if (sent) { close(client); client=-1; }
             }
         }
@@ -391,10 +542,14 @@ int moth_session_broker(const char *path, int rows, int cols, const char *shell,
         // a day; live detached sessions have no artificial time limit.
         if (reaped && time(NULL)-ended_at>86400) break;
     }
-    if (explicit_close || !reaped) end_shell(master,child);
-    close(master); if (client>=0) close(client); close(listener); child_wake_fd=-1; close(wake[0]); close(wake[1]); unlink(path);
+    // Send one hangup per live group. Closing the PTY immediately can
+    // interrupt the shell while it forwards that signal to background jobs.
+    if (explicit_close || !reaped) end_shell(master,reaped ? 0 : child);
+    if (client>=0) close(client);
+    close(listener); child_wake_fd=-1; close(wake[0]); close(wake[1]); unlink(path);
     if (!reaped) { for (int i=0;i<20;i++) { if (waitpid(child,&status,WNOHANG)==child) { reaped=1; break; } usleep(10000); } if (!reaped) { kill(-child,SIGKILL); kill(child,SIGKILL); waitpid(child,&status,0); } }
-    while (journal.head) { Packet *p=journal.head; journal.head=p->next; free(p); }
+    close(master);
+    while (journal.head) { Packet *p=journal.head; journal.head=p->next; journal_free(p); }
     free(input); free(pending); return 0;
 }
 

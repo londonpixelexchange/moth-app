@@ -444,7 +444,6 @@ internal class CircularBufferLineList {
         var position = start,consumed = 0,lastColumn = 0,head = startIndex
         let capacity = array.count
         var current = (head+capacity-1)%capacity
-        var pendingClear: BufferLine?
         data.withUnsafeBufferPointer { bytes in
             array.withUnsafeBufferPointer { cells in
                 while position < data.endIndex {
@@ -455,17 +454,16 @@ internal class CircularBufferLineList {
                     guard length > 0,length <= cols,position+1 < data.endIndex,
                           data[position] == 13,data[position+1] == 10,
                           let line = cells[current],(consumed > 0 || line.renderMode == .single),line.count == cols,
-                          let recycled = cells[head] else { position = begin;break }
+                          cells[head] != nil else { position = begin;break }
                     if consumed > 0 { line.writeRecycledASCII(data[begin..<position],attribute:attribute,blank:blank) }
                     else { line.writeASCII(data[begin..<position],at:0,attribute:attribute) }
-                    pendingClear = recycled
                     current = head;head += 1
                     if head == capacity { head = 0 }
                     position += 2;consumed += 1;lastColumn = length-1
                 }
                 // A stopped or completed stream must still expose a blank
                 // new bottom row before any fallback command or callback.
-                pendingClear?.clear(with:blank)
+                if consumed > 0 { cells[current]?.clear(with:blank) }
             }
         }
         startIndex = head
@@ -473,6 +471,39 @@ internal class CircularBufferLineList {
         return (position,consumed,lastColumn)
     }
     
+    /// Decode a complete SGR-prefixed line before changing the buffer. A reset
+    /// after CRLF preserves the previous background on the new blank line.
+    @inline(__always)
+    static func coloredRow(_ data: ArraySlice<UInt8>, bytes: UnsafeBufferPointer<UInt8>,
+                           from position: Int, cols: Int, attribute: Attribute, firstCSI: FastCSI?)
+        -> (text: Range<Int>, paint: Attribute, blank: Attribute, end: Int)? {
+        var next = position,paint = attribute,commands = 0
+        while next < data.endIndex,data[next] == 0x1b {
+            let decoded = next == position && firstCSI != nil ? firstCSI : EscapeSequenceParser.decodeFastCSI(data,from:next)
+            guard commands < 8,let command = decoded,let nextPaint = command.applyingColor(to:paint) else { return nil }
+            paint = nextPaint
+            next = command.end;commands += 1
+        }
+        guard commands > 0,next < data.endIndex else { return nil }
+        let textStart = next
+        let offset = textStart-data.startIndex
+        let bounded = UnsafeBufferPointer(start:bytes.baseAddress,count:offset+min(cols,bytes.count-offset))
+        let textEnd = data.startIndex+EscapeSequenceParser.printableASCIIEnd(bounded,from:offset)
+        let length = textEnd-textStart
+        guard length > 0,length <= cols else { return nil }
+        let rowEnd: Int,nextBlank: Attribute
+        if textEnd+2 < data.endIndex,data[textEnd] == 0x1b,
+           let resetEnd = EscapeSequenceParser.sgrResetEnd(data,from:textEnd),
+           resetEnd+1 < data.endIndex,data[resetEnd] == 13,data[resetEnd+1] == 10 {
+            rowEnd = resetEnd+2;nextBlank = CharData.defaultAttr
+        } else if textEnd+3 < data.endIndex,data[textEnd] == 13,data[textEnd+1] == 10,data[textEnd+2] == 0x1b,
+                  let resetEnd = EscapeSequenceParser.sgrResetEnd(data,from:textEnd+2) {
+            rowEnd = resetEnd
+            nextBlank = Attribute(fg:CharData.defaultAttr.fg,bg:paint.bg,style:CharData.defaultAttr.style)
+        } else { return nil }
+        return (textStart..<textEnd, paint, nextBlank, rowEnd)
+    }
+
     /// Complete color-prefixed rows share the ordinary full-history rotation.
     /// Look ahead through each complete reset/CRLF before mutating that row.
     func consumeColoredASCIIRows(_ data: ArraySlice<UInt8>,from start: Int,firstCSI: FastCSI,
@@ -480,46 +511,25 @@ internal class CircularBufferLineList {
         precondition(count == maxLength)
         var position = start,consumed = 0,lastColumn = 0,head = startIndex
         let capacity = array.count
-        var current = (head+capacity-1)%capacity,pendingClear: BufferLine?
+        var current = (head+capacity-1)%capacity
         var pendingBlank = blank
         data.withUnsafeBufferPointer { bytes in
             array.withUnsafeBufferPointer { cells in
                 while position < data.endIndex {
-                    var next = position,paint = consumed == 0 ? attribute:CharData.defaultAttr,commands = 0
-                    while next < data.endIndex,data[next] == 0x1b {
-                        let decoded = next == start ? firstCSI:EscapeSequenceParser.decodeFastCSI(data,from:next)
-                        guard commands < 8,let command = decoded,let nextPaint = command.applyingColor(to:paint) else { break }
-                        paint = nextPaint
-                        next = command.end;commands += 1
-                    }
-                    guard commands > 0,next < data.endIndex else { break }
-                    let textStart = next
-                    let offset = textStart-data.startIndex
-                    let bounded = UnsafeBufferPointer(start:bytes.baseAddress,count:offset+min(cols,bytes.count-offset))
-                    let textEnd = data.startIndex+EscapeSequenceParser.printableASCIIEnd(bounded,from:offset)
-                    let length = textEnd-textStart
-                    guard length > 0,length <= cols else { break }
-                    let rowEnd: Int,nextBlank: Attribute
-                    if textEnd+2 < data.endIndex,data[textEnd] == 0x1b,
-                       let reset = EscapeSequenceParser.decodeFastCSI(data,from:textEnd),reset.kind == 0,
-                       reset.end+1 < data.endIndex,data[reset.end] == 13,data[reset.end+1] == 10 {
-                        rowEnd = reset.end+2;nextBlank = CharData.defaultAttr
-                    } else if textEnd+3 < data.endIndex,data[textEnd] == 13,data[textEnd+1] == 10,data[textEnd+2] == 0x1b,
-                              let reset = EscapeSequenceParser.decodeFastCSI(data,from:textEnd+2),reset.kind == 0 {
-                        rowEnd = reset.end
-                        nextBlank = Attribute(fg:CharData.defaultAttr.fg,bg:paint.bg,style:CharData.defaultAttr.style)
-                    } else { break }
+                    guard let row = Self.coloredRow(data, bytes:bytes, from:position, cols:cols,
+                            attribute:consumed == 0 ? attribute:CharData.defaultAttr,
+                            firstCSI:consumed == 0 ? firstCSI:nil) else { break }
                     guard
                           let line = cells[current],(consumed > 0 || line.renderMode == .single),line.count == cols,
-                          let recycled = cells[head] else { break }
-                    if consumed == 0 { line.writeASCII(data[textStart..<textEnd],at:0,attribute:paint) }
-                    else { line.writeRecycledASCII(data[textStart..<textEnd],attribute:paint,blank:pendingBlank) }
-                    pendingClear = recycled;pendingBlank = nextBlank
+                          cells[head] != nil else { break }
+                    if consumed == 0 { line.writeASCII(data[row.text],at:0,attribute:row.paint) }
+                    else { line.writeRecycledASCII(data[row.text],attribute:row.paint,blank:pendingBlank) }
+                    pendingBlank = row.blank
                     current = head;head += 1
                     if head == capacity { head = 0 }
-                    position = rowEnd;consumed += 1;lastColumn = length-1
+                    position = row.end;consumed += 1;lastColumn = row.text.count-1
                 }
-                pendingClear?.clear(with:pendingBlank)
+                if consumed > 0 { cells[current]?.clear(with:pendingBlank) }
             }
         }
         startIndex = head
@@ -534,6 +544,7 @@ internal class CircularBufferLineList {
         precondition(count == maxLength)
         var position = 0,consumed = 0,columns = 0,lastColumn = 0,head = startIndex
         let capacity = array.count
+        var nextProbe = 1
         var current = (head+capacity-1)%capacity
         array.withUnsafeBufferPointer { cells in
             while position < bytes.count {
@@ -542,12 +553,45 @@ internal class CircularBufferLineList {
                 let remaining = UnsafeBufferPointer(rebasing:bytes[position...])
                 guard case .written(let written) = line.writeOrdinaryUTF8(remaining,at:0,maximumColumns:cols,
                                       attribute:attribute,continuation:continuation,cache:&cache) else { break }
+                // A multibyte glyph always takes more bytes than columns.
+                // Preserve both writes when the ordinary parser would split
+                // an ASCII prefix from its Unicode suffix.
+                let mixedPrefix = remaining[0] < 0x80 && written.bytes > written.columns
+                if mixedPrefix { line.recordSkippedASCIIWrites(1) }
                 position += written.bytes;columns = written.columns;lastColumn = written.lastLeadOffset
                 guard position+1 < bytes.count,bytes[position] == 13,bytes[position+1] == 10 else { break }
                 recycled.clear(with:blank)
                 current = head;head += 1
                 if head == capacity { head = 0 }
                 position += 2;consumed += 1;columns = 0
+
+                // Consecutive log rows often differ only in a timestamp or
+                // counter. Compare the complete suffix, including CRLF, within
+                // this borrow. A mismatch leaves the next row for the decoder.
+                // Sample again periodically after a miss. Avoid comparing
+                // every pair in a stream of unrelated lines.
+                guard consumed >= nextProbe else { continue }
+                nextProbe = consumed + 32
+                let stride = written.bytes + 2
+                guard bytes.count-position >= stride, written.bytes >= 16,
+                      bytes[position+stride-2] == 13, bytes[position+stride-1] == 10 else { continue }
+                let prefix = max(0,EscapeSequenceParser.printableASCIIEnd(remaining,from:0)-1)
+                let suffix = remaining.baseAddress!.advanced(by:prefix)
+                while bytes.count-position >= stride, let target = cells[current],
+                      target.renderMode == .single, target.count == cols, let blankLine = cells[head],
+                      line !== blankLine {
+                    let row = bytes.baseAddress!.advanced(by:position)
+                    let changed = UnsafeBufferPointer(start:row,count:prefix)
+                    guard memcmp(row.advanced(by:prefix),suffix,stride-prefix) == 0,
+                          EscapeSequenceParser.printableASCIIEnd(changed,from:0) == prefix,
+                          target.reuseOrdinaryRow(line,prefix:changed,columns:written.columns,attribute:attribute)
+                    else { break }
+                    if mixedPrefix { target.recordSkippedASCIIWrites(1) }
+                    blankLine.clear(with:blank)
+                    current = head;head += 1
+                    if head == capacity { head = 0 }
+                    position += stride;consumed += 1
+                }
             }
         }
         startIndex = head

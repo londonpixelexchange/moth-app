@@ -47,11 +47,13 @@ private final class TerminalTextAtlas {
         let right = CGFloat(run.endColumn)*metrics.cellWidth
         let first = decoration ? CGPoint(x:left,y:0):firstGlyph
         let origin = CGPoint(x:floor(first.x*scale),y:floor(baseline*scale))
-        var coordinates: [CGFloat] = []; coordinates.reserveCapacity(run.positions.count*2)
-        for p in run.positions { coordinates.append(p.x*scale-origin.x); coordinates.append((p.y+baseline)*scale-origin.y) }
+        var coordinates: [CGFloat] = []
         let style = decoration ? (run.attributes[NSAttributedString.Key("SwiftTermUnderlineStyle")] as? Int ?? -(run.attributes[.underlineStyle] as? Int ?? 1)) : 0
         if decoration {
             coordinates = [left*scale-origin.x,baseline*scale-origin.y,right*scale-origin.x,baseline*scale-origin.y]
+        } else {
+            coordinates.reserveCapacity(run.positions.count*2)
+            for p in run.positions { coordinates.append(p.x*scale-origin.x); coordinates.append((p.y+baseline)*scale-origin.y) }
         }
         let key = Key(font:run.font,glyphs:decoration ? []:run.glyphs,coordinates:coordinates,decoration:style,
                       decorationMetrics:decoration ? [left,metrics.cellWidth,metrics.underlinePosition,metrics.underlineThickness,
@@ -63,8 +65,8 @@ private final class TerminalTextAtlas {
         if decoration {
             // The same CoreGraphics decoration routine is used by both paths.
             let pad = max(4,cellHeight*scale)
-            let left = coordinates.enumerated().filter { $0.offset%2 == 0 }.map(\.element).min() ?? 0
-            let right = coordinates.enumerated().filter { $0.offset%2 == 0 }.map(\.element).max() ?? 0
+            let left = min(coordinates[0],coordinates[2])
+            let right = max(coordinates[0],coordinates[2])
             ink = CGRect(x:floor(left)-1,y:-pad,width:ceil(right-left)+2,height:pad*2)
         } else {
             var boxes = [CGRect](repeating:.zero,count:run.glyphs.count)
@@ -80,7 +82,7 @@ private final class TerminalTextAtlas {
         }
         let width = Int(ink.width),height = Int(ink.height)
         guard width > 0,height > 0,width <= 2048,height <= 2048,
-              let context = CGContext(data:nil,width:width,height:height,bitsPerComponent:8,bytesPerRow:width*4,space:CGColorSpace(name:CGColorSpace.sRGB)!,bitmapInfo:CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue),let data = context.data else { throw Failure.allocation }
+              let context = CGContext(data:nil,width:width,height:height,bitsPerComponent:8,bytesPerRow:width*4,space:CGColorSpace(name:CGColorSpace.sRGB)!,bitmapInfo:CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue) else { throw Failure.allocation }
         context.translateBy(x:-ink.minX,y:-ink.minY); context.scaleBy(x:scale,y:scale)
         context.setShouldAntialias(antialias); context.setAllowsAntialiasing(antialias)
         context.setShouldSmoothFonts(false); context.setAllowsFontSmoothing(false)
@@ -94,7 +96,8 @@ private final class TerminalTextAtlas {
                 CTFontDrawGlyphs(run.font,glyphs.baseAddress!,positions.baseAddress!,glyphs.count,context)
             } }
         }
-        let sprite = try upload(context:context,ink:ink,colored:!decoration && CTFontGetSymbolicTraits(run.font).contains(.traitColorGlyphs))
+        let colored = !decoration && CTFontGetSymbolicTraits(run.font).contains(.traitColorGlyphs)
+        guard let sprite = try uploadTrimmed(context:context,ink:ink,colored:colored) else { return nil }
         sprites[key] = sprite
         return (sprite,origin)
     }
@@ -146,27 +149,34 @@ private final class TerminalTextAtlas {
         let colored = CTFontGetSymbolicTraits(font).contains(.traitColorGlyphs)
         if colored { context.translateBy(x:point.x,y:point.y); point = .zero }
         CTFontDrawGlyphs(font,&value,&point,1,context)
-        // CoreText bounds include transparent padding. Trim once on a miss,
-        // preserving the baseline and every nonzero antialiased pixel.
+        guard let sprite = try uploadTrimmed(context:context,ink:ink,colored:colored) else {
+            emptyGlyphs.insert(key)
+            return nil
+        }
+        glyphs[key] = sprite
+        return (sprite,origin)
+    }
+    // A decoration can span the full row but cover only a few scanlines.
+    // Trim glyphs and decorations once, retaining every antialiased pixel.
+    private func uploadTrimmed(context: CGContext,ink: CGRect,colored: Bool) throws -> Sprite? {
         guard let data = context.data else { throw Failure.allocation }
+        defer { withExtendedLifetime(context) {} }
+        let width = Int(ink.width), height = Int(ink.height), stride = context.bytesPerRow
         var left = width, right = 0, top = height, bottom = 0
         for row in 0..<height {
-            let pixels = data.advanced(by:row*context.bytesPerRow).assumingMemoryBound(to:UInt8.self)
+            let pixels = data.advanced(by:row*stride).assumingMemoryBound(to:UInt8.self)
             for col in 0..<width where pixels[col*4+3] != 0 {
                 left = min(left,col); right = max(right,col+1)
                 top = min(top,row); bottom = max(bottom,row+1)
             }
         }
-        guard left < right else { emptyGlyphs.insert(key); return nil }
+        guard left < right else { return nil }
         let tight = CGRect(x:ink.minX+CGFloat(left),y:ink.minY+CGFloat(height-bottom),
                            width:CGFloat(right-left),height:CGFloat(bottom-top))
-        let sprite = try upload(context:context,ink:tight,colored:colored,offset:top*context.bytesPerRow+left*4)
-        glyphs[key] = sprite
-        return (sprite,origin)
+        return try upload(data:data.advanced(by:top*stride+left*4),stride:stride,ink:tight,colored:colored)
     }
-    private func upload(context: CGContext,ink: CGRect,colored: Bool,offset: Int = 0) throws -> Sprite {
+    private func upload(data: UnsafeRawPointer,stride: Int,ink: CGRect,colored: Bool) throws -> Sprite {
         let width = Int(ink.width),height = Int(ink.height)
-        guard let data = context.data else { throw Failure.allocation }
         if pages.isEmpty {
             guard addPage(width:width,height:height) else { throw Failure.allocation }
         } else if width > pages[pages.count-1].texture.width || height > pages[pages.count-1].texture.height {
@@ -189,7 +199,7 @@ private final class TerminalTextAtlas {
             guard addPage(width:width,height:height) else { throw Failure.allocation }; index = pages.count-1
         }
         let x = pages[index].x,y = pages[index].y,texture = pages[index].texture
-        texture.replace(region:MTLRegionMake2D(x,y,width,height),mipmapLevel:0,withBytes:data.advanced(by:offset),bytesPerRow:context.bytesPerRow)
+        texture.replace(region:MTLRegionMake2D(x,y,width,height),mipmapLevel:0,withBytes:data,bytesPerRow:stride)
         pages[index].x += width; pages[index].rowHeight = max(pages[index].rowHeight,height)
         rasterized += 1
         return Sprite(texture:texture,pixels:CGRect(x:x,y:y,width:width,height:height),ink:ink,colored:colored,uv:SIMD4(Float(x)/Float(texture.width),Float(y)/Float(texture.height),Float(x+width)/Float(texture.width),Float(y+height)/Float(texture.height)))
@@ -252,12 +262,14 @@ final class MetalTerminalRenderer {
         let utf16Columns: [Int]
         let utf16Widths: [Int]
         let cellWidth: CGFloat
+        let paintSplit: Int
         let fingerprint: Int
 
-        init(text: NSAttributedString,column: Int,utf16Columns: [Int],utf16Widths: [Int],cellWidth: CGFloat) {
+        init(text: NSAttributedString,column: Int,utf16Columns: [Int],utf16Widths: [Int],cellWidth: CGFloat,paintSplit: Int = 0) {
             // A builder's NSMutableAttributedString must never remain a key.
             self.text = text.copy() as! NSAttributedString
             self.column = column; self.utf16Columns = utf16Columns; self.utf16Widths = utf16Widths; self.cellWidth = cellWidth
+            self.paintSplit = paintSplit
             var hasher = Hasher()
             hasher.combine(self.text.string)
             self.text.enumerateAttributes(in:NSRange(location:0,length:self.text.length),options:[]) { attributes,range,_ in
@@ -272,12 +284,20 @@ final class MetalTerminalRenderer {
                     else { hasher.combine(0) } // Equality remains authoritative for unknown values.
                 }
             }
-            hasher.combine(column); hasher.combine(utf16Columns); hasher.combine(utf16Widths); hasher.combine(cellWidth)
+            // Hash contiguous integer maps in bulk. Keep both lengths and
+            // compare the complete maps on a fingerprint match.
+            hasher.combine(column)
+            hasher.combine(utf16Columns.count)
+            utf16Columns.withUnsafeBytes { hasher.combine(bytes:$0) }
+            hasher.combine(utf16Widths.count)
+            utf16Widths.withUnsafeBytes { hasher.combine(bytes:$0) }
+            hasher.combine(cellWidth)
+            hasher.combine(paintSplit)
             fingerprint = hasher.finalize()
         }
         func hash(into hasher: inout Hasher) { hasher.combine(fingerprint) }
         static func == (lhs: Self,rhs: Self) -> Bool {
-            lhs.fingerprint == rhs.fingerprint && lhs.column == rhs.column && lhs.cellWidth == rhs.cellWidth &&
+            lhs.fingerprint == rhs.fingerprint && lhs.column == rhs.column && lhs.cellWidth == rhs.cellWidth && lhs.paintSplit == rhs.paintSplit &&
                 lhs.utf16Columns == rhs.utf16Columns && lhs.utf16Widths == rhs.utf16Widths && lhs.text == rhs.text
         }
     }
@@ -293,13 +313,93 @@ final class MetalTerminalRenderer {
     private var shapeHead = 0,shapeTail = 0,shapeCount = 0,shapeBytes = 0
     private(set) var shapeCacheHits = 0
     private(set) var shapedSegments = 0
+    // Changing log lines can evict every reusable shape without producing a
+    // single hit. After a streak of misses, only build a full attributed key
+    // for text seen recently. A collision only causes an extra exact lookup.
+    struct ShapeAdmission {
+        private static let missLimit = 4
+        private var misses = 0
+        private var recent = [Int](repeating:0,count:512)
 
-    /// Cache an entire shaping context. Paint can be removed only when it is
-    /// uniform throughout the segment: otherwise its boundaries might affect
-    /// CoreText's glyph runs. All font/features/kerning/language attributes stay.
+        // Give a fresh display update a chance to reuse the first row
+        // immediately, even when the preceding frame was entirely unique.
+        mutating func beginFrame() { misses = 0 }
+
+        mutating func shouldLookup(_ text: NSAttributedString) -> Bool {
+            guard misses >= Self.missLimit else { return true }
+            let fingerprint = text.string.hashValue
+            let slot = fingerprint & (recent.count-1)
+            let tag = fingerprint | 1 // Zero marks an empty slot.
+            let repeated = recent[slot] == tag
+            recent[slot] = tag
+            return repeated
+        }
+
+        mutating func record(hit: Bool) {
+            misses = hit ? 0 : min(Self.missLimit,misses+1)
+        }
+    }
+    private var shapeAdmission = ShapeAdmission()
+
+    /// A styled prefix and a plain suffix often survive many changes of color.
+    /// Keep both spans in one CoreText line. Only the cache key omits paint.
+    struct SplitPaint {
+        let text: NSAttributedString
+        let boundary: Int
+        private let first: [NSAttributedString.Key:Any]
+        private let second: [NSAttributedString.Key:Any]
+
+        init?(_ source: NSAttributedString,attributes: [NSAttributedString.Key:Any],range: NSRange) {
+            guard range.location == 0,range.length > 0,range.length < source.length else { return nil }
+            var suffix = NSRange()
+            let trailing = source.attributes(at:range.length,effectiveRange:&suffix)
+            guard suffix.location == range.length,NSMaxRange(suffix) == source.length else { return nil }
+            var left = attributes,right = trailing
+            for key in MetalTerminalRenderer.paintKeys {
+                left.removeValue(forKey:key)
+                right.removeValue(forKey:key)
+            }
+            // A color-only boundary can separate ligatures and glyph runs.
+            // Keep the exact key when removing paint would merge the spans.
+            guard !(left as NSDictionary).isEqual(right as NSDictionary) else { return nil }
+            let key = NSMutableAttributedString(string:source.string,attributes:left)
+            key.setAttributes(right,range:suffix)
+            text = key.copy() as! NSAttributedString
+            boundary = range.length
+            first = attributes
+            second = trailing
+        }
+
+        func repaint(_ runs: [PreparedViewRun]) -> [PreparedViewRun]? {
+            var painted: [PreparedViewRun] = []
+            painted.reserveCapacity(runs.count)
+            for run in runs {
+                // Fallback fonts and bidi reordering break a one-to-one
+                // correspondence between style spans and CoreText runs.
+                let range = run.sourceRange
+                let leading = range.location < boundary
+                guard range.location >= 0,range.length > 0,
+                      range.length <= (leading ? boundary:text.length)-range.location else { return nil }
+                let paint = leading ? first:second
+                var attributes = run.attributes
+                for key in MetalTerminalRenderer.paintKeys { attributes[key] = paint[key] }
+                painted.append(PreparedViewRun(attributes:attributes,font:run.font,glyphs:run.glyphs,positions:run.positions,
+                                               startColumn:run.startColumn,endColumn:run.endColumn,sourceRange:range))
+            }
+            return painted
+        }
+    }
+
+    /// Cache an entire shaping context. All font, feature, kerning and
+    /// language attributes and the complete UTF-16 maps remain in the key.
     private func prepareSegment(_ input: ViewLineSegmentInput) -> ViewLineSegment {
         guard input.attributedString.length > 0 else { return input.prepare() }
+        guard shapeAdmission.shouldLookup(input.attributedString) else {
+            shapedSegments += 1
+            return input.prepare()
+        }
         var paint: [NSAttributedString.Key:Any] = [:]
+        var split: SplitPaint?
         let text: NSAttributedString
         var range = NSRange()
         let attributes = input.attributedString.attributes(at:0,effectiveRange:&range)
@@ -307,14 +407,28 @@ final class MetalTerminalRenderer {
             var shaping = attributes
             for key in Self.paintKeys { paint[key] = shaping.removeValue(forKey:key) }
             text = NSAttributedString(string:input.attributedString.string,attributes:shaping)
+        } else if let pair = SplitPaint(input.attributedString,attributes:attributes,range:range) {
+            split = pair
+            text = pair.text
         } else { text = input.attributedString.copy() as! NSAttributedString }
         let key = SegmentShapeKey(text:text,column:input.column,utf16Columns:input.utf16Columns,
-                                  utf16Widths:input.utf16Widths,cellWidth:input.cellWidth)
+                                  utf16Widths:input.utf16Widths,cellWidth:input.cellWidth,paintSplit:split?.boundary ?? 0)
         let runs: [PreparedViewRun]
         if let cached = segmentShapes[key] {
+            shapeAdmission.record(hit:true)
+            if let split {
+                guard let painted = split.repaint(cached.runs) else {
+                    shapedSegments += 1
+                    return input.prepare()
+                }
+                shapeCacheHits += 1
+                return ViewLineSegment(input:input,runs:painted)
+            }
             runs = cached.runs; shapeCacheHits += 1
         } else {
-            let source = ViewLineSegmentInput(column:input.column,characterCount:input.characterCount,attributedString:text,
+            shapeAdmission.record(hit:false)
+            let source = ViewLineSegmentInput(column:input.column,characterCount:input.characterCount,
+                                             attributedString:split == nil ? text:input.attributedString,
                                              utf16Columns:input.utf16Columns,utf16Widths:input.utf16Widths,cellWidth:input.cellWidth)
             runs = source.prepare().runs; shapedSegments += 1
             // Include both map arrays, text, glyphs and positions in the budget;
@@ -338,7 +452,7 @@ final class MetalTerminalRenderer {
                 var attributes = run.attributes
                 for (key,value) in paint { attributes[key] = value }
                 return PreparedViewRun(attributes:attributes,font:run.font,glyphs:run.glyphs,positions:run.positions,
-                                       startColumn:run.startColumn,endColumn:run.endColumn)
+                                       startColumn:run.startColumn,endColumn:run.endColumn,sourceRange:run.sourceRange)
             }
         }
         return ViewLineSegment(input:input,runs:painted)
@@ -368,6 +482,7 @@ final class MetalTerminalRenderer {
     }
     private var rowKeys: [UInt64:RowKey] = [:]
     private var lastCommand: MTLCommandBuffer?
+    private var instanceBuffer: MTLBuffer?
     private var offscreenTexture: MTLTexture?
     private struct TextRow { let rect: CGRect; let batches: [Batch] }
     private var textRows: [RowKey:TextRow] = [:]
@@ -445,8 +560,10 @@ final class MetalTerminalRenderer {
     private let effects = TerminalEffectPass()
     func invalidate() {
         effects.clear()
+        instanceBuffer = nil
         cache.removeAll(); rowKeys.removeAll(); textRows.removeAll(); colorCache.removeAll()
         segmentShapes.removeAll(); shapeOrder = [SegmentShapeKey?](repeating:nil,count:Self.shapeEntryLimit)
+        shapeAdmission = ShapeAdmission()
         shapeHead = 0; shapeTail = 0; shapeCount = 0; shapeBytes = 0; cachedBytes = 0; atlas.reset()
     }
     struct Instance { var rect: SIMD4<Float>; var uv: SIMD4<Float>; var color: SIMD4<Float>; var mode: SIMD4<Float> }
@@ -511,12 +628,23 @@ final class MetalTerminalRenderer {
         var batches: [Batch] = [],rowBatches: [Batch] = []
         func appendRows(_ source: [Batch],deltaY: CGFloat = 0) {
             for batch in source {
-                let instances = deltaY == 0 ? batch.instances : batch.instances.map { value -> Instance in
-                    var copy = value; let delta = Float(deltaY/bounds.height*2)
-                    copy.rect.y += delta; copy.rect.w += delta; return copy
+                let last = batches.count-1
+                if last >= 0, batches[last].texture === batch.texture {
+                    batches[last].instances.append(contentsOf:batch.instances)
+                } else {
+                    batches.append(batch)
                 }
-                if !batches.isEmpty,batches[batches.count-1].texture === batch.texture { batches[batches.count-1].instances.append(contentsOf:instances) }
-                else { batches.append(Batch(texture:batch.texture,instances:instances)) }
+                // Move just the appended range in the frame's batch. Keep the
+                // cached row at its original position for future scrolls.
+                if deltaY != 0 {
+                    let delta = Float(deltaY/bounds.height*2)
+                    batches[batches.count-1].instances.withUnsafeMutableBufferPointer { instances in
+                        for i in (instances.count-batch.instances.count)..<instances.count {
+                            instances[i].rect.y += delta
+                            instances[i].rect.w += delta
+                        }
+                    }
+                }
             }
         }
         func quad(_ rect: CGRect,_ pixels: CGRect,_ texture: MTLTexture,_ tint: SIMD4<Float>,_ colored: Bool,clip: CGRect,solid: Bool = false) {
@@ -555,6 +683,7 @@ final class MetalTerminalRenderer {
             }
         }
         let canReuseTextures = lastCommand == nil || lastCommand?.status == .completed
+        shapeAdmission.beginFrame()
         for row in frame.rows {
             guard isCurrent() else { return rejected() }
             let solid: SIMD4<Float>?
@@ -603,6 +732,13 @@ final class MetalTerminalRenderer {
                 do {
                     for segment in segments { for run in segment.runs {
                         let foreground = (run.attributes[.foregroundColor] as? NSColor).map(color) ?? frame.foreground
+                        // Let a wide decoration size the first atlas page before
+                        // placing glyphs. Draw it last to preserve paint order.
+                        let decoration: (TerminalTextAtlas.Sprite, CGPoint)?
+                        if run.attributes[.underlineStyle] != nil || run.attributes[.strikethroughStyle] != nil {
+                            decoration = try atlas.sprite(run:run,baseline:row.baseline,scale:scale,decoration:true,
+                                                          metrics:frame.decorationMetrics,cellHeight:g.cellDimension.height,antialias:frame.antialias)
+                        } else { decoration = nil }
                         let font = atlas.fontHandle(run.font)
                         for index in run.glyphs.indices {
                             if run.glyphs[index] == font.emptySpace { continue }
@@ -615,9 +751,7 @@ final class MetalTerminalRenderer {
                                 glyphQuad(sprite,origin,sprite.colored ? SIMD4<Float>(repeating:1):foreground)
                             }
                         }
-                        if run.attributes[.underlineStyle] != nil || run.attributes[.strikethroughStyle] != nil,
-                           let (sprite,origin) = try atlas.sprite(run:run,baseline:row.baseline,scale:scale,decoration:true,
-                                                                metrics:frame.decorationMetrics,cellHeight:g.cellDimension.height,antialias:frame.antialias) {
+                        if let (sprite,origin) = decoration {
                             let tint = (run.attributes[.underlineColor] as? NSColor).map(color) ?? frame.foreground
                             glyphQuad(sprite,origin,tint)
                         }
@@ -714,11 +848,34 @@ final class MetalTerminalRenderer {
                                             width:Double(g.pixelWidth),height:Double(g.pixelHeight),znear:0,zfar:1))
         }
         encoder.setRenderPipelineState(drawingPipeline); drawBatches = batches.count
+        // Pack the frame into one shared upload. Reuse it only after the
+        // previous GPU read completes, and keep large outliers transient.
+        func alignedSize(_ batch: Batch) -> Int {
+            (MemoryLayout<Instance>.stride * batch.instances.count + 255) & ~255
+        }
+        let length = batches.reduce(0) { $0 + alignedSize($1) }
+        let upload: MTLBuffer?
+        if canReuseTextures, let buffer = instanceBuffer, buffer.length >= length {
+            upload = buffer
+        } else if length > 0, length <= 512 * 1024 {
+            upload = device.makeBuffer(length:(length + 4095) & ~4095,options:.storageModeShared)
+            instanceBuffer = upload
+        } else { upload = nil }
+        var offset = 0
         for batch in batches {
-            guard let instances = device.makeBuffer(bytes:batch.instances,length:MemoryLayout<Instance>.stride*batch.instances.count,options:.storageModeShared) else {
-                encoder.endEncoding(); return rejected()
+            if let upload {
+                batch.instances.withUnsafeBytes { bytes in
+                    upload.contents().advanced(by:offset).copyMemory(from:bytes.baseAddress!,byteCount:bytes.count)
+                }
+                encoder.setVertexBuffer(upload,offset:offset,index:0)
+                offset += alignedSize(batch)
+            } else {
+                guard let instances = device.makeBuffer(bytes:batch.instances,length:MemoryLayout<Instance>.stride*batch.instances.count,options:.storageModeShared) else {
+                    encoder.endEncoding(); return rejected()
+                }
+                encoder.setVertexBuffer(instances,offset:0,index:0)
             }
-            encoder.setVertexBuffer(instances,offset:0,index:0);encoder.setFragmentTexture(batch.texture,index:0)
+            encoder.setFragmentTexture(batch.texture,index:0)
             encoder.drawPrimitives(type:.triangleStrip,vertexStart:0,vertexCount:4,instanceCount:batch.instances.count)
         }
         encoder.endEncoding()

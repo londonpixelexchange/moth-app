@@ -37,6 +37,50 @@ struct CompactBufferLineTests {
         }
     }
 
+    @Test func blinkDetectionMatchesVisibleCellsAcrossStorageChanges() {
+        let blink = Attribute(fg:.defaultColor,bg:.defaultColor,style:[.bold,.blink])
+        let line = BufferLine(cols:80)
+        func checkVisibleColumns(_ row: BufferLine) {
+            let cells = row.getData()
+            for width in 0...(row.count+1) {
+                let expected = cells.prefix(width).contains { $0.attribute.style.contains(.blink) }
+                #expect(row.hasBlink(inFirst:width) == expected)
+            }
+        }
+
+        checkVisibleColumns(line)
+        line.clear(with:blink)
+        line.writeASCII(Array("plain".utf8)[...],at:0,attribute:.empty)
+        checkVisibleColumns(line)
+        line.writeASCII(Array(repeating:UInt8(65),count:80)[...],at:0,attribute:.empty)
+        checkVisibleColumns(line)
+        line.clear(with:.empty)
+        line.writeASCII(Array("blink".utf8)[...],at:0,attribute:blink)
+        checkVisibleColumns(line)
+
+        line.clear(with:.empty)
+        line.writeCharacter(CharData(attribute:.empty,code:0x754C,size:2),at:0,continuation:blink)
+        checkVisibleColumns(line)
+        let frozen = line.snapshot()
+        line[1] = CharData(attribute:.empty,code:0,size:0)
+        checkVisibleColumns(line)
+        checkVisibleColumns(frozen)
+
+        // Mixed styles force dense storage. History compaction keeps the
+        // blank suffix's attribute separately from the stored cells.
+        line.clear(with:blink)
+        line.writeASCII(Array("example".utf8)[...],at:0,attribute:.empty)
+        let bold = Attribute(fg:.defaultColor,bg:.defaultColor,style:.bold)
+        line[7] = CharData(attribute:bold,code:88)
+        checkVisibleColumns(line)
+        line.compactForHistory()
+        checkVisibleColumns(line)
+        line.clear(with:.empty)
+        line[7] = CharData(attribute:blink,code:89)
+        line.compactForHistory()
+        checkVisibleColumns(line)
+    }
+
     @Test func uniformPrefixPreservesBlankTailAttributesAndSnapshotCOW() {
         let blank = Attribute(fg:.defaultColor,bg:.ansi256(code:4),style:.none)
         let text = Attribute(fg:.trueColor(red:17,green:90,blue:200),bg:.ansi256(code:4),style:.underline,underlineStyle:.curly)

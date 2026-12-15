@@ -3,6 +3,71 @@ import Testing
 
 @Suite(.serialized)
 struct PositionedASCIIPrefixTests {
+    @Test func positionedReplacementsRespectShortAndPaddedCoordinates() {
+        let (fast,fd) = TerminalTestHarness.makeTerminal(cols:16,rows:128)
+        let (slow,sd) = TerminalTestHarness.makeTerminal(cols:16,rows:128)
+        withExtendedLifetime((fd,sd)) {
+            let csi = "\u{1b}["
+            let rows = ["1","09","99","100","128","129","000","0001",";",""]
+            let body = rows.enumerated().map { index, row in
+                "\(csi)\(row);\(index % 2)H\(index)\(csi)K"
+            }.joined()
+            let prefix = String(repeating:body,count:8)
+            let last = Array("\(csi)128;1HX\(csi)0K".utf8)
+            for cut in 0...last.count {
+                let bytes = Array(prefix.utf8) + last.prefix(cut)
+                #expect(fast.beginCoalescingOutputCallbacks())
+                fast.feed(buffer:bytes[...])
+                fast.endCoalescingOutputCallbacks()
+                slow.feed(buffer:bytes[...])
+                #expect(fast.parser.currentState == slow.parser.currentState)
+                #expect(fast.buffer.x == slow.buffer.x && fast.buffer.y == slow.buffer.y)
+                for terminal in [fast,slow] {
+                    terminal.feed(buffer:last.dropFirst(cut))
+                    terminal.feed(text:"\(csi)6n")
+                }
+                #expect(fd.sentData == sd.sentData)
+                #expect(fast.exportPlainText() == slow.exportPlainText())
+            }
+        }
+    }
+
+    @Test(arguments:[false,true]) func unchangedCursorPreservesDamageAndReplies(batched: Bool) {
+        let (terminal,sink) = TerminalTestHarness.makeTerminal(cols:20,rows:6)
+        func feed(_ text: String) {
+            if batched { #expect(terminal.beginCoalescingOutputCallbacks()) }
+            terminal.feed(text:text)
+            if batched { terminal.endCoalescingOutputCallbacks() }
+        }
+        feed("\u{1b}[3;7H")
+        terminal.clearUpdateRange()
+        feed("\u{1b}[3;7H\u{1b}[6n")
+        #expect(terminal.getUpdateRange() == nil)
+        #expect(sink.sentData == [Array("\u{1b}[3;7R".utf8)])
+
+        terminal.updateRange(5)
+        feed("\u{1b}[3;7H")
+        #expect(terminal.getUpdateRange()?.startY == 5)
+        #expect(terminal.getUpdateRange()?.endY == 5)
+        terminal.clearUpdateRange()
+        feed("\u{1b}[3;8H")
+        #expect(terminal.getUpdateRange()?.startY == 2)
+        #expect(terminal.getUpdateRange()?.endY == 2)
+        terminal.clearUpdateRange()
+        feed("\u{1b}[1;8H")
+        #expect(terminal.getUpdateRange()?.startY == 0)
+        #expect(terminal.getUpdateRange()?.endY == 2)
+
+        // Double-width rows clamp the requested column before comparison.
+        feed("\u{1b}#6\u{1b}[1;10H")
+        terminal.clearUpdateRange()
+        feed("\u{1b}[1;20H\u{1b}[6n")
+        #expect(terminal.getUpdateRange() == nil)
+        #expect(sink.sentData.last == Array("\u{1b}[1;10R".utf8))
+        terminal.setCursor(col:9,row:0)
+        #expect(terminal.getUpdateRange()?.startY == 0)
+    }
+
     @Test(arguments:[1,2,7,65536]) func fittingPositionedTextMatchesOrdinaryParsing(chunk: Int) {
         let esc = "\u{1b}"
         var cases = ["\(esc)[2;3Habcdef", "\(esc)[2;1Habcdefghijkl\(esc)[3;2HX", "\(esc)[2;3Habc\(esc)[K", "\(esc)[2;3Habc\(esc)[0K", "\(esc)[2;3Habc λ界\(esc)[3;7Hdef", "\(esc)[99;99Hclipped", "\(esc)[2;3Habcdefghijklmnopqrstuvwxyz", "\(esc)[?6h\(esc)[2;3Horigin", "\(esc)[?69h\(esc)[2;11s\(esc)[2;3Hmargins", "\(esc)[4h\(esc)[2;3Hinsert"]

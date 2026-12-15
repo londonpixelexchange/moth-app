@@ -1413,14 +1413,24 @@ public final class Buffer {
         let row: Int,start: Int,end: Int,next: Int
     }
     private static func positionedASCIIUpdate(_ bytes: UnsafeBufferPointer<UInt8>,from start: Int,columns: Int,rows: Int) -> PositionedASCIIUpdate? {
-        guard start >= 0,start+2 < bytes.count,bytes[start] == 0x1b,bytes[start+1] == 0x5b else { return nil }
-        var position = start+2,value = 0,digits = 0
-        while position < bytes.count,bytes[position] >= 48,bytes[position] <= 57 {
-            guard digits < 3 else { return nil }
-            value = value*10+Int(bytes[position])-48;position += 1;digits += 1
+        // Even the shortest CUP, printable cell and EL need ten bytes.
+        // This also covers lookahead for all three permitted row digits.
+        guard start >= 0, bytes.count-start >= 10,
+              bytes[start] == 0x1b, bytes[start+1] == 0x5b else { return nil }
+        let first = bytes[start+2] &- 48
+        guard first <= 9 else { return nil }
+        var position = start+3, value = Int(first)
+        let second = bytes[position] &- 48
+        if second <= 9 {
+            value = value*10+Int(second)
+            position += 1
+            let third = bytes[position] &- 48
+            if third <= 9 {
+                value = value*10+Int(third)
+                position += 1
+            }
         }
-        guard digits > 0,position+2 < bytes.count,bytes[position] == 0x3b,
-              (bytes[position+1] == 0x31 || bytes[position+1] == 0x30),bytes[position+2] == 0x48 else { return nil }
+        guard bytes[position] == 0x3b, bytes[position+1] &- 48 <= 1, bytes[position+2] == 0x48 else { return nil }
         let row = max(1,value)-1,textStart = position+3
         guard row < rows,textStart < bytes.count else { return nil }
         let scanCount = min(columns,bytes.count-textStart)
@@ -1542,10 +1552,14 @@ public final class Buffer {
                           max(1,cup.second) == 1 else { break }
                     let nextRow = max(1,cup.first)-1
                     guard nextRow < rows else { break }
-                    let line = _lines[base+nextRow]
-                    guard line.renderMode == .single,line.count >= cols,
-                          let candidate = prefix(from:cup.end-data.startIndex,attribute:current.attribute,lastCSI:cup) else { break }
                     let old = pending[nextRow]
+                    // Writes are deferred until the batch ends, so the row's
+                    // geometry cannot change between successive prefixes.
+                    if old.writes == 0 {
+                        let line = _lines[base+nextRow]
+                        guard line.renderMode == .single,line.count >= cols else { break }
+                    }
+                    guard let candidate = prefix(from:cup.end-data.startIndex,attribute:current.attribute,lastCSI:cup) else { break }
                     guard old.writes == 0 || candidate.end-candidate.start >= old.end-old.start else { break }
                     if homed { low = 0 }
                     current = candidate;row = nextRow

@@ -18,6 +18,19 @@ import CoreText
 class CaretView: NSView, CALayerDelegate {
     weak var terminal: TerminalView?
     var ctline: CTLine?
+    // Caret drawing can depend on the whole row (bidi and double-height
+    // lines). Never retain a scrollback row just to reuse a shaped glyph.
+    private weak var textRow: BufferLine?
+    private struct TextState: Equatable {
+        let revision, generation: UInt64
+        let column, columns: Int
+        let code: Int32
+        let attribute: Attribute
+        let foreground: NSColor
+        let frame: CGRect
+        let tracksFocus: Bool
+    }
+    private var textState: TextState?
     var bgColor: CGColor
     var paintType = "solid"
     var paintColors: [CGColor] = []
@@ -60,6 +73,18 @@ class CaretView: NSView, CALayerDelegate {
     }
     
     func setText (ch: CharData) {
+        if let terminal, let model = terminal.terminal, !terminal.isComposing, model.protocolGlyphs.isEmpty {
+            let buffer = model.displayBuffer
+            let row = buffer.lines[buffer.yBase+buffer.y]
+            let state = TextState(revision:row.renderRevision,generation:terminal.metalCaptureStyleGeneration,
+                                  column:buffer.x,columns:buffer.cols,code:ch.code,attribute:ch.attribute,
+                                  foreground:terminal.nativeForegroundColor,frame:frame,tracksFocus:tracksFocus)
+            if textRow === row, textState == state, ctline != nil, model.getUpdateRange() == nil { return }
+            textRow = row
+            textState = state
+        } else {
+            textRow = nil
+        }
         let character = terminal?.terminal.getCharacter(for: ch) ?? " "
         let res = NSAttributedString (
             string: String (character),
@@ -141,7 +166,18 @@ class CaretView: NSView, CALayerDelegate {
     }
 
     func updateView() {
+        textRow = nil
         setNeedsDisplay(bounds)
+    }
+
+    override func viewDidMoveToSuperview() {
+        super.viewDidMoveToSuperview()
+        textRow = nil
+    }
+
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        textRow = nil
     }
     
     func draw(_ layer: CALayer, in context: CGContext) {

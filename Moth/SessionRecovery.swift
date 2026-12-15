@@ -170,6 +170,9 @@ final class SessionConnection {
         let batchLimit = 256*1024
         if type == UInt8(ascii:"O"),body.count >= 8,body.count < batchLimit {
             for _ in 1..<64 {
+                // A full broker packet already occupies 255 KiB. Deliver it
+                // immediately instead of probing the socket for a tiny tail.
+                if batchLimit-body.count < 1024 { break }
                 // Never wait for another frame: peek without consuming, then
                 // check that its entire body is already queued. There is only
                 // one reader, and detach shuts down rather than closing the fd.
@@ -287,7 +290,9 @@ final class SessionConnection {
             }
             pendingWrites[pendingWriteHead] = nil;pendingWriteHead += 1
             if pendingWriteHead == pendingWrites.count {
-                pendingWrites.removeAll();pendingWriteHead = 0
+                // Reuse short input and ACK queues, but release paste backlogs.
+                pendingWrites.removeAll(keepingCapacity:pendingWrites.capacity <= 256)
+                pendingWriteHead = 0
             } else if pendingWriteHead >= 256,pendingWriteHead >= pendingWrites.count/2 {
                 pendingWrites.removeFirst(pendingWriteHead);pendingWriteHead = 0
             }
@@ -463,8 +468,9 @@ enum SessionRecovery {
         let data = try encoder.encode(Document(windows:snapshots,resumeAfterUpdate:resumeAfterUpdate ? true:nil))
         guard data != lastSavedData else { return }
         try data.write(to:manifestURL,options:.atomic)
-        lastSavedData = data
+        lastSavedData = nil
         try FileManager.default.setAttributes([.posixPermissions:0o600],ofItemAtPath:manifestURL.path)
+        lastSavedData = data
     }
     static func discard(_ document: Document) {
         for window in document.windows { for tab in window.layout.tabs { for id in tab.sessions ?? [] {
@@ -578,11 +584,41 @@ extension App {
     }
     func startRecoveryCheckpoints() {
         guard SessionRecovery.enabled else { return }
-        recoveryTimer = Timer.scheduledTimer(withTimeInterval:1,repeats:true) { [weak self] _ in
-            guard let self,!self.keepingSessions,!self.shuttingDown else { return }
-            do { try SessionRecovery.save(self.windows); self.recoveryError = nil } catch { self.recoveryError = error }
+        startRecoveryCheckpoints { try SessionRecovery.save($0) }
+    }
+    fileprivate func startRecoveryCheckpoints(_ write: @escaping ([TerminalWindowController]) throws -> Void) {
+        guard recoveryCheckpointWriter == nil else { return }
+        recoveryCheckpointWriter = write
+        NotificationCenter.default.addObserver(self,selector:#selector(recoverySplitResized(_:)),
+                                               name:NSSplitView.didResizeSubviewsNotification,object:nil)
+        saveRecoveryCheckpoint()
+    }
+    @objc private func recoverySplitResized(_ notification: Notification) {
+        // A divider can move without changing the terminal's column count.
+        if notification.object is TerminalSplitView { scheduleRecoveryCheckpoint() }
+    }
+    func scheduleRecoveryCheckpoint() {
+        guard recoveryCheckpointWriter != nil,recoveryTimer == nil,!keepingSessions,!shuttingDown else { return }
+        // Keep the first deadline even during a continuous drag. With a
+        // clean layout no timer, filesystem checks or encoding are needed.
+        let timer = Timer(timeInterval:1,repeats:false) { [weak self] _ in
+            self?.saveRecoveryCheckpoint()
         }
-        try? SessionRecovery.save(windows)
+        recoveryTimer = timer
+        RunLoop.main.add(timer,forMode:.common)
+    }
+    func saveRecoveryCheckpoint() {
+        recoveryTimer?.invalidate()
+        recoveryTimer = nil
+        guard !keepingSessions,!shuttingDown else { return }
+        do {
+            if let write = recoveryCheckpointWriter { try write(windows) }
+            else if SessionRecovery.enabled { try SessionRecovery.save(windows) }
+            recoveryError = nil
+        } catch {
+            recoveryError = error
+            scheduleRecoveryCheckpoint()
+        }
     }
 }
 
@@ -931,11 +967,56 @@ final class SessionRecoveryProbe {
     }
     private func text(_ pane: Pane) -> String { pane.terminal.getTerminal().exportPlainText() }
     private func run() {
+        checkpointChecks()
         frameDeliveryChecks()
         SessionWritePumpProbe.run { checks in
             self.results.merge(checks) { _,new in new }
             self.deliveryLifecycleChecks { self.runPTY() }
         }
+    }
+    private func checkpointChecks() {
+        // Drive the one-shot timer directly. No shell or manifest is needed.
+        let app = App()
+        let tab = SavedTab(root:.split(vertical:true,fraction:0.5,first:.pane,second:.pane),activePane:0)
+        let workspace = Workspace(config:config,startProcesses:false,saved:tab)
+        let controller = TerminalWindowController(application:app,adopting:workspace)
+        app.windows = [controller]
+        defer {
+            app.shuttingDown = true
+            app.recoveryTimer?.invalidate()
+            controller.window?.close()
+        }
+        var attempts = 0,activePane = -1
+        var failNext = false
+        app.startRecoveryCheckpoints { windows in
+            attempts += 1
+            if failNext { failNext = false; throw CocoaError(.fileWriteUnknown) }
+            activePane = try windows[0].workspaces[0].savedTab().activePane
+        }
+        results["recoveryCleanLayoutHasNoTimer"] = attempts == 1 && activePane == 0 && app.recoveryTimer == nil
+        workspace.active = workspace.panes[1]
+        let pending = app.recoveryTimer
+        controller.profileID = "test-profile"
+        controller.windowDidMove(Notification(name:NSWindow.didMoveNotification))
+        results["recoveryChangesShareFirstDeadline"] = pending != nil && app.recoveryTimer === pending && attempts == 1
+        pending?.fire()
+        results["recoveryCheckpointUsesLatestLayout"] = attempts == 2 && activePane == 1 && app.recoveryTimer == nil
+
+        failNext = true
+        NotificationCenter.default.post(name:NSSplitView.didResizeSubviewsNotification,object:workspace.root.subviews.first)
+        app.recoveryTimer?.fire()
+        results["recoveryDividerFailureSchedulesRetry"] = attempts == 3 && app.recoveryError != nil && app.recoveryTimer != nil
+        app.recoveryTimer?.fire()
+        results["recoveryRetryReturnsToIdle"] = attempts == 4 && app.recoveryError == nil && app.recoveryTimer == nil
+
+        workspace.panes[1].onExit?()
+        let exit = app.recoveryTimer
+        app.saveRecoveryCheckpoint()
+        results["recoveryImmediateSaveCancelsPendingExit"] = exit?.isValid == false && attempts == 5 && app.recoveryTimer == nil
+        app.keepingSessions = true
+        workspace.active = workspace.panes[0]
+        app.saveRecoveryCheckpoint()
+        results["recoveryShutdownDoesNotReplaceExplicitSave"] = attempts == 5 && app.recoveryTimer == nil
     }
     private func runPTY() {
         config.closeOnExit = false; config.advanced.loginShell = false
@@ -1436,7 +1517,7 @@ extension App {
         try DetachedSessionStore.add(entry)
         pane.releaseSessionConnection()
         window.removeSession(pane,from:workspace)
-        try? SessionRecovery.save(windows); buildMenu()
+        saveRecoveryCheckpoint(); buildMenu()
         return entry
     }
     func attachSession(_ entry: DetachedSessionStore.Entry) throws -> TerminalWindowController {
@@ -1447,7 +1528,7 @@ extension App {
         do { try DetachedSessionStore.remove(entry.id) }
         catch { pane.releaseSessionConnection(); controller.window?.close(); throw error }
         windows.append(controller); controller.presentAndFocus()
-        try? SessionRecovery.save(windows); buildMenu(); return controller
+        saveRecoveryCheckpoint(); buildMenu(); return controller
     }
     @objc func detachCurrentSession(_ sender: Any?) {
         guard let window = active,let pane = window.workspace.active else { return }

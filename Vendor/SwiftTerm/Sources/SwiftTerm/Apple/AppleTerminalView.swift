@@ -114,6 +114,8 @@ struct PreparedViewRun {
     let positions: [CGPoint]
     let startColumn: Int
     let endColumn: Int
+    /// CoreText's source range is in UTF-16, independent of visual run order.
+    let sourceRange: CFRange
 }
 /// The immutable inputs to shaping one complete attributed segment. The GPU
 /// can reuse exact shaping results without changing native reference drawing.
@@ -267,13 +269,13 @@ struct ViewLineSegment {
                 } }
                 initialized = count
             }
-            let source = CTRunGetStringRange(run)
-            let start = min(max(0,source.location),utf16Columns.count-1)
-            let end = min(max(0,source.location+source.length-1),utf16Columns.count-1)
+            let start = min(max(0,sourceRange.location),utf16Columns.count-1)
+            let end = min(max(0,sourceRange.location+sourceRange.length-1),utf16Columns.count-1)
             let mapped = start <= end ? Array(start...end):[]
             let left = mapped.map { utf16Columns[$0] }.min() ?? column
             let right = mapped.map { utf16Columns[$0]+utf16Widths[$0] }.max() ?? column
-            prepared.append(PreparedViewRun(attributes:attrs,font:renderFont,glyphs:glyphs,positions:positions,startColumn:left,endColumn:right))
+            prepared.append(PreparedViewRun(attributes:attrs,font:renderFont,glyphs:glyphs,positions:positions,
+                                            startColumn:left,endColumn:right,sourceRange:sourceRange))
         } }
         runs = prepared
     }
@@ -1028,9 +1030,17 @@ extension TerminalView {
                     else if col < selection.upperBound { end = min(end,selection.upperBound) }
                 }
                 let count = end-col
-                let (bytes,overflow) = count.multipliedReportingOverflow(by:2+2*MemoryLayout<Int>.stride+128)
+                let unitBytes = 2+2*MemoryLayout<Int>.stride+128
+                let (bytes,overflow) = count.multipliedReportingOverflow(by:unitBytes)
                 guard count > 0,!overflow,reserve(bytes),count <= Int.max-unitCount else { return .rejected }
-                unitCount += count;cells.reserveCapacity(cells.count+count)
+                unitCount += count
+                // The prefix, selection and blank tail can occupy separate spans.
+                // Reserve their cells together within the remaining row budget.
+                if cells.isEmpty {
+                    cells.reserveCapacity(count + min(cols-end,(limit-estimated)/unitBytes))
+                } else {
+                    cells.reserveCapacity(cells.count+count)
+                }
                 for column in col..<end {
                     let byte = reader.byte(at:column)
                     cells.append(MetalTextSnapshot.Cell(scalar:hidden || byte == 0 ? 32:UInt32(byte),
@@ -1942,7 +1952,11 @@ extension TerminalView {
     func updateDisplay (notifyAccessibility: Bool)
     {
         #if os(macOS)
-        lastDisplayUpdateNanoseconds = DispatchTime.now().uptimeNanoseconds
+        let now = DispatchTime.now().uptimeNanoseconds
+        let keyboardEcho = consumeKeyboardEcho(now:now) && pendingDisplay
+        lastDisplayUpdateNanoseconds = Self.outputRefreshTime(now:now, target:scheduledOutputTime,
+                                                             interval:outputDisplayIntervalNanoseconds)
+        scheduledOutputTime = nil
         #endif
         updateCursorPosition()
         guard let (rowStart, rowEnd) = terminal.getUpdateRange () else {
@@ -1973,7 +1987,7 @@ extension TerminalView {
             let oy = region.origin.y
             region = CGRect (x: 0, y: 0, width: frame.width, height: oh + oy)
         }
-        setNeedsDisplay(region)
+        if !keyboardEcho || !submitKeyboardEcho() { setNeedsDisplay(region) }
         #else
         // TODO iOS: need to update the code above, but will do that when I get some real
         // life data being fed into it.
@@ -2016,7 +2030,8 @@ extension TerminalView {
         let offset = (cellDimension.height * (CGFloat(buffer.y-(buffer.yDisp-buffer.yBase)+1)))
         let lineOrigin = CGPoint(x: 0, y: frame.height - offset)
         #endif
-        caretView.frame.size = CGSize(width:cellDimension.width*doublePosition,height:cellDimension.height)
+        let size = CGSize(width:cellDimension.width*doublePosition,height:cellDimension.height)
+        if caretView.frame.size != size { caretView.frame.size = size }
         let visualColumn = bidiLayout(line:buffer.lines[vy],cols:buffer.cols)?.visual(buffer.x) ?? buffer.x
         let origin = CGPoint(x:lineOrigin.x + cellDimension.width * doublePosition * CGFloat(visualColumn),y:lineOrigin.y)
         #if os(macOS)
@@ -2033,7 +2048,10 @@ extension TerminalView {
                 spring.duration = 0.16
                 layer.add(spring,forKey:"motion")
             } else { layer.removeAnimation(forKey:"motion") }
-        } else { caretView.frame.origin = origin }
+        } else if caretView.frame.origin != origin { caretView.frame.origin = origin }
+        // Keep geometry current for input methods while the caret is hidden.
+        // Shape the glyph when the caret is attached again.
+        if terminal.cursorHidden { return }
         #else
         caretView.frame.origin = origin
         #endif
@@ -2058,6 +2076,9 @@ extension TerminalView {
     // It is also cheap, so should be called when new data has been posted or received.
     func queuePendingDisplay (bulkOutput: Bool = false)
     {
+        #if os(macOS)
+        if bulkOutput { keyboardInputTime = nil }
+        #endif
         // throttle
         if !pendingDisplay {
             #if os(macOS)
@@ -2068,8 +2089,10 @@ extension TerminalView {
             let now = DispatchTime.now().uptimeNanoseconds
             #if os(macOS)
             let elapsed = now >= lastDisplayUpdateNanoseconds ? now-lastDisplayUpdateNanoseconds : interval
-            let delay = max(elapsed < interval ? interval-elapsed : 0,
+            let remaining = elapsed < interval ? interval-elapsed : 0
+            let delay = max(remaining,
                             bulkOutput && coalesceOutputCallbacks && !terminal.isCurrentBufferAlternate ? 1_000_000 : 0)
+            scheduledOutputTime = coalesceOutputCallbacks && remaining > 0 && delay == remaining ? now+delay : nil
             #else
             let delay = interval
             #endif
@@ -2295,6 +2318,9 @@ extension TerminalView {
     public func send(data: ArraySlice<UInt8>)
     {
         ensureCaretIsVisible ()
+        #if os(macOS)
+        if !data.isEmpty { noteKeyboardSend() }
+        #endif
         #if os(iOS) || os(visionOS)
         if TerminalView.textInputDebugEnabled {
             let previewBytes = data.prefix(32).map { String(format: "%02X", $0) }.joined(separator: " ")
