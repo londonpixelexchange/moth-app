@@ -96,7 +96,7 @@
 "Baseline offset (pt)" = "Forskydning af grundlinje (pkt.)";
 "Batched terminal input, compact cell storage, reusable scrollback rows and bounded text-rendering caches." = "Blokvis terminalinput, kompakt lagring af celler, genanvendelige rækker i historikken og størrelsesbegrænsede cacher til tekstgengivelse.";
 "Bell" = "Klokkesignal";
-"Bell mode: off, visual, sound, or both. Style: border, flash, or window-border; intensity 0–1; thickness 1–12 points. Use a macOS sound name, a bundled Moth sound, or an absolute audio file path, volume 0–1, duration 0.08–1 seconds, and an optional six-digit colour." = "Klokkesignal: off, visual, sound eller both. Stil: border, flash eller window-border. Styrke 0–1 og tykkelse 1–12 punkter. Brug navnet på en macOS-lyd, en medfølgende Moth-lyd eller en absolut sti til et lydarkiv, lydstyrke 0–1, varighed 0,08–1 sekund og eventuelt en sekscifret farve.";
+"Bell mode: off, visual, sound, or both. Style: border, flash, or window-border; intensity 0–1; thickness 1–12 points. Use a macOS sound name, a bundled Moth sound, or an absolute audio file path, volume 0–1, duration 0.08–1 seconds, and an optional six-digit colour." = "Klokketilstand: off, visual, sound eller both. Stil: border, flash eller window-border. Styrke 0–1 og tykkelse 1–12 punkter. Brug navnet på en macOS-lyd, en medfølgende Moth-lyd eller en absolut sti til en lydfil, lydstyrke 0–1, varighed 0.08–1 sekund og eventuelt en sekscifret farve.";
 "Bell sound" = "Lyd til klokkesignal";
 "Bells" = "Bells";
 "Black" = "Sort";
@@ -285,10 +285,10 @@
 "Cursor down" = "Markør ned";
 "Cursor left" = "Markør til venstre";
 "Cursor position" = "Markørposition";
-"Cursor radius must be 0–16 points and thickness 0.5–8 points." = "Markørens radius skal være 0–16 punkter og tykkelsen 0,5–8 punkter.";
+"Cursor radius must be 0–16 points and thickness 0.5–8 points." = "Markørens radius skal være 0–16 punkter og tykkelsen 0.5–8 punkter.";
 "Cursor report" = "Markørrapport";
 "Cursor right" = "Markør til højre";
-"Cursor shape: block, underline, or bar. Animation: blink, breathe, or noblink. Period: 0.2–5 seconds." = "Markørform: block, underline eller bar. Animation: blink, breathe eller noblink. Periode: 0,2–5 sekunder.";
+"Cursor shape: block, underline, or bar. Animation: blink, breathe, or noblink. Period: 0.2–5 seconds." = "Markørform: block, underline eller bar. Animation: blink, breathe eller noblink. Periode: 0.2–5 sekunder.";
 "Cursor up" = "Markør op";
 "Custom" = "Brugerdefineret";
 "Custom Metal Shader" = "Brugerdefineret Metal-shader";
@@ -354,7 +354,7 @@
 "Drag to move pane. Drop at an edge to split, or in the centre to swap." = "Træk for at flytte ruden. Slip ved en kant for at dele eller i midten for at bytte plads.";
 "Draw box, block and Powerline glyphs procedurally" = "Tegn ramme-, blok- og Powerline-glyffer med kode";
 "Drips" = "Drips";
-"Drop-down height must be 0.2–1, with a Command shortcut." = "Rullegardinsterminalens højde skal være 0,2–1, og genvejen skal bruge Kommando.";
+"Drop-down height must be 0.2–1, with a Command shortcut." = "Rullegardinsterminalens højde skal være 0.2–1, og genvejen skal bruge Kommando.";
 "Drop-down terminal" = "Rullegardinsterminal";
 "Dropping a text clipping into a terminal inserts its text contents, preserving Unicode, whitespace and line breaks." = "Når du slipper et tekstudklip i en terminal, indsættes teksten med Unicode, blanktegn og linjeskift bevaret.";
 "Duplicate environment variable: {0}" = "Miljøvariablen er angivet flere gange: {0}";
@@ -530,7 +530,7 @@
 "Keyboard Sounds" = "Tastaturlyde";
 "Keyboard sound files must be 32 MB or smaller." = "Arkiver med tastaturlyde må højst fylde 32 MB.";
 "Keyboard sound style" = "Stil for tastaturlyde";
-"Keyboard sound: choose a built-in style; volume/reverb 0–1; ascending, descending, random or arpeggiating pattern; musical key C–B (use # for sharps), and a diatonic mode such as lydian or locrian." = "Tastaturlyd: Vælg en indbygget stil, lydstyrke og rumklang fra 0 til 1, et stigende, faldende, tilfældigt eller arpeggieret mønster, en grundtone fra C til B (brug # for kryds) og en diatonisk skala som lydian eller locrian.";
+"Keyboard sound: choose a built-in style; volume/reverb 0–1; ascending, descending, random or arpeggiating pattern; musical key C–B (use # for sharps), and a diatonic mode such as lydian or locrian." = "Tastaturlyd: Vælg en indbygget stil, lydstyrke og rumklang 0–1, et stigende, faldende, tilfældigt eller arpeggieret mønster, en grundtone C–B (brug # for kryds) og en diatonisk skala som lydian eller locrian.";
 "Keyboard sounds" = "Tastaturlyde";
 "Kitty keyboard negotiation, styled and coloured underlines, and optional native OSC 777 notifications." = "Forhandling af Kitty-tastaturprotokollen, understregninger med stil og farve samt valgfri OSC 777-notifikationer via systemet.";
 "Korean" = "Koreansk";
@@ -607,6 +607,7 @@
 "Moth is up to date." = "Du har den nyeste version af Moth.";
 "Moth quit unexpectedly" = "Moth sluttede uventet";
 "Moth will install the update and relaunch. Keep Sessions preserves your windows, tabs, splits and running programs. End Sessions closes them before relaunching." = "Moth installerer opdateringen og starter igen. Vælg “Bevar sessioner og start igen” for at beholde vinduer, faneblade, opdelinger og kørende programmer. “Afslut sessioner og start igen” lukker dem først.";
+"Moth now supports 45 locales across 34 languages, including Arabic." = "Moth understøtter nu 45 sprogvarianter fordelt på 34 sprog, herunder arabisk.";
 "Moth now supports 14 languages. The Find bar, Settings sidebar and command history adapt to longer labels." = "Moth understøtter nu 14 sprog. Søgelinjen, indholdsoversigten i Indstillinger og kommandohistorikken tilpasser sig længere tekster.";
 "Moth {0} is available." = "Moth {0} er tilgængelig.";
 "Moth {0} is ready to install when you quit." = "Moth {0} er klar til at blive installeret, når du slutter.";
@@ -1082,7 +1083,7 @@
 "Turn off Dynamic background" = "Slå Dynamic Background fra";
 "Turn or scroll to change direction; wraps at 360°." = "Drej eller rul for at ændre retning. Starter forfra ved 360°.";
 "Typeface" = "Skrift";
-"Typography: line height 1–2, character spacing 0–6 pt, and four-character OpenType tags with values 0–99." = "Typografi: Linjehøjde 1–2, tegnafstand 0–6 pkt. og OpenType-koder på fire tegn med værdier fra 0 til 99.";
+"Typography: line height 1–2, character spacing 0–6 pt, and four-character OpenType tags with values 0–99." = "Typografi: Linjehøjde 1–2, tegnafstand 0–6 pkt. og OpenType-koder på fire tegn med værdier 0–99.";
 "URLs spanning full-width terminal rows are recognised and underlined as one link, including when hovering over a continuation row." = "URL-adresser, der fortsætter over flere terminalrækker i fuld bredde, genkendes og understreges som ét link, også når markøren holdes over en efterfølgende række.";
 "UTF-8 is recommended. Legacy encodings convert both terminal output and keyboard/pasted text. The choice also appears in Window → Text Encoding; Advanced controls which encodings are offered." = "UTF-8 anbefales. Ældre kodninger konverterer både terminaloutput og indtastet eller indsat tekst. Valget findes også i Vindue → Tekstkodning. Under Avanceret vælger du, hvilke kodninger der tilbydes.";
 "Unable to draw this frame" = "Kunne ikke tegne dette billede";

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.35.0
+
+### Added
+
+- Moth now supports 45 locales across 34 languages, including Arabic.
+
 ## 0.34.3
 
 ### Added

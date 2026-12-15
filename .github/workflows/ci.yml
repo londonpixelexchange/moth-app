@@ -28,6 +28,10 @@ jobs:
         run: python3 -B scripts/test-shell-integration.py
       - name: Check control socket filesystem safety
         run: python3 -B scripts/test-control-socket.py
+      - name: Check release packaging and update isolation
+        run: |
+          python3 -B scripts/test-release-artifacts.py
+          python3 -B scripts/test-updates.py
       - name: Build macOS app without distribution credentials
         run: |
           xcodebuild -project Moth.xcodeproj -scheme Moth -configuration Release \

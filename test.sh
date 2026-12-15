@@ -8,6 +8,7 @@ ROOT="$(cd "$(dirname "$0")" && pwd)"
 export DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}"
 if [[ ! -x "$ROOT/Build/Moth.app/Contents/MacOS/Moth" ]]; then "$ROOT/build.sh"; fi
 python3 -B "$ROOT/scripts/test-privacy.py" "$ROOT/Build/Moth.app"
+python3 -B "$ROOT/scripts/test-locales.py" --gui
 "$ROOT/test-app.sh"
 "$ROOT/test-app.sh" --applescript-only
 "$ROOT/test-app.sh" --features-only
@@ -18,6 +19,7 @@ python3 -B "$ROOT/scripts/test-pane-control.py"
 python3 -B "$ROOT/scripts/test-detached-sessions.py"
 python3 -B "$ROOT/scripts/test-shell-integration.py"
 python3 -B "$ROOT/scripts/test-updates.py"
+python3 -B "$ROOT/scripts/test-release-artifacts.py"
 python3 -B "$ROOT/scripts/test-benchmark-comparison.py"
 python3 -B "$ROOT/scripts/test-terminal-comparison.py"
 python3 -B "$ROOT/scripts/test-alt-history-comparison.py"

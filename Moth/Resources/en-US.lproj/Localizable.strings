@@ -607,6 +607,7 @@
 "Moth is up to date." = "Moth is up to date.";
 "Moth quit unexpectedly" = "Moth quit unexpectedly";
 "Moth will install the update and relaunch. Keep Sessions preserves your windows, tabs, splits and running programs. End Sessions closes them before relaunching." = "Moth will install the update and relaunch. Keep Sessions preserves your windows, tabs, splits and running programs. End Sessions closes them before relaunching.";
+"Moth now supports 45 locales across 34 languages, including Arabic." = "Moth now supports 45 locales across 34 languages, including Arabic.";
 "Moth now supports 14 languages. The Find bar, Settings sidebar and command history adapt to longer labels." = "Moth now supports 14 languages. The Find bar, Settings sidebar and command history adapt to longer labels.";
 "Moth {0} is available." = "Moth {0} is available.";
 "Moth {0} is ready to install when you quit." = "Moth {0} is ready to install when you quit.";

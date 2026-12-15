@@ -1,10 +1,15 @@
 #!/usr/bin/env python3
 """Update metadata/release preflight checks; no network, installation or Keychain access."""
 import base64
+import hashlib
 import importlib.util
+import json
 from pathlib import Path
+import plistlib
+import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 import xml.etree.ElementTree as ET
 
 spec = importlib.util.spec_from_file_location('updates', Path(__file__).with_name('prepare-updates.py'))
@@ -78,6 +83,124 @@ class UpdateMetadataTests(unittest.TestCase):
                 feed = folder/'appcast.xml'; feed.write_bytes(ET.tostring(root))
                 with self.assertRaises(ValueError):
                     updates.validate_item(feed, archive, self.info())
+
+    def test_rejects_additional_updates_and_installers_anywhere_in_feed(self):
+        for extra in ('old build', 'nested item', 'second channel', 'second enclosure',
+                      'nested enclosure', 'namespaced enclosure'):
+            with self.subTest(extra=extra), tempfile.TemporaryDirectory() as temp:
+                folder = Path(temp)
+                archive, root, channel, item, enclosure = self.fixture(folder)
+                if extra == 'old build':
+                    old = ET.fromstring(ET.tostring(item))
+                    old.find(updates.NS+'version').text = '72'
+                    channel.append(old)
+                elif extra == 'nested item':
+                    ET.SubElement(ET.SubElement(item, 'description'), updates.NS+'item')
+                elif extra == 'second channel':
+                    ET.SubElement(root, 'channel')
+                else:
+                    parent = item if extra == 'second enclosure' else ET.SubElement(item, updates.NS+'deltas')
+                    name = updates.NS+'enclosure' if extra == 'namespaced enclosure' else 'enclosure'
+                    ET.SubElement(parent, name, dict(enclosure.attrib, url=updates.DOWNLOADS+'old.dmg'))
+                feed = folder/'appcast.xml'
+                feed.write_bytes(ET.tostring(root))
+                with self.assertRaises(ValueError):
+                    updates.validate_item(feed, archive, self.info())
+
+    def generation_fixture(self, folder):
+        archive, root, _, _, _ = self.fixture(folder)
+        app = folder/'Moth.app'
+        resources = app/'Contents/Resources'
+        resources.mkdir(parents=True)
+        info = dict(self.info(), CFBundleIdentifier='dev.getmoth.Moth')
+        (app/'Contents/Info.plist').write_bytes(plistlib.dumps(info))
+        (resources/'BuildIdentity.json').write_text(json.dumps({'dirty': False, 'commit': 'a'*40}))
+        notes = [{'version': '0.29.0', 'build': 73, 'status': 'released',
+                  'sections': [{'title': 'Changes', 'items': ['Current release']}]}]
+        (resources/'ReleaseNotes.json').write_text(json.dumps(notes))
+        output = folder/'updates'
+        output.mkdir()
+        for name in ('old.dmg', 'old.md', archive.name, archive.stem+'.md', 'appcast.xml', 'manifest.json'):
+            (output/name).write_bytes(b'previous '+name.encode())
+        return app, archive, output, root
+
+    def test_generates_only_from_verified_copy_and_preserves_previous_files_on_failure(self):
+        for failure in (None, 'installer', 'generator', 'stale feed', 'signature', 'changed installer'):
+            with self.subTest(failure=failure), tempfile.TemporaryDirectory() as temp:
+                folder = Path(temp)
+                app, archive, output, root = self.generation_fixture(folder)
+                snapshot = lambda: {p.name: p.read_bytes() for p in output.iterdir()}
+                previous = snapshot()
+                verified = []
+
+                def run(command, *args):
+                    if command == sys.executable:
+                        self.assertEqual(args[:-1], ('-B', updates.ROOT/'scripts/release-artifacts.py', app, '--dmg'))
+                        target = args[-1]
+                        self.assertNotIn(target.parent, (output, folder))
+                        self.assertEqual(list(target.parent.iterdir()), [target])
+                        self.assertEqual(target.read_bytes(), archive.read_bytes())
+                        if failure == 'installer':
+                            raise ValueError('invalid installer')
+                        verified.append(target)
+                    elif command == 'codesign':
+                        self.assertEqual(args[-1], app)
+                    else:
+                        self.assertEqual(command, folder/'generate_appcast')
+                        feed, stage = args[-2:]
+                        self.assertEqual(verified, [stage/archive.name])
+                        self.assertEqual(set(stage.iterdir()), {verified[0], verified[0].with_suffix('.md')})
+                        if failure == 'stale feed':
+                            ET.SubElement(root.find('channel'), 'item')
+                        feed.write_bytes(ET.tostring(root))
+                        if failure == 'generator':
+                            raise ValueError('generation failed')
+                        if failure == 'changed installer':
+                            verified[0].write_bytes(b'changed archive')
+
+                with patch.object(updates, 'run', side_effect=run) as commands, \
+                     patch.object(updates, 'tools', return_value=folder), \
+                     patch.object(updates, 'local_public_key', return_value=self.info()['SUPublicEDKey']), \
+                     patch.object(updates, 'verify_signature') as signatures:
+                    if failure == 'signature':
+                        signatures.side_effect = [None, ValueError('invalid signature')]
+                    if failure:
+                        with self.assertRaises(ValueError):
+                            updates.appcast(app, archive, output)
+                        self.assertEqual(snapshot(), previous)
+                        if failure == 'installer':
+                            self.assertEqual(commands.call_count, 1)
+                            signatures.assert_not_called()
+                    else:
+                        updates.appcast(app, archive, output)
+                        self.assertEqual(signatures.call_count, 2)
+                        self.assertEqual(set(snapshot()), set(previous))
+                        for name in ('old.dmg', 'old.md'):
+                            self.assertEqual((output/name).read_bytes(), previous[name])
+                        self.assertEqual((output/archive.name).read_bytes(), archive.read_bytes())
+                        self.assertIn('Current release', (output/archive.with_suffix('.md').name).read_text())
+                        feed = (output/'appcast.xml').read_bytes()
+                        self.assertEqual(feed, ET.tostring(root))
+                        manifest = json.loads((output/'manifest.json').read_text())
+                        self.assertEqual(manifest['appcastSHA256'], hashlib.sha256(feed).hexdigest())
+                        self.assertEqual(manifest['archiveSHA256'], hashlib.sha256(archive.read_bytes()).hexdigest())
+                self.assertEqual(archive.read_bytes(), b'fixture archive')
+                self.assertEqual(set(folder.iterdir()), {app, archive, output})
+
+    def test_verify_command_propagates_installer_failure_after_signature_checks(self):
+        with tempfile.TemporaryDirectory() as temp:
+            app, archive, output, root = self.generation_fixture(Path(temp))
+            feed = output/'appcast.xml'
+            feed.write_bytes(ET.tostring(root))
+            argv = ['prepare-updates.py', 'verify', '--feed', str(feed), '--app', str(app),
+                    '--archive', str(archive), '--public-key', self.info()['SUPublicEDKey']]
+            with patch.object(sys, 'argv', argv), patch.object(updates, 'verify_signature') as signatures, \
+                 patch.object(updates, 'run', side_effect=ValueError('invalid installer')) as command:
+                with self.assertRaisesRegex(ValueError, 'invalid installer'):
+                    updates.main()
+                self.assertEqual(signatures.call_count, 2)
+                command.assert_called_once_with(sys.executable, '-B', updates.ROOT/'scripts/release-artifacts.py',
+                                                app, '--dmg', archive)
 
 
 if __name__ == '__main__':
