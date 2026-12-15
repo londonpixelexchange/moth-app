@@ -10,7 +10,7 @@ trap 'rm -rf "$MOTH_VALIDATION_ROOT"' EXIT
 MOTH_VALIDATION_APP="$MOTH_VALIDATION_ROOT/Moth Validation.app"
 MOTH_VALIDATION_RESULT="${MOTH_TEST_RESULT:-$ROOT/TestResults.json}"
 ditto "${MOTH_TEST_APP:-$ROOT/Build/Moth.app}" "$MOTH_VALIDATION_APP"
-/usr/libexec/PlistBuddy -c "Set CFBundleIdentifier com.thom.moth.validation.$$" "$MOTH_VALIDATION_APP/Contents/Info.plist"
+/usr/libexec/PlistBuddy -c "Set CFBundleIdentifier dev.getmoth.Moth.validation.$$" "$MOTH_VALIDATION_APP/Contents/Info.plist"
 /usr/libexec/PlistBuddy -c 'Set CFBundleName Moth Validation' "$MOTH_VALIDATION_APP/Contents/Info.plist"
 /usr/libexec/PlistBuddy -c 'Set CFBundleDisplayName Moth Validation' "$MOTH_VALIDATION_APP/Contents/Info.plist" 2>/dev/null || /usr/libexec/PlistBuddy -c 'Add CFBundleDisplayName string Moth Validation' "$MOTH_VALIDATION_APP/Contents/Info.plist"
 codesign --force --deep --sign - --preserve-metadata=flags "$MOTH_VALIDATION_APP"

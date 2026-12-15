@@ -1296,7 +1296,7 @@ class FlowBackgroundView: NSView {
     private var revision = 0
     private var elapsed: Double = 0
     private var lastTick = CACurrentMediaTime()
-    private static let queue = DispatchQueue(label: "com.thom.moth.background", qos: .utility)
+    private static let queue = DispatchQueue(label: "dev.getmoth.Moth.background", qos: .utility)
     private static let device = MTLCreateSystemDefaultDevice()
     private static let commands = device?.makeCommandQueue()
     // Original field shader: no stacked lens silhouettes, radial spot centres,

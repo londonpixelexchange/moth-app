@@ -18,7 +18,7 @@ repo=Path(__file__).resolve().parents[1]
 with tempfile.TemporaryDirectory(prefix='moth-site-capture-',dir='/private/tmp') as directory:
     root=Path(directory);app=root/'Moth Site Examples.app';captures=root/'captures';captures.mkdir()
     subprocess.run(['ditto',str(repo/'Build/Moth.app'),str(app)],check=True)
-    subprocess.run(['/usr/libexec/PlistBuddy','-c',f'Set CFBundleIdentifier com.thom.moth.site-examples.{os.getpid()}',str(app/'Contents/Info.plist')],check=True)
+    subprocess.run(['/usr/libexec/PlistBuddy','-c',f'Set CFBundleIdentifier dev.getmoth.Moth.site-examples.{os.getpid()}',str(app/'Contents/Info.plist')],check=True)
     subprocess.run(['codesign','--force','--deep','--sign','-',str(app)],check=True,capture_output=True)
     recorder_binary=root/'record-window'
     if args.video_tour:

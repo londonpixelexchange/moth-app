@@ -96,7 +96,7 @@ final class FindBar: NSView, NSSearchFieldDelegate {
     }
 }
 
-extension NSPasteboard.PasteboardType { static let mothTab = NSPasteboard.PasteboardType("com.thom.moth.tab") }
+extension NSPasteboard.PasteboardType { static let mothTab = NSPasteboard.PasteboardType("dev.getmoth.Moth.tab") }
 
 final class TerminalTabButton: NSButton, NSDraggingSource {
     var workspaceID = UUID()
@@ -426,7 +426,7 @@ extension TerminalWindowController {
 }
 
 
-extension NSPasteboard.PasteboardType { static let mothPane = NSPasteboard.PasteboardType("com.thom.moth.pane") }
+extension NSPasteboard.PasteboardType { static let mothPane = NSPasteboard.PasteboardType("dev.getmoth.Moth.pane") }
 
 final class PaneDragHandle: NSButton, NSDraggingSource {
     var paneID = UUID()

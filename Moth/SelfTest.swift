@@ -15,7 +15,7 @@ import Metal
 // Run Moth.app/Contents/MacOS/Moth --self-test. Results are written to the supplied path.
 enum SelfTest {
     private static func previewCrashReport(_ app: App) {
-        guard Bundle.main.bundleIdentifier?.hasPrefix("com.thom.moth.validation.") == true,
+        guard Bundle.main.bundleIdentifier?.hasPrefix("dev.getmoth.Moth.validation.") == true,
               ProcessInfo.processInfo.environment["MOTH_CONFIG_PATH"] != nil else { exit(2) }
         let root = Configuration.url.deletingLastPathComponent()
         let fixture = """
@@ -5381,7 +5381,7 @@ private enum UpdateAndPromptChecks {
         checks["powerlineFilledSeparatorHasStraightSlopesToCorners"] = triangleFailures==0 && triangleSamples>1000
         print("Powerline triangle samples:",triangleSamples,"failures:",triangleFailures,"worst edge error:",triangleWorst)
         print("Powerline join samples:",samples,"failures:",failures,"worst colour error:",worst)
-        view.feed(text:"\u{1b}[2J\u{1b}[H\u{1b}[?25l\u{1b}[38;2;180;177;216;49m\u{e0b6}\u{1b}[38;2;0;0;0;48;2;180;177;216m  thom@omicron \u{1b}[38;2;180;177;216;48;2;94;129;255m\u{e0b0}\u{1b}[38;2;0;0;0m  \u{f07b} ~ \u{1b}[38;2;94;129;255;49m\u{e0b4}\u{1b}[0m")
+        view.feed(text:"\u{1b}[2J\u{1b}[H\u{1b}[?25l\u{1b}[38;2;180;177;216;49m\u{e0b6}\u{1b}[38;2;0;0;0;48;2;180;177;216m  user@example \u{1b}[38;2;180;177;216;48;2;94;129;255m\u{e0b0}\u{1b}[38;2;0;0;0m  \u{f07b} ~ \u{1b}[38;2;94;129;255;49m\u{e0b4}\u{1b}[0m")
         let image=view.bitmapImageRepForCachingDisplay(in:view.bounds)!;view.cacheDisplay(in:view.bounds,to:image)
         try? image.representation(using:.png,properties:[:])?.write(to:output.deletingLastPathComponent().appendingPathComponent("powerline-join.png"))
         try! JSONSerialization.data(withJSONObject:checks,options:[.prettyPrinted,.sortedKeys]).write(to:output)
