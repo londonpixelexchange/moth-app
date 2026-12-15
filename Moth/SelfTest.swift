@@ -178,8 +178,31 @@ enum SelfTest {
         if let index = CommandLine.arguments.firstIndex(of:"--check-language"),
            CommandLine.arguments.indices.contains(index+1) {
             let language = CommandLine.arguments[index+1]
+            if let window = panel.window {
+                if let screen = window.screen ?? NSScreen.main {
+                    checks["settingsFitScreen"] = window.minSize.width <= screen.visibleFrame.width
+                } else {
+                    checks["settingsFitScreen"] = false
+                }
+                window.setFrame(NSRect(origin: window.frame.origin, size: window.minSize), display: true)
+            }
             checkLocalizedLayout(panel, checks: &checks)
+            if CommandLine.arguments.contains("--capture-layout") {
+                let originalTab = panel.tabs.selectedTabViewItem
+                for (index, tab) in panel.tabs.tabViewItems.enumerated() {
+                    panel.tabs.selectTabViewItem(tab)
+                    capture("Settings-\(index)")
+                }
+                if let originalTab { panel.tabs.selectTabViewItem(originalTab) }
+            }
             checks["preferredLanguage"] = Bundle.main.preferredLocalizations.first == language
+            if language == "ar" {
+                checks["arabicLayout"] = panel.navigation.userInterfaceLayoutDirection == .rightToLeft
+                let mixed = "مشروع /tmp/project-01"
+                let prompt = localized("Delete {0}?", values: [mixed])
+                checks["arabicMixedText"] = prompt.contains(mixed) && !prompt.contains("{0}") &&
+                    prompt.unicodeScalars.contains { (0x0621...0x064A).contains($0.value) }
+            }
             checks["translatedMenu"] = NSApp.mainMenu?.items.contains { $0.title == localized("File") } == true
             checks["settingsTitle"] = panel.window?.title == localized("Settings")
             checks["translatedSearch"] = query(localized("Colours")).first == "section.Colours"
@@ -190,6 +213,10 @@ enum SelfTest {
             checks["preserveUserText"] = localized("Delete {0}?",values:[name]).contains(name)
             checks["configurationFallback"] = localized("missing.setting.identifier") == "missing.setting.identifier"
             checks["translatedSettingsControl"] = (panel.fields["window.showStatusBar"] as? NSButton)?.title == localized("Show status bar")
+            let programs = "vim, ssh, project-{0}"
+            let warning = localized("Running programs: {0}. Their sessions will end.", values: [programs])
+            checks["programWarning"] = warning.contains(programs) && warning != programs &&
+                (language != "th" || warning.contains(programs + " "))
             checks["tabNumber"] = String(format:localized("Tab %d"),3).contains("3")
             let output = URL(fileURLWithPath:ProcessInfo.processInfo.environment["MOTH_TEST_RESULT"]!)
             try! JSONSerialization.data(withJSONObject:checks,options:[.prettyPrinted,.sortedKeys]).write(to:output)

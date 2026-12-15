@@ -11,6 +11,13 @@ Moth targets Apple silicon Macs running macOS 13 or later. Its distribution bund
 
 The release script preserves the local development app in `Build/Moth.app`. Signing uses hardened runtime and a secure timestamp. Both the app and disk image receive stapled notarisation tickets and Gatekeeper checks.
 
+The build stages a fresh app, saves a matching dSYM outside the bundle and
+strips the host's debug map before signing. Keep the dSYM for crash analysis.
+The packaging checks compare the signed app with decompressed ZIP entries
+and the mounted installer, including helper executables, links and Finder
+metadata. A local build path, unexpected debug map or mismatched file stops
+the release. Only the current installer enters the signed update feed.
+
 The signed build and publisher require the app checkout to match `origin/main`
 exactly. Build after the release PR has merged: a squash merge creates a new
 commit, and that exact commit must be recorded in the signed app. The publisher

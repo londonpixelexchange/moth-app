@@ -96,7 +96,7 @@
 "Baseline offset (pt)" = "Posun účaří (b.)";
 "Batched terminal input, compact cell storage, reusable scrollback rows and bounded text-rendering caches." = "Dávkové zpracování vstupu terminálu, kompaktní ukládání buněk, opakované využívání řádků historie výstupu a omezená velikost mezipamětí pro vykreslování textu.";
 "Bell" = "Zvonek";
-"Bell mode: off, visual, sound, or both. Style: border, flash, or window-border; intensity 0–1; thickness 1–12 points. Use a macOS sound name, a bundled Moth sound, or an absolute audio file path, volume 0–1, duration 0.08–1 seconds, and an optional six-digit colour." = "Režim zvonku: off, visual, sound nebo both. Styl: border, flash nebo window-border. Intenzita 0–1, tloušťka 1–12 bodů. Použijte název zvuku macOS, přibalený zvuk aplikace Moth nebo absolutní cestu ke zvukovému souboru, hlasitost 0–1, délku 0,08–1 sekundy a případně šestimístný kód barvy.";
+"Bell mode: off, visual, sound, or both. Style: border, flash, or window-border; intensity 0–1; thickness 1–12 points. Use a macOS sound name, a bundled Moth sound, or an absolute audio file path, volume 0–1, duration 0.08–1 seconds, and an optional six-digit colour." = "Režim zvonku: off, visual, sound nebo both. Styl: border, flash nebo window-border. Intenzita 0–1, tloušťka 1–12 bodů. Použijte název zvuku macOS, přibalený zvuk aplikace Moth nebo absolutní cestu ke zvukovému souboru, hlasitost 0–1, délku 0.08–1 sekundy a případně šestimístný kód barvy.";
 "Bell sound" = "Zvuk zvonku";
 "Bells" = "Zvonky";
 "Black" = "Černá";
@@ -158,7 +158,7 @@
 "Check the cell padding, baseline and decoration settings." = "Zkontrolujte nastavení vnitřního odsazení buněk, účaří a zdobení textu.";
 "Check the theme, font, font size (9–32), history limit (0–100000), and executable shell path." = "Zkontrolujte motiv, písmo, velikost písma (9–32), limit historie (0–100000) a cestu ke spustitelnému souboru shellu.";
 "Check the typography preset version and install its font before applying it." = "Před použitím typografické předvolby zkontrolujte její verzi a nainstalujte příslušné písmo.";
-"Check the window border and background settings. Window opacity must be 0–1. Colours need six hexadecimal digits, without #." = "Zkontrolujte nastavení okraje a pozadí okna. Krytí okna musí být v rozmezí 0 až 1. Barvy zadejte šesti šestnáctkovými číslicemi bez znaku #.";
+"Check the window border and background settings. Window opacity must be 0–1. Colours need six hexadecimal digits, without #." = "Zkontrolujte nastavení okraje a pozadí okna. Krytí okna musí být v rozmezí 0–1. Barvy zadejte šesti šestnáctkovými číslicemi bez znaku #.";
 "Check your internet connection and try again." = "Zkontrolujte připojení k internetu a zkuste to znovu.";
 "Checking for Updates…" = "Vyhledávání aktualizací…";
 "Checking for updates…" = "Vyhledávání aktualizací…";
@@ -285,10 +285,10 @@
 "Cursor down" = "Kurzor dolů";
 "Cursor left" = "Kurzor doleva";
 "Cursor position" = "Pozice kurzoru";
-"Cursor radius must be 0–16 points and thickness 0.5–8 points." = "Poloměr kurzoru musí být 0–16 bodů a tloušťka 0,5–8 bodů.";
+"Cursor radius must be 0–16 points and thickness 0.5–8 points." = "Poloměr kurzoru musí být 0–16 bodů a tloušťka 0.5–8 bodů.";
 "Cursor report" = "Hlášení kurzoru";
 "Cursor right" = "Kurzor doprava";
-"Cursor shape: block, underline, or bar. Animation: blink, breathe, or noblink. Period: 0.2–5 seconds." = "Tvar kurzoru: block, underline nebo bar. Animace: blink, breathe nebo noblink. Perioda: 0,2–5 sekund.";
+"Cursor shape: block, underline, or bar. Animation: blink, breathe, or noblink. Period: 0.2–5 seconds." = "Tvar kurzoru: block, underline nebo bar. Animace: blink, breathe nebo noblink. Perioda: 0.2–5 sekund.";
 "Cursor up" = "Kurzor nahoru";
 "Custom" = "Vlastní";
 "Custom Metal Shader" = "Vlastní shader Metal";
@@ -354,7 +354,7 @@
 "Drag to move pane. Drop at an edge to split, or in the centre to swap." = "Přetažením přesuňte podokno. Pusťte ho u okraje pro rozdělení nebo uprostřed pro výměnu podoken.";
 "Draw box, block and Powerline glyphs procedurally" = "Vykreslovat rámečky, bloky a glyfy Powerline procedurálně";
 "Drips" = "Kapky";
-"Drop-down height must be 0.2–1, with a Command shortcut." = "Výška výsuvného terminálu musí být v rozmezí 0,2–1 a zkratka musí obsahovat klávesu Command.";
+"Drop-down height must be 0.2–1, with a Command shortcut." = "Výška výsuvného terminálu musí být v rozmezí 0.2–1 a zkratka musí obsahovat klávesu Command.";
 "Drop-down terminal" = "Výsuvný terminál";
 "Dropping a text clipping into a terminal inserts its text contents, preserving Unicode, whitespace and line breaks." = "Přetažením textového výstřižku do terminálu se vloží jeho obsah se zachováním znaků Unicode, bílých znaků a zalomení řádků.";
 "Duplicate environment variable: {0}" = "Duplicitní proměnná prostředí: {0}";
@@ -607,6 +607,7 @@
 "Moth is up to date." = "Moth je aktuální.";
 "Moth quit unexpectedly" = "Aplikace Moth byla neočekávaně ukončena";
 "Moth will install the update and relaunch. Keep Sessions preserves your windows, tabs, splits and running programs. End Sessions closes them before relaunching." = "Moth nainstaluje aktualizaci a znovu se spustí. Volba Zachovat relace ponechá okna, panely, rozdělení i běžící programy. Volba Ukončit relace je před opětovným spuštěním zavře.";
+"Moth now supports 45 locales across 34 languages, including Arabic." = "Moth nyní podporuje 45 národních prostředí ve 34 jazycích včetně arabštiny.";
 "Moth now supports 14 languages. The Find bar, Settings sidebar and command history adapt to longer labels." = "Moth nyní podporuje 14 jazyků. Panel hledání, boční panel nastavení a historie příkazů se přizpůsobí delším popiskům.";
 "Moth {0} is available." = "Je k dispozici Moth {0}.";
 "Moth {0} is ready to install when you quit." = "Moth {0} je připraven k instalaci při ukončení aplikace.";

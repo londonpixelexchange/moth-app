@@ -1,5 +1,18 @@
 [
   {
+    "version": "0.35.0",
+    "build": 92,
+    "status": "released",
+    "sections": [
+      {
+        "title": "Added",
+        "items": [
+          "Moth now supports 45 locales across 34 languages, including Arabic."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.34.3",
     "build": 91,
     "status": "released",

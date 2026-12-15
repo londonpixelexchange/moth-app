@@ -11,6 +11,8 @@ from pathlib import Path
 import plistlib
 import shutil
 import subprocess
+import sys
+import tempfile
 import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -94,10 +96,13 @@ def verify_signature(key, *arguments):
 
 def validate_item(feed, archive, info):
     document = ET.fromstring(feed.read_bytes())
-    matches = [item for item in document.findall('channel/item')
-               if item.findtext(NS+'version') == str(info['CFBundleVersion'])]
-    require(len(matches) == 1, 'Appcast must contain exactly one matching build')
-    item = matches[0]
+    items = document.findall('channel/item')
+    require(document.tag == 'rss' and len(document.findall('channel')) == 1
+            and len(items) == len(document.findall('.//{*}item')) == 1
+            and len(items[0].findall('enclosure')) == len(document.findall('.//{*}enclosure')) == 1,
+            'Appcast must contain exactly one update and one installer')
+    item = items[0]
+    require(item.findtext(NS+'version') == str(info['CFBundleVersion']), 'Appcast build differs from the app')
     require(item.findtext(NS+'shortVersionString') == info['CFBundleShortVersionString'], 'Appcast version differs from the app')
     enclosure = item.find('enclosure')
     require(enclosure is not None and enclosure.get('url') == DOWNLOADS+archive.name, 'Unexpected update archive URL')
@@ -108,6 +113,26 @@ def validate_item(feed, archive, info):
 
 
 def appcast(app, archive, output):
+    # Sparkle discovers every installer in the input directory. Give it only
+    # the verified copy of this release, even if the output retains old files.
+    output.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=output.parent) as folder:
+        stage = Path(folder)
+        target = stage/archive.name
+        shutil.copyfile(archive, target)
+        verify_installer(app, target)
+        generate_feed(app, target, stage)
+        require(target.read_bytes() == archive.read_bytes(), 'Installer changed during feed generation')
+        for artifact in (target, target.with_suffix('.md'), stage/'appcast.xml', stage/'manifest.json'):
+            artifact.replace(output/artifact.name)
+    print('Prepared signed update feed')
+
+
+def verify_installer(app, archive):
+    run(sys.executable, '-B', ROOT/'scripts/release-artifacts.py', app, '--dmg', archive)
+
+
+def generate_feed(app, target, output):
     info = plistlib.loads((app/'Contents/Info.plist').read_bytes())
     key = validate_info(info)
     identity = json.loads((app/'Contents/Resources/BuildIdentity.json').read_text())
@@ -116,10 +141,6 @@ def appcast(app, archive, output):
     folder = tools()
     require(local_public_key(folder) == key, 'Local signing key differs from the released public key')
     run('codesign', '--verify', '--deep', '--strict', app)
-    output.mkdir(parents=True, exist_ok=True)
-    target = output/archive.name
-    if archive.resolve() != target.resolve():
-        shutil.copy2(archive, target)
     notes = json.loads((app/'Contents/Resources/ReleaseNotes.json').read_text())
     note = next((n for n in notes if n.get('version') == info['CFBundleShortVersionString'] and n.get('status') == 'released' and n.get('build') == int(info['CFBundleVersion'])), None)
     require(note is not None, 'Released update notes are required')
@@ -136,7 +157,6 @@ def appcast(app, archive, output):
                 'archiveSHA256': hashlib.sha256(target.read_bytes()).hexdigest(),
                 'appcastSHA256': hashlib.sha256(feed.read_bytes()).hexdigest()}
     (output/'manifest.json').write_text(json.dumps(manifest, indent=2)+'\n')
-    print('Prepared signed update feed: '+str(feed))
 
 
 def main():
@@ -171,6 +191,7 @@ def main():
             require(validate_info(info) == key, 'App and feed public keys differ')
             signature = validate_item(args.feed, args.archive, info)
             verify_signature(key, '--archive', args.archive, '--signature', signature, '--length', args.archive.stat().st_size)
+            verify_installer(args.app, args.archive)
     else:
         appcast(args.app.resolve(), args.archive.resolve(), args.output.resolve())
 

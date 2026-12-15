@@ -28,7 +28,7 @@ func localized(_ source: String, values: [String]) -> String {
 
 func mothWebsite(_ path: String) -> URL {
     let language = Bundle.main.preferredLocalizations.first ?? "en-GB"
-    let prefix = ["en", "en-GB", "Base"].contains(language) ? "" : language.lowercased() + "/"
+    let prefix = ["en-GB", "Base"].contains(language) ? "" : language.lowercased() + "/"
     return URL(string: "https://getmoth.dev/" + prefix + path)!
 }
 
@@ -127,6 +127,14 @@ final class App: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         PaneControl.runCLIIfRequested()
         if CommandLine.arguments.contains("--recovery-test-host"),RecoveryHostFixture.root == nil { fputs("Recovery test requires its isolated temporary folder.\n",stderr); exit(2) }
         MothBenchmark.mainStarted = ProcessInfo.processInfo.systemUptime
+        // The app language may differ from the system language.
+        if Bundle.main.preferredLocalizations.first == "ar" {
+            let defaults = UserDefaults.standard
+            var arguments = defaults.volatileDomain(forName: UserDefaults.argumentDomain)
+            arguments["AppleTextDirection"] = true
+            arguments["NSForceRightToLeftWritingDirection"] = true
+            defaults.setVolatileDomain(arguments, forName: UserDefaults.argumentDomain)
+        }
         let app = NSApplication.shared, delegate = App()
         app.delegate = delegate; app.setActivationPolicy(.regular)
         withExtendedLifetime(delegate) { app.run() }
@@ -946,7 +954,7 @@ final class TerminalWindowController: NSWindowController, NSWindowDelegate {
     func closeTab(_ id: UUID) {
         guard let ws = workspaces.first(where: { $0.id == id }) else { return }
         let programs = Array(Set(ws.panes.flatMap { $0.closeWarningPrograms(config.closeConfirmation) })).sorted()
-        guard programs.isEmpty || application.confirm(localized("Close this tab?"),detail:localized("Running programs: ")+programs.joined(separator:", ")+localized(". Their sessions will end."),button:localized("Close Tab")) else { return }
+        guard programs.isEmpty || application.confirm(localized("Close this tab?"),detail:localized("Running programs: {0}. Their sessions will end.", values: [programs.joined(separator: ", ")]),button:localized("Close Tab")) else { return }
         guard let removed = takeWorkspace(id) else { return }; removed.stop()
         if workspaces.isEmpty { window?.close() }
         application.checkpointTransferredSessions()

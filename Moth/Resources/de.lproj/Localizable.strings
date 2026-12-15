@@ -96,7 +96,7 @@
 "Baseline offset (pt)" = "Grundlinienversatz (pt)";
 "Batched terminal input, compact cell storage, reusable scrollback rows and bounded text-rendering caches." = "Gebündelte Terminaleingaben, kompakte Zellspeicherung, wiederverwendbare Verlaufszeilen und begrenzte Zwischenspeicher für die Textdarstellung.";
 "Bell" = "Signalton";
-"Bell mode: off, visual, sound, or both. Style: border, flash, or window-border; intensity 0–1; thickness 1–12 points. Use a macOS sound name, a bundled Moth sound, or an absolute audio file path, volume 0–1, duration 0.08–1 seconds, and an optional six-digit colour." = "Signaltonmodus: off, visual, sound oder both. Stil: border, flash oder window-border. Intensität 0–1, Stärke 1–12 Punkte. Verwende einen macOS-Klangnamen, einen mitgelieferten Moth-Klang oder einen absoluten Audiodateipfad, Lautstärke 0–1, Dauer 0,08–1 Sekunden und optional eine sechsstellige Farbe.";
+"Bell mode: off, visual, sound, or both. Style: border, flash, or window-border; intensity 0–1; thickness 1–12 points. Use a macOS sound name, a bundled Moth sound, or an absolute audio file path, volume 0–1, duration 0.08–1 seconds, and an optional six-digit colour." = "Signaltonmodus: off, visual, sound oder both. Stil: border, flash oder window-border. Intensität 0–1, Stärke 1–12 Punkte. Verwende einen macOS-Klangnamen, einen mitgelieferten Moth-Klang oder einen absoluten Audiodateipfad, Lautstärke 0–1, Dauer 0.08–1 Sekunden und optional eine sechsstellige Farbe.";
 "Bell sound" = "Glockenton";
 "Bells" = "Glocken";
 "Black" = "Schwarz";
@@ -158,7 +158,7 @@
 "Check the cell padding, baseline and decoration settings." = "Prüfe Zellinnenabstand, Grundlinie und Textauszeichnungen.";
 "Check the theme, font, font size (9–32), history limit (0–100000), and executable shell path." = "Prüfe Farbschema, Schrift, Schriftgröße (9–32), Verlaufslimit (0–100000) und Pfad zur ausführbaren Shell-Datei.";
 "Check the typography preset version and install its font before applying it." = "Prüfe vor dem Anwenden die Version der Typografievorgabe und installiere die zugehörige Schrift.";
-"Check the window border and background settings. Window opacity must be 0–1. Colours need six hexadecimal digits, without #." = "Prüfe Fensterrahmen und Hintergrund. Die Deckkraft muss zwischen 0 und 1 liegen. Farben benötigen sechs Hexadezimalstellen ohne #.";
+"Check the window border and background settings. Window opacity must be 0–1. Colours need six hexadecimal digits, without #." = "Prüfe die Einstellungen für Fensterrahmen und Hintergrund. Die Fensterdeckkraft muss 0–1 betragen. Farben benötigen sechs Hexadezimalstellen ohne #.";
 "Check your internet connection and try again." = "Prüfe deine Internetverbindung und versuche es erneut.";
 "Checking for Updates…" = "Es wird nach Updates gesucht …";
 "Checking for updates…" = "Es wird nach Updates gesucht …";
@@ -285,10 +285,10 @@
 "Cursor down" = "Cursor nach unten";
 "Cursor left" = "Cursor nach links";
 "Cursor position" = "Cursorposition";
-"Cursor radius must be 0–16 points and thickness 0.5–8 points." = "Cursorradius: 0–16 Punkte, Stärke: 0,5–8 Punkte.";
+"Cursor radius must be 0–16 points and thickness 0.5–8 points." = "Der Cursorradius muss 0–16 Punkte und die Stärke 0.5–8 Punkte betragen.";
 "Cursor report" = "Cursorbericht";
 "Cursor right" = "Cursor nach rechts";
-"Cursor shape: block, underline, or bar. Animation: blink, breathe, or noblink. Period: 0.2–5 seconds." = "Cursorform: block, underline oder bar. Animation: blink, breathe oder noblink. Periode: 0,2–5 Sekunden.";
+"Cursor shape: block, underline, or bar. Animation: blink, breathe, or noblink. Period: 0.2–5 seconds." = "Cursorform: block, underline oder bar. Animation: blink, breathe oder noblink. Periode: 0.2–5 Sekunden.";
 "Cursor up" = "Cursor nach oben";
 "Custom" = "Eigene";
 "Custom Metal Shader" = "Eigener Metal-Shader";
@@ -354,7 +354,7 @@
 "Drag to move pane. Drop at an edge to split, or in the centre to swap." = "Zum Verschieben ziehen. Am Rand ablegen zum Teilen, in der Mitte zum Tauschen.";
 "Draw box, block and Powerline glyphs procedurally" = "Rahmen-, Block- und Powerline-Glyphen prozedural zeichnen";
 "Drips" = "Tropfen";
-"Drop-down height must be 0.2–1, with a Command shortcut." = "Höhe des ausklappbaren Terminals: 0,2–1. Kurzbefehl mit Befehlstaste erforderlich.";
+"Drop-down height must be 0.2–1, with a Command shortcut." = "Höhe des ausklappbaren Terminals: 0.2–1. Kurzbefehl mit Befehlstaste erforderlich.";
 "Drop-down terminal" = "Ausklappbares Terminal";
 "Dropping a text clipping into a terminal inserts its text contents, preserving Unicode, whitespace and line breaks." = "Beim Ablegen eines Textclips im Terminal wird sein Text einschließlich Unicode-Zeichen, Leerraum und Zeilenumbrüchen eingefügt.";
 "Duplicate environment variable: {0}" = "Doppelte Umgebungsvariable: {0}";
@@ -607,6 +607,7 @@
 "Moth is up to date." = "Moth ist auf dem neuesten Stand.";
 "Moth quit unexpectedly" = "Moth wurde unerwartet beendet";
 "Moth will install the update and relaunch. Keep Sessions preserves your windows, tabs, splits and running programs. End Sessions closes them before relaunching." = "Moth installiert das Update und startet neu. „Sitzungen beibehalten“ erhält Fenster, Tabs, Aufteilungen und laufende Programme. „Sitzungen beenden“ schließt sie vor dem Neustart.";
+"Moth now supports 45 locales across 34 languages, including Arabic." = "Moth unterstützt jetzt 45 Sprachvarianten in 34 Sprachen, darunter Arabisch.";
 "Moth now supports 14 languages. The Find bar, Settings sidebar and command history adapt to longer labels." = "Moth unterstützt jetzt 14 Sprachen. Die Suchleiste, die Seitenleiste der Einstellungen und der Befehlsverlauf passen sich längeren Beschriftungen an.";
 "Moth {0} is available." = "Moth {0} ist verfügbar.";
 "Moth {0} is ready to install when you quit." = "Moth {0} kann beim Beenden installiert werden.";
@@ -1082,7 +1083,7 @@
 "Turn off Dynamic background" = "Dynamischen Hintergrund ausschalten";
 "Turn or scroll to change direction; wraps at 360°." = "Drehen oder scrollen, um die Richtung zu ändern. Nach 360° beginnt der Wert wieder bei 0°.";
 "Typeface" = "Schriftart";
-"Typography: line height 1–2, character spacing 0–6 pt, and four-character OpenType tags with values 0–99." = "Typografie: Zeilenhöhe 1–2, Zeichenabstand 0–6 pt und vierstellige OpenType-Tags mit Werten von 0 bis 99.";
+"Typography: line height 1–2, character spacing 0–6 pt, and four-character OpenType tags with values 0–99." = "Typografie: Zeilenhöhe 1–2, Zeichenabstand 0–6 pt und OpenType-Tags aus vier Zeichen mit Werten 0–99.";
 "URLs spanning full-width terminal rows are recognised and underlined as one link, including when hovering over a continuation row." = "URLs über mehrere volle Terminalzeilen werden als ein Link erkannt und unterstrichen, auch wenn der Zeiger auf einer Folgezeile liegt.";
 "UTF-8 is recommended. Legacy encodings convert both terminal output and keyboard/pasted text. The choice also appears in Window → Text Encoding; Advanced controls which encodings are offered." = "UTF-8 wird empfohlen. Ältere Codierungen konvertieren Terminalausgaben sowie eingegebenen und eingesetzten Text. Die Auswahl findest du auch unter „Fenster → Textcodierung“. Unter „Erweitert“ legst du das Angebot fest.";
 "Unable to draw this frame" = "Einzelbild kann nicht gezeichnet werden";
