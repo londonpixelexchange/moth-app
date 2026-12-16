@@ -1403,7 +1403,7 @@ private extension AppearancePanel {
             "textEncoding":"Session text encoding", "bell.sound":"Bell sound", "keyboardSound.pattern":"Note pattern"
         ]
         let aliases = [
-            "bell.desktopNotifications":"osc 777 osc777 notify banner",
+            "bell.desktopNotifications":"osc 99 osc99 osc 777 osc777 notify banner",
             "window.opacity":"transparency transparent see through alpha", "window.glassMode":"blur vibrancy",
             "window.chromePosition":"tab bar location titlebar footer position", "window.padding":"margin inset spacing",
             "advanced.gpuAcceleration":"gpu acceleration graphics rendering hardware custom shader editor effects", "advanced.allowRemoteClipboard":"pasteboard copy osc52",

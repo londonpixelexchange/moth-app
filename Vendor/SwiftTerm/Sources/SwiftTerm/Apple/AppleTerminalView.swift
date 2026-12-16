@@ -932,7 +932,7 @@ extension TerminalView {
     func captureMetalTextRow(row: Int,line: BufferLine,cols: Int,maximumBytes: Int,
                              captureStyles: MetalTextCaptureStyles<CellRunKey>? = nil) -> MetalTextSnapshotResult {
         precondition(Thread.isMainThread)
-        guard line.renderMode == .single,line.images == nil,unicodeFonts.isEmpty else { return .fallback }
+        guard selectionInk == nil,line.sizedRuns == nil,line.renderMode == .single,line.images == nil,unicodeFonts.isEmpty else { return .fallback }
         guard let dimension = cellDimension,cols >= 0,cols <= line.count,
               dimension.width.isFinite,dimension.width > 0,maximumBytes >= 512 else { return .rejected }
         let model = terminal!,version = model.searchContentVersion,revision = line.renderRevision
@@ -1169,6 +1169,9 @@ extension TerminalView {
             let selected = isColumnSelected(selectionColumns, column: col, width: width)
             if selected {
                 currentAttributes[.selectionBackgroundColor] = selectedTextBackgroundColor
+                #if os(macOS)
+                if let selectionInk { currentAttributes[.foregroundColor] = selectionInk }
+                #endif
             }
             
             if let bidi {
@@ -1194,7 +1197,7 @@ extension TerminalView {
             #endif
             // Blink suppresses foreground and decorations, never the cell background.
             // Emit a space so inverse, truecolor backgrounds and selected cells remain intact.
-            if hideBlink {
+            if hideBlink || (ch.unused == 1 && line.sizedRuns != nil) {
                 currentAttributes.removeValue(forKey:.underlineStyle)
                 currentAttributes.removeValue(forKey:.strikethroughStyle)
                 builder?.append(text:" ",attributes:currentAttributes,key:runKey,width:width)
@@ -1836,6 +1839,11 @@ extension TerminalView {
                 }
             }
 
+            #if os(macOS)
+            if let runs = displayBuffer.lines[row].sizedRuns {
+                drawSizedText(runs,line:displayBuffer.lines[row],row:row,origin:lineOrigin,context:context)
+            }
+            #endif
             for item in lineInfo.protocolGlyphs {
                 context.saveGState(); context.setFillColor(item.color.cgColor)
                 let span = CGRect(x:lineOrigin.x+CGFloat(item.column)*cellDimension.width,y:lineOrigin.y,width:CGFloat(item.width)*cellDimension.width,height:cellDimension.height)

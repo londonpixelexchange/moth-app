@@ -291,6 +291,7 @@ public final class BufferLine: CustomDebugStringConvertible {
     }
     private var dataSize: Int
     
+    var sizedRuns: [SizedText]? { didSet { renderRevision &+= 1 } }
     var images: [TerminalImage]? { didSet { renderRevision &+= 1 } }
     
     public init (cols: Int, fillData: CharData? = nil, isWrapped: Bool = false)
@@ -310,6 +311,7 @@ public final class BufferLine: CustomDebugStringConvertible {
     {
         isWrapped = other.isWrapped
         renderMode = other.renderMode
+        sizedRuns = other.sizedRuns
         images = other.images
         asciiCells = other.asciiCells;usesASCIIStorage = other.usesASCIIStorage
         compactCells = other.compactCells; denseCells = other.denseCells
@@ -384,6 +386,7 @@ public final class BufferLine: CustomDebugStringConvertible {
     func writeRecycledASCII(_ bytes: ArraySlice<UInt8>,attribute: Attribute,blank: Attribute) {
         precondition(!bytes.isEmpty && bytes.count <= dataSize)
         replaceASCIIContents(bytes,attribute:attribute,blank:blank)
+        if sizedRuns != nil { sizedRuns = nil }
         if images != nil { images = nil }
         if renderMode != .single { renderMode = .single }
         isWrapped = false
@@ -420,6 +423,7 @@ public final class BufferLine: CustomDebugStringConvertible {
 
     @inline(__always)
     private func replaceASCIIContents(_ bytes: ArraySlice<UInt8>,attribute: Attribute,blank: Attribute) {
+        if sizedRuns != nil { sizedRuns = nil }
         renderRevision &+= 2
         prefixAttribute = attribute;tailAttribute = blank;prefixLength = bytes.count
         // Scrolling usually replaces an ASCII row with one of the same size.
@@ -701,6 +705,7 @@ public final class BufferLine: CustomDebugStringConvertible {
         prefixLength = 0
         prefixAttribute = attribute
         tailAttribute = attribute
+        if sizedRuns != nil { sizedRuns = nil }
         if images != nil { images = nil }
         if renderMode != .single { renderMode = .single }
         isWrapped = false
@@ -732,6 +737,7 @@ public final class BufferLine: CustomDebugStringConvertible {
         let len = rightMargin + 1
         //let len = data.count
         let pos = pos % len
+        if sizedRuns != nil { eraseSizedText(in:pos..<len) }
         if n < len - pos {
             for i in (0..<len-pos-n).reversed() {
                 data [pos+n+i] = data [pos+i]
@@ -753,6 +759,7 @@ public final class BufferLine: CustomDebugStringConvertible {
         // let len = data.count
         let len = rightMargin + 1 
         let p = pos % len
+        if sizedRuns != nil { eraseSizedText(in:p..<len) }
         if n < len - p {
             for i in 0..<len-pos-n {
                 data [pos+i] = self [pos+n+i]
@@ -771,6 +778,7 @@ public final class BufferLine: CustomDebugStringConvertible {
     public func replaceCells (start: Int, end: Int, fillData : CharData)
     {
         renderRevision &+= 1
+        if sizedRuns != nil && start < end { eraseSizedText(in:start..<end) }
         let length = dataSize
         if denseCells == nil,end >= length,start >= 0,start <= length,Self.isBlank(fillData) {
             if start <= prefixLength {
@@ -802,6 +810,7 @@ public final class BufferLine: CustomDebugStringConvertible {
             return
         }
         
+        if cols < len && sizedRuns != nil { eraseSizedText(in:cols..<len) }
         if cols > len {
             var newData = Array.init(repeating: fillData, count: cols)
             if len > 0 {
@@ -826,6 +835,7 @@ public final class BufferLine: CustomDebugStringConvertible {
     public func fill (with: CharData)
     {
         renderRevision &+= 1
+        if sizedRuns != nil { sizedRuns = nil }
         resetStorage(to:with)
     }
     
@@ -837,6 +847,7 @@ public final class BufferLine: CustomDebugStringConvertible {
     public func fill (with: CharData, atCol: Int, len: Int)
     {
         renderRevision &+= 1
+        if sizedRuns != nil { eraseSizedText(in:atCol..<(atCol+len)) }
         for i in 0..<len {
             data [i+atCol] = with
         }
@@ -853,6 +864,7 @@ public final class BufferLine: CustomDebugStringConvertible {
         continuationAttribute = line.continuationAttribute
         dataSize = line.dataSize
         isWrapped = line.isWrapped
+        sizedRuns = line.sizedRuns
         renderMode = line.renderMode
     }
     
@@ -910,6 +922,11 @@ public final class BufferLine: CustomDebugStringConvertible {
         var result = ""
         var idx = startCol
         while idx < limit {
+            if let runs = sizedRuns, let run = runs.first(where:{ $0.columns.contains(idx) }) {
+                if idx == run.columns.lowerBound && run.row == 0 { result += run.text }
+                idx = run.columns.upperBound
+                continue
+            }
             if idx > 0 && self [idx].code == 0 && self [idx-1].width == 2 {
                 idx += 1
                 continue

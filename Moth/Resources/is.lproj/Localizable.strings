@@ -1202,3 +1202,5 @@
 "Clearing scrollback now resets the scrollbar immediately." = "Skrunstikan fer strax í upphafsstöðu þegar skrunsagan er hreinsuð.";
 "Changing the scrollback limit no longer moves selections to unrelated text." = "Þegar hámarkslengd skrunsögunnar er breytt færist valið ekki lengur yfir á annan texta.";
 "Saved scrollback preserves emoji and spacing." = "Tjákn og bil haldast þegar skrunsagan er vistuð.";
+"The pointer becomes an arrow when apps request mouse events. Hold Shift and drag to select text in Moth." = "Bendillinn breytist þegar forrit biður um músaratburði. Haltu Shift niðri og dragðu til að velja texta í Moth.";
+"Programs can change colours, pointer shapes and text size, and add icons and buttons to notifications (OSC 21, 22, 66 and 99)." = "Forrit geta breytt litum, lögun bendils og textastærð og bætt táknum og hnöppum við tilkynningar (OSC 21, 22, 66 og 99).";

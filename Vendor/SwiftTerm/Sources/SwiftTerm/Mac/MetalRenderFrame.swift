@@ -423,9 +423,9 @@ final class MetalRenderFrameCapture {
                         return ViewLineSegment(input:input,runs:[])
                     },inputBudget:inputBudget)
                     guard !inputBudget.rejected else { return nil }
-                    if let uniform = info.uniformBackground,line.renderMode == .single {
+                    if let uniform = info.uniformBackground,line.sizedRuns == nil,line.renderMode == .single {
                         draft = Draft(content:.solid(Self.rgba(Self.frozenColor(uniform))),textBytes:256,bitmapBytes:0)
-                    } else if line.renderMode == .single,info.images == nil,info.kittyPlaceholders.isEmpty,
+                    } else if line.sizedRuns == nil,line.renderMode == .single,info.images == nil,info.kittyPlaceholders.isEmpty,
                               info.blockElements.isEmpty,info.boxDrawings.isEmpty,info.powerline.isEmpty,info.protocolGlyphs.isEmpty,
                               !decorationNeedsRaster(info.segments,geometry:geometry) {
                         let backgrounds = info.cellBackgrounds.map {

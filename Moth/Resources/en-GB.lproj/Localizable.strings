@@ -1202,3 +1202,5 @@
 "Clearing scrollback now resets the scrollbar immediately." = "Clearing scrollback now resets the scrollbar immediately.";
 "Changing the scrollback limit no longer moves selections to unrelated text." = "Changing the scrollback limit no longer moves selections to unrelated text.";
 "Saved scrollback preserves emoji and spacing." = "Saved scrollback preserves emoji and spacing.";
+"The pointer becomes an arrow when apps request mouse events. Hold Shift and drag to select text in Moth." = "The pointer becomes an arrow when apps request mouse events. Hold Shift and drag to select text in Moth.";
+"Programs can change colours, pointer shapes and text size, and add icons and buttons to notifications (OSC 21, 22, 66 and 99)." = "Programs can change colours, pointer shapes and text size, and add icons and buttons to notifications (OSC 21, 22, 66 and 99).";

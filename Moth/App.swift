@@ -4,7 +4,6 @@
 
 import AppKit
 import SwiftTerm
-import UserNotifications
 import Carbon
 
 /// English source strings also serve as the fallback for untranslated controls.
@@ -852,9 +851,9 @@ final class TerminalWindowController: NSWindowController, NSWindowDelegate {
     private func addWorkspace(_ ws: Workspace) {
         ws.bell = { [weak application] in application?.recordBell() }
         ws.pendingBellChanged = { [weak self] ws in self?.updateTabBell(ws) }
-        ws.notification = { [weak application] pane, title, body in
+        ws.notification = { [weak application] pane, notice in
             guard let application else { return }
-            TerminalNotifications.shared.deliver(title:title,body:body,pane:pane,application:application)
+            TerminalNotifications.shared.deliver(notice,pane:pane,application:application)
         }
         ws.closeRequested = { [weak self,weak ws] pane in
             guard let self,let ws,let index = self.workspaces.firstIndex(where: { $0 === ws }) else { return }
@@ -1370,44 +1369,6 @@ final class TerminalPreviewView: FlowBackgroundView {
         terminalPane.terminal.feed(text:"\(prompt) echo \"Hello, Moth.\"\r\nHello, Moth.\r\n->  !=  ===  0O  1lI\r\n\(styles)\r\n\(normal)\r\n\(bright)")
         glyphsDirty = true; needsLayout = true; renderGlyphs()
     }
-}
-
-/// Native OSC 777 notifications. Permission is requested only after the user opts in.
-final class TerminalNotifications: NSObject, UNUserNotificationCenterDelegate {
-    static let shared = TerminalNotifications()
-    weak var application: App?
-    private var lastDelivery: [UUID:TimeInterval] = [:]
-    func deliver(title: String,body: String,pane: UUID,application: App) {
-        guard !CommandLine.arguments.contains("--self-test") else { return }
-        let now = ProcessInfo.processInfo.systemUptime
-        guard now - (lastDelivery[pane] ?? -.infinity) >= 1 else { return }
-        lastDelivery = lastDelivery.filter { now - $0.value < 60 }; lastDelivery[pane] = now
-        self.application = application
-        let center = UNUserNotificationCenter.current(); center.delegate = self
-        let content = UNMutableNotificationContent()
-        content.title = String(title.prefix(256)); content.body = String(body.prefix(4096))
-        content.userInfo = ["pane":pane.uuidString]
-        center.requestAuthorization(options:[.alert,.sound]) { allowed,_ in
-            guard allowed else { return }
-            center.add(UNNotificationRequest(identifier:pane.uuidString,content:content,trigger:nil))
-        }
-    }
-    func userNotificationCenter(_ center: UNUserNotificationCenter,didReceive response: UNNotificationResponse,withCompletionHandler completion: @escaping () -> Void) {
-        let id = response.notification.request.content.userInfo["pane"] as? String
-        DispatchQueue.main.async { [weak self] in
-            defer { completion() }
-            guard let app = self?.application, let id, let paneID = UUID(uuidString:id) else { return }
-            self?.focus(paneID, in:app)
-        }
-    }
-    func focus(_ paneID: UUID, in app: App) {
-        guard let (window, workspace, pane) = app.owner(ofPane:paneID),
-              let index = window.workspaces.firstIndex(where: { $0 === workspace }) else { return }
-        window.selectTab(at:index)
-        if workspace.active !== pane { workspace.focusPane(pane) }
-        window.presentAndFocus()
-    }
-    func userNotificationCenter(_ center: UNUserNotificationCenter,willPresent notification: UNNotification,withCompletionHandler completion: @escaping (UNNotificationPresentationOptions) -> Void) { completion([.banner,.list]) }
 }
 
 /// Carbon hot keys work across applications without an Accessibility permission.

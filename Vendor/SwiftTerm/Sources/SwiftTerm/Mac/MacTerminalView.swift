@@ -532,6 +532,8 @@ open class TerminalView: NSView, NSTextInputClient, NSUserInterfaceValidations, 
         }
         setupScroller()
         setupOptions()
+        terminal.registerOscHandler(code: 21) { [weak self] in self?.dynamicColors($0) }
+        terminal.registerOscHandler(code: 22) { [weak self] in self?.setPointerShape($0) }
         setupProgressBar()
         setupFocusNotification()
     }
@@ -728,6 +730,8 @@ open class TerminalView: NSView, NSTextInputClient, NSUserInterfaceValidations, 
         set { caretView.caretTextColor = newValue }
     }
 
+    var colorDefaults: [String: NSColor?] = [:]
+    var selectionInk: NSColor?
     var _selectedTextBackgroundColor = NSColor.selectedTextBackgroundColor
     /// The color used to render the selection
     public var selectedTextBackgroundColor: NSColor {
@@ -809,6 +813,7 @@ open class TerminalView: NSView, NSTextInputClient, NSUserInterfaceValidations, 
     }
     
     open func bufferActivated(source: Terminal) {
+        window?.invalidateCursorRects(for: self)
         updateScroller ()
     }
     
@@ -848,7 +853,11 @@ open class TerminalView: NSView, NSTextInputClient, NSUserInterfaceValidations, 
     /// This vaiable controls whether mouse events are sent to the application running under the
     /// terminal if it has requested the data.   This poses a problem for selection, so users
     /// need a way of toggling this behavior.
-    public var allowMouseReporting: Bool = true
+    public var allowMouseReporting: Bool = true {
+        didSet {
+            if oldValue != allowMouseReporting { window?.invalidateCursorRects(for: self) }
+        }
+    }
 
     /**
      * If set to true, this will call the TerminalViewDelegate's rangeChanged method
@@ -1078,7 +1087,7 @@ open class TerminalView: NSView, NSTextInputClient, NSUserInterfaceValidations, 
     
     public override func cursorUpdate(with event: NSEvent)
     {
-        if event.modifierFlags.contains(.command),link(at:event) != nil { NSCursor.pointingHand.set() } else { NSCursor.iBeam.set() }
+        if event.modifierFlags.contains(.command),link(at:event) != nil { NSCursor.pointingHand.set() } else { terminalPointer(event.modifierFlags).set() }
     }
     
     func makeFirstResponder ()
@@ -1218,7 +1227,7 @@ open class TerminalView: NSView, NSTextInputClient, NSUserInterfaceValidations, 
             
             previewLink(at:event)
         } else {
-            if inside && commandActive { NSCursor.iBeam.set() }
+            if inside && (commandActive || event.keyCode == 56 || event.keyCode == 60) { terminalPointer(event.modifierFlags).set() }
             turnOffUrlPreview ()
         }
         needsDisplay = true
@@ -1695,6 +1704,8 @@ open class TerminalView: NSView, NSTextInputClient, NSUserInterfaceValidations, 
         }
     }
     
+    // Keep the entire gesture with the recipient of the initial press.
+    private var localSelectionGesture = false
     private var selectionDragAnchor: Position?
 
     func adjustSelectionDragAnchor(rowOffset: Int, bufferChanged: Bool) {
@@ -1768,7 +1779,8 @@ open class TerminalView: NSView, NSTextInputClient, NSUserInterfaceValidations, 
         if event.modifierFlags.contains(.command) {
             if let link = link(at:event) { commandLinkGesture = true; pressedLink = link.link; commandLinkStart = event.locationInWindow; return }
         }
-        if allowMouseReporting && terminal.mouseMode.sendButtonPress() {
+        localSelectionGesture = event.modifierFlags.contains(.shift) || !allowMouseReporting || terminal.mouseMode == .off
+        if !localSelectionGesture {
             sharedMouseEvent(with: event)
             return
         }
@@ -1808,6 +1820,7 @@ open class TerminalView: NSView, NSTextInputClient, NSUserInterfaceValidations, 
     
     open override func mouseUp(with event: NSEvent) {
         selectionDragAnchor = nil
+        defer { localSelectionGesture = false }
         if commandLinkGesture {
             let distance = hypot(event.locationInWindow.x-commandLinkStart.x,event.locationInWindow.y-commandLinkStart.y)
             if !didSelectionDrag,distance < 4,event.modifierFlags.contains(.command),let link = link(at:event),link.link == pressedLink {
@@ -1815,7 +1828,7 @@ open class TerminalView: NSView, NSTextInputClient, NSUserInterfaceValidations, 
             }
             commandLinkGesture = false; pressedLink = nil; didSelectionDrag = false; return
         }
-        if allowMouseReporting && terminal.mouseMode.sendButtonRelease() {
+        if !localSelectionGesture && allowMouseReporting && terminal.mouseMode != .x10 && terminal.mouseMode.sendButtonRelease() {
             sharedMouseEvent(with: event)
             return
         }
@@ -1833,17 +1846,15 @@ open class TerminalView: NSView, NSTextInputClient, NSUserInterfaceValidations, 
         let displayBuffer = terminal.displayBuffer
         let mouseHit = calculateMouseHit(with: event)
         let hit = mouseHit.grid
-        if allowMouseReporting {
-            if terminal.mouseMode.sendButtonTracking() {
+        if !localSelectionGesture {
+            if allowMouseReporting && terminal.mouseMode.sendButtonTracking() {
                 let flags = encodeMouseEvent(with: event)
                 let screenRow = max (0, min (displayBuffer.rows - 1, hit.row - displayBuffer.yDisp))
                 terminal.sendMotion(buttonFlags: flags, x: hit.col, y: screenRow, pixelX: mouseHit.pixels.col, pixelY: mouseHit.pixels.row)
             
                 return
             }
-            if terminal.mouseMode != .off {
-                return
-            }
+            return
         }
                 
         if selection.active {
@@ -1934,7 +1945,7 @@ open class TerminalView: NSView, NSTextInputClient, NSUserInterfaceValidations, 
     func previewLink(at event: NSEvent) {
         linkHoverPoint = convert(event.locationInWindow,from:nil); needsDisplay = true
         if let link = link(at:event) { previewUrl(payload:";"+link.link); NSCursor.pointingHand.set() }
-        else { removePreviewUrl(); NSCursor.iBeam.set() }
+        else { removePreviewUrl(); terminalPointer(event.modifierFlags).set() }
     }
     var urlPreview: NSTextField?
     func previewUrl (payload: String)
@@ -1976,9 +1987,13 @@ open class TerminalView: NSView, NSTextInputClient, NSUserInterfaceValidations, 
         if event.modifierFlags.contains(.command) {
             if !commandActive { commandActive = true; startTracking() }
             previewLink(at:event)
-        } else if commandActive { turnOffUrlPreview(); NSCursor.iBeam.set() }
+        } else {
+            turnOffUrlPreview()
+            let pointer = terminalPointer(event.modifierFlags)
+            if NSCursor.current != pointer { pointer.set() }
+        }
         
-        if !commandActive && terminal.mouseMode.sendMotionEvent() {
+        if !commandActive && allowMouseReporting && !event.modifierFlags.contains(.shift) && terminal.mouseMode.sendMotionEvent() {
             let flags = encodeMouseEvent(with: event, overwriteRelease: true)
             terminal.sendMotion(buttonFlags: flags, x: hit.grid.col, y: hit.grid.row, pixelX: hit.pixels.col, pixelY: hit.pixels.row)
         }
@@ -2038,7 +2053,7 @@ open class TerminalView: NSView, NSTextInputClient, NSUserInterfaceValidations, 
     }
 
     public override func resetCursorRects() {
-        addCursorRect(bounds, cursor: .iBeam)
+        addCursorRect(bounds, cursor: terminalPointer(NSEvent.modifierFlags))
     }
     
     public func resetFontSize ()
@@ -2140,6 +2155,8 @@ open class TerminalView: NSView, NSTextInputClient, NSUserInterfaceValidations, 
     }
     
     public func mouseModeChanged(source: Terminal) {
+        guard source === terminal else { return }
+        window?.invalidateCursorRects(for: self)
         if source.mouseMode == .anyEvent {
             startTracking()
         } else {

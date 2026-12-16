@@ -10,6 +10,7 @@ import CoreText
 import TOMLKit
 import Darwin
 import Metal
+import UserNotifications
 
 // In-process integration checks exercise the exact app binary and vendored core.
 // Run Moth.app/Contents/MacOS/Moth --self-test. Results are written to the supplied path.
@@ -1315,6 +1316,7 @@ enum SelfTest {
         if CommandLine.arguments.contains("--pictures-only") { BackgroundPictureChecks.run(app); return }
         if CommandLine.arguments.contains("--blink-only") { TextBlinkChecks(app).run(); return }
         if CommandLine.arguments.contains("--pointer-only") { PointerChecks.run(app); return }
+        if CommandLine.arguments.contains("--osc-only") { LinkOpeningChecks.protocols(app); return }
         if CommandLine.arguments.contains("--links-only") { LinkOpeningChecks.run(app); return }
         if CommandLine.arguments.contains("--tabs-only") { TabOverflowChecks.run(app); return }
         if CommandLine.arguments.contains("--directory-only") { DirectoryInheritanceChecks.run(app); return }
@@ -4575,8 +4577,8 @@ private enum TabOverflowChecks {
         pane.apply(config)
         var received: [UUID] = []
         let handler = second.notification
-        second.notification = { id, title, body in
-            if title == "Build" && body == "Done" { received.append(id) }
+        second.notification = { id, notice in
+            if notice.title == "Build" && notice.body == "Done" { received.append(id) }
         }
         let message = "\u{1b}]777;notify;Build;Done\u{7}"
         pane.terminal.replayingSession = true
@@ -4585,6 +4587,20 @@ private enum TabOverflowChecks {
         checks["replayingBackgroundOutputDoesNotAlert"] = !marked(second) && received.isEmpty
         pane.terminal.feed(text:message)
         checks["backgroundNotificationUsesSendingPane"] = pane.window == nil && received == [pane.id] && !marked(second)
+        let receiver = LinkOpeningChecks()
+        let original = pane.terminal.terminalDelegate
+        pane.terminal.terminalDelegate = receiver
+        let notice = TerminalNotice(id:"job",focus:false,report:true,buttons:["A","B"])
+        let action = TerminalNotifications.shared.category(for:notice.buttons).actions[1].identifier
+        TerminalNotifications.shared.handle(action,info:notice.metadata(pane:pane.id),in:app)
+        checks["osc99RepliesToBackgroundPane"] = String(decoding:receiver.sent,as:UTF8.self) == "\u{1b}]99;i=job;2\u{1b}\\"
+            && controller.workspace === first
+        receiver.sent.removeAll()
+        pane.terminal.allowsDesktopNotifications = false
+        TerminalNotifications.shared.handle(action,info:notice.metadata(pane:pane.id),in:app)
+        checks["osc99DisabledAction"] = receiver.sent.isEmpty
+        pane.terminal.allowsDesktopNotifications = true
+        pane.terminal.terminalDelegate = original
         second.notification = handler
         let item = bar.buttons[1], width = item.preferredWidth
         pane.terminal.feed(text:"\u{7}\u{7}")
@@ -4602,7 +4618,7 @@ private enum TabOverflowChecks {
         split.split(vertical:true,config:config)
         split.toggleMaximizePane()
         sender.apply(config)
-        split.notification = { id, _, _ in received.append(id) }
+        split.notification = { id, _ in received.append(id) }
         sender.terminal.feed(text:message)
         checks["notificationFromHiddenSplitUsesSendingPane"] = sender.window == nil && received == [pane.id, sender.id]
         TerminalNotifications.shared.focus(sender.id,in:app)
@@ -4834,6 +4850,136 @@ private final class LinkOpeningChecks: TerminalViewDelegate {
     func scrolled(source: TerminalView,position: Double) {}
     func rangeChanged(source: TerminalView,startY: Int,endY: Int) {}
     func requestOpenLink(source: TerminalView,link: String,params: [String:String]) { links.append(link) }
+    static func protocols(_ app: App) {
+        let delegate = LinkOpeningChecks()
+        let view = ShellView(frame:NSRect(x:0,y:0,width:600,height:240))
+        let window = NSWindow(contentRect:view.frame,styleMask:[.titled],backing:.buffered,defer:false)
+        window.contentView = view
+        window.makeKeyAndOrderFront(nil)
+        view.terminalDelegate = delegate
+        let terminal = view.getTerminal()
+        let output = URL(fileURLWithPath:ProcessInfo.processInfo.environment["MOTH_TEST_RESULT"]!)
+        var checks = [String:Bool]()
+        func osc(_ code:Int,_ data:String) -> String {
+            delegate.sent.removeAll()
+            view.feed(text:"\u{1b}]\(code);" + data + "\u{1b}\\")
+            return String(decoding:delegate.sent,as:UTF8.self)
+        }
+        let original = osc(21,"foreground=?;background=?;1=?")
+        let colors = osc(21,"foreground=rgb:f/0/0;1=#abc;foreground=?;1=?;nonsense=?")
+        checks["osc21Query"] = colors == "\u{1b}]21;foreground=rgb:ffff/0000/0000;1=rgb:a000/b000/c000;unknown=bm9uc2Vuc2U\u{1b}\\"
+        checks["osc21Restore"] = !original.isEmpty && osc(21,"foreground;1;foreground=?;background=?;1=?") == original
+        checks["osc21Dynamic"] = osc(21,"cursor_text=;cursor_text=?") == "\u{1b}]21;cursor_text=\u{1b}\\"
+        checks["osc21Invalid"] = osc(21,"foreground=rgbi:nan/0/0;1=#ttt;foreground=?;background=?;1=?") == original
+        var notices = [TerminalNotice]()
+        view.notificationHandler = { notices.append($0) }
+        _ = osc(99,";Disabled")
+        checks["osc99OptIn"] = notices.isEmpty
+        view.allowsDesktopNotifications = true
+        _ = osc(99,"i=build:a=report,-focus:c=1:d=0;Build")
+        _ = osc(99,"i=build:p=body:e=1;RG9uZQ==")
+        checks["osc99Chunks"] = notices.count == 1 && notices.first?.title == "Build" && notices.first?.body == "Done"
+        checks["osc99Actions"] = notices.first?.focus == false && notices.first?.response(closed:false) == "\u{1b}]99;i=build;\u{1b}\\"
+            && notices.first?.response(closed:true) == "\u{1b}]99;i=build:p=close;\u{1b}\\"
+        _ = osc(99,"i=build:p=close;")
+        checks["osc99Close"] = notices.last?.close == true && notices.last?.id == "build"
+        view.replayingSession = true
+        _ = osc(99,";Replay")
+        view.replayingSession = false
+        _ = osc(99,"e=1;invalid!")
+        checks["osc99Suppressed"] = notices.count == 2
+        let capabilities = osc(99,"i=test:p=?;")
+        checks["osc99Capabilities"] = capabilities.hasPrefix("\u{1b}]99;i=test:p=?;a=focus,report") && capabilities.contains("icon,buttons")
+        let pixel = NSBitmapImageRep(bitmapDataPlanes:nil,pixelsWide:8,pixelsHigh:8,bitsPerSample:8,
+                                     samplesPerPixel:3,hasAlpha:false,isPlanar:false,colorSpaceName:.deviceRGB,bytesPerRow:0,bitsPerPixel:0)!
+        var red = [255,0,0]
+        for row in 0..<8 { for col in 0..<8 { pixel.setPixel(&red,atX:col,y:row) } }
+        for format in [NSBitmapImageRep.FileType.png,.jpeg,.gif] {
+            let key = "osc99Image\(format.rawValue)"
+            guard let data = pixel.representation(using:format,properties:[:]) else { checks[key] = false; continue }
+            let encoded = data.base64EncodedString()
+            _ = osc(99,"i=job:g=cache:d=0:a=report;Job")
+            _ = osc(99,"i=job:p=icon:e=1:d=0;" + encoded.prefix(7))
+            _ = osc(99,"i=job:p=icon:e=1:d=0;" + encoded.dropFirst(7))
+            _ = osc(99,"i=job:p=buttons;Open\u{2028}閉じる")
+            guard let job = notices.last, job.icon == data else { checks[key] = false; continue }
+            let content = UNMutableNotificationContent()
+            let file = NoticeImage.attach(job,to:content)
+            checks[key] = file != nil && content.attachments.count == 1
+            if let file { try? FileManager.default.removeItem(at:file) }
+            _ = osc(99,"i=other:g=cache;Another")
+            checks[key+"Cache"] = notices.last?.icon == data
+        }
+        if let job = notices.first(where:{ $0.id == "job" }) {
+            let center = TerminalNotifications()
+            let category = center.category(for:job.buttons)
+            checks["osc99Buttons"] = category.actions.map(\.title) == ["Open","閉じる"]
+            let index = TerminalNotifications.buttonIndex(category.actions.last?.identifier ?? "",count:job.buttons.count)
+            checks["osc99ButtonNumber"] = index == 2 && job.response(closed:false,button:index) == "\u{1b}]99;i=job;2\u{1b}\\"
+            checks["osc99ClickWithoutButton"] = job.response(closed:false) == "\u{1b}]99;i=job;\u{1b}\\"
+            checks["osc99ActionIsolation"] = center.category(for:["Other"]).identifier != category.identifier
+                && center.category(for:job.buttons).identifier == category.identifier
+                && TerminalNotifications.buttonIndex("terminal.button.3",count:2) == nil
+        } else { checks["osc99Buttons"] = false }
+        _ = osc(99,"i=test:d=0:n=aW5mbw==;Info")
+        _ = osc(99,"i=test:p=buttons:e=1;" + Data("A\u{2028}B\u{2028}C\u{2028}D\u{2028}E".utf8).base64EncodedString())
+        checks["osc99NamedIcon"] = notices.last.map { NoticeImage.png($0) != nil } == true
+        checks["osc99ButtonLimit"] = notices.last?.buttons == ["A","B","C","D"] && notices.last?.response(closed:false,button:1) == nil
+        _ = osc(99,"i=bad:d=0;Bad")
+        _ = osc(99,"i=bad:p=icon:e=1;bm90LWFuLWltYWdl")
+        checks["osc99BadIcon"] = notices.last?.title == "Bad" && notices.last?.icon == nil
+        view.allowsDesktopNotifications = false
+        view.allowsDesktopNotifications = true
+        _ = osc(99,"g=cache;New")
+        checks["osc99CacheReset"] = notices.last?.icon == nil
+        view.feed(text:"\u{1b}[?25l")
+        _ = osc(66,"s=2;Moth")
+        checks["osc66Scale"] = terminal.buffer.x == 8 && terminal.buffer.y == 0
+        view.feed(text:"\r\n!")
+        checks["osc66Skip"] = terminal.buffer.x == 9 && terminal.getCharacter(col:8,row:1) == "!"
+        view.feed(text:"\r\nH")
+        _ = osc(66,"n=1:d=2:v=1;2")
+        view.feed(text:"O   x")
+        _ = osc(66,"n=1:d=2:w=1;12")
+        checks["osc66Fraction"] = terminal.buffer.x == 8
+        _ = osc(66,"s=8;invalid")
+        _ = osc(66,"n=9:d=2;invalid")
+        checks["osc66Invalid"] = terminal.buffer.x == 8
+        view.feed(text:"\r\n")
+        _ = osc(66,"s=3;Swift 🦋")
+        checks["osc66Unicode"] = terminal.buffer.x == 24
+        let width = Int(view.bounds.width), height = Int(view.bounds.height)
+        let context = CGContext(data:nil,width:width,height:height,bitsPerComponent:8,bytesPerRow:width*4,
+                                space:CGColorSpaceCreateDeviceRGB(),bitmapInfo:CGImageAlphaInfo.premultipliedLast.rawValue)!
+        view.renderCPUFrame(in:context)
+        func save(_ image:CGImage?,_ name:String) -> Bool {
+            guard let image, let bytes = NSBitmapImageRep(cgImage:image).representation(using:.png,properties:[:]) else { return false }
+            do { try bytes.write(to:output.deletingLastPathComponent().appendingPathComponent(name+".png")); return true }
+            catch { return false }
+        }
+        checks["osc66Native"] = save(context.makeImage(),"SizedNative")
+        view.usesGPU = true
+        checks["osc66Metal"] = save(view.gpuFrameImage(offscreen:true),"SizedMetal")
+        view.selectAll()
+        checks["osc66Copy"] = view.getSelection()?.contains("Moth") == true && view.getSelection()?.contains("x12") == true
+        checks["osc66Search"] = terminal.find("x12").matches.first?.endColumn == 8
+        view.selectNone()
+        view.feed(text:"\u{1b}[HZ")
+        checks["osc66Overwrite"] = terminal.getCharacter(col:0,row:0) == "Z" && terminal.getLine(row:1)?.getWidth(index:0) == 1
+        view.feed(text:"\u{1b}[1;4H\u{1b}[X")
+        checks["osc66Erase"] = terminal.getLine(row:1)?.getWidth(index:2) == 1
+        terminal.resetFromHost()
+        view.feed(text:"\u{1b}[1;\(terminal.cols)H")
+        _ = osc(66,"s=2;A")
+        checks["osc66Wrap"] = terminal.buffer.x == 2 && terminal.buffer.y == 1
+        view.feed(text:"\u{1b}[\(terminal.rows);1H")
+        _ = osc(66,"s=3;B")
+        checks["osc66Scroll"] = terminal.buffer.y == terminal.rows-3 && terminal.buffer.x == 3
+        try! JSONSerialization.data(withJSONObject:checks,options:[.prettyPrinted,.sortedKeys]).write(to:output)
+        app.windows.forEach { $0.stop() }
+        exit(checks.values.allSatisfy { $0 } ? 0 : 1)
+    }
+
     static func run(_ app: App) {
         let delegate = LinkOpeningChecks(),view = TerminalView(frame:NSRect(x:0,y:0,width:800,height:400))
         let window = NSWindow(contentRect:view.frame,styleMask:[.titled],backing:.buffered,defer:false)
@@ -4847,6 +4993,70 @@ private final class LinkOpeningChecks: TerminalViewDelegate {
         }
         var checks: [String:Bool] = [:]
         view.feed(text:"https://getmoth.dev")
+        func shape(_ name: String) {
+            view.feed(text: "\u{1b}]22;" + name + "\u{1b}\\")
+        }
+        func pointer(_ flags: NSEvent.ModifierFlags = []) -> NSCursor {
+            view.cursorUpdate(with: event(.mouseMoved, 5, flags))
+            return NSCursor.current
+        }
+        shape("crosshair")
+        checks["osc22Shell"] = pointer() == .crosshair
+        shape(">wait,grab")
+        checks["osc22Push"] = pointer() == .openHand
+        shape("=grabbing")
+        checks["osc22Replace"] = pointer() == .closedHand
+        shape("<")
+        delegate.sent.removeAll()
+        shape("?__current__,__default__,__grabbed__,pointer,unknown")
+        checks["osc22Query"] = String(decoding: delegate.sent, as: UTF8.self) == "\u{1b}]22;wait,text,default,1,0\u{1b}\\"
+        shape("<")
+        shape("unknown")
+        checks["osc22Pop"] = pointer() == .crosshair
+        view.feed(text: "\u{1b}[?1049h")
+        checks["osc22NewScreen"] = pointer() == .iBeam
+        shape("grab")
+        view.feed(text: "\u{1b}[?1049l")
+        checks["osc22RestoredScreen"] = pointer() == .crosshair
+        view.getTerminal().resetFromHost()
+        checks["osc22Reset"] = pointer() == .iBeam
+        view.feed(text: "\u{1b}[?1049h")
+        checks["osc22ResetAlternate"] = pointer() == .iBeam
+        view.feed(text: "\u{1b}[?1049lhttps://getmoth.dev\u{1b}[?1003h")
+        shape("grab")
+        checks["osc22Reporting"] = pointer() == .openHand && pointer(.shift) == .iBeam && pointer([.command, .shift]) == .pointingHand
+        shape("")
+        checks["osc22Clear"] = pointer() == .arrow
+        delegate.sent.removeAll()
+        view.mouseMoved(with: event(.mouseMoved, 5, .shift))
+        view.mouseDown(with: event(.leftMouseDown, 0, .shift))
+        view.mouseDragged(with: event(.leftMouseDragged, 5, []))
+        view.mouseUp(with: event(.leftMouseUp, 5, []))
+        checks["shiftDragStaysLocal"] = view.getSelection() == "https" && delegate.sent.isEmpty
+        view.selectNone()
+        view.mouseDown(with: event(.leftMouseDown, 1, []))
+        view.mouseUp(with: event(.leftMouseUp, 1, .shift))
+        checks["applicationGetsMatchingRelease"] = delegate.sent.count == 12
+        view.feed(text: "\u{1b}[?1003l")
+        for mode in [9, 1000, 1002, 1003] {
+            view.feed(text: "\u{1b}[?\(mode)h")
+            view.cursorUpdate(with: event(.mouseMoved, 5, []))
+            checks["mousePointer.\(mode).arrow"] = NSCursor.current == NSCursor.arrow
+            view.mouseMoved(with: event(.mouseMoved, 5, .command))
+            checks["mousePointer.\(mode).link"] = NSCursor.current == NSCursor.pointingHand
+            view.mouseMoved(with: event(.mouseMoved, 30, .command))
+            checks["mousePointer.\(mode).offLink"] = NSCursor.current == NSCursor.arrow
+            view.mouseMoved(with: event(.mouseMoved, 5, .command))
+            view.mouseMoved(with: event(.mouseMoved, 5, []))
+            checks["mousePointer.\(mode).release"] = NSCursor.current == NSCursor.arrow
+            view.allowMouseReporting = false
+            view.cursorUpdate(with: event(.mouseMoved, 5, []))
+            checks["mousePointer.\(mode).disabled"] = NSCursor.current == NSCursor.iBeam
+            view.allowMouseReporting = true
+            view.feed(text: "\u{1b}[?\(mode)l")
+            view.cursorUpdate(with: event(.mouseMoved, 5, []))
+            checks["mousePointer.\(mode).shell"] = NSCursor.current == NSCursor.iBeam
+        }
         view.mouseDown(with:event(.leftMouseDown,5,.command)); view.mouseUp(with:event(.leftMouseUp,5,.command))
         checks["commandClickOpensPlainURL"] = delegate.links == ["https://getmoth.dev"]
         delegate.links.removeAll()
@@ -6251,7 +6461,7 @@ private final class FeatureIntegrationChecks {
             window.contentView = pane; window.makeKeyAndOrderFront(nil); window.contentView?.layoutSubtreeIfNeeded(); windows.append(window)
             let notification = ShellView(frame:NSRect(x:0,y:0,width:600,height:200))
             var received: [String] = []
-            notification.notificationHandler = { received.append($0+":"+$1) }
+            notification.notificationHandler = { received.append($0.title+":"+$0.body) }
             notification.allowsDesktopNotifications = true
             notification.feed(text:"\u{1b}]777;notify;Build;Done;now\u{7}")
             checks["osc777ReachesNativeNotificationBridge"] = received == ["Build:Done;now"]

@@ -1202,3 +1202,5 @@
 "Clearing scrollback now resets the scrollbar immediately." = "При очистке истории прокрутки полоса прокрутки сразу возвращается в исходное положение.";
 "Changing the scrollback limit no longer moves selections to unrelated text." = "Изменение лимита истории прокрутки больше не переносит выделение на другой текст.";
 "Saved scrollback preserves emoji and spacing." = "При сохранении истории прокрутки сохраняются эмодзи и пробелы.";
+"The pointer becomes an arrow when apps request mouse events. Hold Shift and drag to select text in Moth." = "Указатель меняется, когда приложение запрашивает события мыши. Чтобы выделить текст в Moth, перетаскивайте мышь с нажатой клавишей Shift.";
+"Programs can change colours, pointer shapes and text size, and add icons and buttons to notifications (OSC 21, 22, 66 and 99)." = "Программы могут менять цвета, форму указателя и размер текста, а также добавлять значки и кнопки в уведомления (OSC 21, 22, 66 и 99).";

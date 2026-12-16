@@ -1202,3 +1202,5 @@
 "Clearing scrollback now resets the scrollbar immediately." = "แถบเลื่อนจะกลับสู่ตำแหน่งเริ่มต้นทันทีเมื่อล้างประวัติการเลื่อน";
 "Changing the scrollback limit no longer moves selections to unrelated text." = "การเปลี่ยนขีดจำกัดประวัติการเลื่อนจะไม่ย้ายส่วนที่เลือกไปยังข้อความอื่นอีกต่อไป";
 "Saved scrollback preserves emoji and spacing." = "ประวัติการเลื่อนที่บันทึกไว้จะคงอีโมจิและช่องว่างไว้";
+"The pointer becomes an arrow when apps request mouse events. Hold Shift and drag to select text in Moth." = "ตัวชี้จะเปลี่ยนเมื่อแอปขอรับเหตุการณ์เมาส์ กด Shift ค้างไว้แล้วลากเพื่อเลือกข้อความใน Moth";
+"Programs can change colours, pointer shapes and text size, and add icons and buttons to notifications (OSC 21, 22, 66 and 99)." = "โปรแกรมเปลี่ยนสี รูปร่างตัวชี้ และขนาดข้อความ รวมทั้งเพิ่มไอคอนและปุ่มในการแจ้งเตือนได้ (OSC 21, 22, 66 และ 99)";

@@ -130,7 +130,7 @@ angle = 90.0
 colors = []
 type = 'solid'
 
-# desktopNotifications allows native OSC 777 desktop notifications (off by default).
+# desktopNotifications allows native OSC 99 and OSC 777 desktop notifications (off by default).
 # mode: visual (default), sound, both, or off.
 # style: border (pane edge), flash (soft pane wash), window-border (whole window edge).
 # intensity: 0–1; flash peaks at 18% of this value. thickness: border width in points (1–12).

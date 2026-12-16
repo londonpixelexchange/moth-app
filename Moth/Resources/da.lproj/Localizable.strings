@@ -1202,3 +1202,5 @@
 "Clearing scrollback now resets the scrollbar immediately." = "Rullepanelet nulstilles straks, når du rydder rullehistorikken.";
 "Changing the scrollback limit no longer moves selections to unrelated text." = "Når du ændrer grænsen for rullehistorikken, flyttes markeringen ikke længere til anden tekst.";
 "Saved scrollback preserves emoji and spacing." = "Gemt rullehistorik bevarer emoji og mellemrum.";
+"The pointer becomes an arrow when apps request mouse events. Hold Shift and drag to select text in Moth." = "Markøren skifter, når apps beder om musehændelser. Hold Skift nede, og træk for at markere tekst i Moth.";
+"Programs can change colours, pointer shapes and text size, and add icons and buttons to notifications (OSC 21, 22, 66 and 99)." = "Programmer kan ændre farver, markørform og tekststørrelse samt føje symboler og knapper til notifikationer (OSC 21, 22, 66 og 99).";
