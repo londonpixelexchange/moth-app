@@ -1086,13 +1086,35 @@ open class TerminalView: NSView, NSTextInputClient, NSUserInterfaceValidations, 
         window?.makeFirstResponder (self)
     }
 
+    private static var pendingGridResizes: [ObjectIdentifier: TerminalView]?
+
+    /// Apply only the final grid size from a synchronous group of nested
+    /// layout changes. Reflow at a temporary width can truncate the cursor row.
+    public static func withDeferredGridResizes(_ layout: () -> Void) {
+        if pendingGridResizes != nil { layout(); return }
+        pendingGridResizes = [:]
+        layout()
+        let pending = pendingGridResizes
+        pendingGridResizes = nil
+        for view in pending?.values ?? [:].values {
+            view.processSizeChange(newSize: view.frame.size)
+            view.updateCursorPosition(animate: false)
+        }
+    }
+
     open override func setFrameSize(_ newSize: NSSize) {
-        if newSize != frame.size { invalidateRendererVisibility() }
+        let resizing = newSize != frame.size
+        if resizing { invalidateRendererVisibility() }
         super.setFrameSize(newSize)
         updateScrollerFrame()
-        updateCursorPosition()
         updateProgressBarFrame()
+        if TerminalView.pendingGridResizes != nil {
+            TerminalView.pendingGridResizes?[ObjectIdentifier(self)] = self
+            return
+        }
         processSizeChange(newSize: frame.size)
+        // Reflow can move the cursor and the viewport before the next PTY write.
+        updateCursorPosition(animate: !resizing)
     }
 
     public override func resizeSubviews(withOldSize oldSize: NSSize) {

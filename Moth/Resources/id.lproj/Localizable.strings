@@ -1186,3 +1186,7 @@
 "Scrolling and Unicode output use less processing time, and session recovery uses less memory." = "Pengguliran dan keluaran Unicode memerlukan lebih sedikit waktu pemrosesan, dan pemulihan sesi menggunakan lebih sedikit memori.";
 "Desktop notifications now work in background tabs and in panes hidden behind a maximised pane. Clicking a notification opens the sending pane." = "Pemberitahuan desktop kini berfungsi di tab latar belakang dan panel yang tersembunyi di balik panel yang diperbesar. Mengeklik pemberitahuan akan membuka panel pengirimnya.";
 "Bell in background tab" = "Bel di tab latar belakang";
+"The window border now follows the window edges as you resize it." = "Tepi jendela kini langsung menyesuaikan saat Anda mengubah ukuran jendela.";
+"Clearing scrollback now resets the scrollbar immediately." = "Bilah gulir langsung kembali ke posisi awal saat riwayat gulir dihapus.";
+"Changing the scrollback limit no longer moves selections to unrelated text." = "Mengubah batas riwayat gulir tidak lagi memindahkan pilihan ke teks lain.";
+"Saved scrollback preserves emoji and spacing." = "Riwayat gulir yang disimpan mempertahankan emoji dan spasi.";

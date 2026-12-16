@@ -1186,3 +1186,7 @@
 "Scrolling and Unicode output use less processing time, and session recovery uses less memory." = "卷动同 Unicode 输出用少咗处理时间，恢复工作阶段亦用少咗记忆体。";
 "Desktop notifications now work in background tabs and in panes hidden behind a maximised pane. Clicking a notification opens the sending pane." = "背景分页同畀放到最大嘅窗格遮住嘅窗格而家都可以发桌面通知。按一下通知就会开启发出通知嘅窗格。";
 "Bell in background tab" = "背景分页响铃";
+"The window border now follows the window edges as you resize it." = "调整视窗大小嗰阵，边框而家会即时跟住郁。";
+"Clearing scrollback now resets the scrollbar immediately." = "清除回滚记录之后，滚动条会即时重设。";
+"Changing the scrollback limit no longer moves selections to unrelated text." = "更改回滚记录上限之后，选取范围唔会再移去其他文字。";
+"Saved scrollback preserves emoji and spacing." = "储存回滚记录时会保留表情符号同空格。";

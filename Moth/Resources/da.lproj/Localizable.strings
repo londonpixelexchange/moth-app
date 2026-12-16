@@ -1186,3 +1186,7 @@
 "Scrolling and Unicode output use less processing time, and session recovery uses less memory." = "Rulning og visning af Unicode-tekst kræver mindre processortid, og gendannelse af sessioner bruger mindre hukommelse.";
 "Desktop notifications now work in background tabs and in panes hidden behind a maximised pane. Clicking a notification opens the sending pane." = "Skrivebordsnotifikationer virker nu i faner i baggrunden og i ruder, der er skjult bag en maksimeret rude. Klik på en notifikation for at åbne den rude, der sendte den.";
 "Bell in background tab" = "Klokkesignal fra en fane i baggrunden";
+"The window border now follows the window edges as you resize it." = "Vinduesrammen følger nu med uden forsinkelse, når du ændrer vinduets størrelse.";
+"Clearing scrollback now resets the scrollbar immediately." = "Rullepanelet nulstilles straks, når du rydder rullehistorikken.";
+"Changing the scrollback limit no longer moves selections to unrelated text." = "Når du ændrer grænsen for rullehistorikken, flyttes markeringen ikke længere til anden tekst.";
+"Saved scrollback preserves emoji and spacing." = "Gemt rullehistorik bevarer emoji og mellemrum.";

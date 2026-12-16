@@ -88,7 +88,7 @@ extension Terminal {
         let buffer = displayBuffer
         var output = ""
         for row in 0..<buffer.lines.count {
-            output += buffer.lines[row].translateToString(trimRight:true)
+            output += translateBufferLineToString(buffer: buffer, line: row, start: 0, end: -1)
             if row+1 >= buffer.lines.count || !buffer.lines[row+1].isWrapped { output += "\n" }
         }
         while output.hasSuffix("\n\n") { output.removeLast() }

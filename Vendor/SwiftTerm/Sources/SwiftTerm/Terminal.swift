@@ -838,7 +838,7 @@ open class Terminal {
     
     public func resetNormalBuffer() {
         normalBuffer = Buffer(cols: cols, rows: rows, tabStopWidth: tabStopWidth, scrollback: options.scrollback)
-        normalBuffer.scroll = scroll(isWrapped:)
+        normalBuffer.scroll = { [weak self] wrapped in self?.scroll(isWrapped: wrapped) }
 
         normalBuffer.fillViewportRows()
         normalBuffer.setupTabStops(tabStopWidth: tabStopWidth)
@@ -910,7 +910,12 @@ open class Terminal {
         
         if isReset {
             resetNormalBuffer()
-            activateNormalBuffer(clearAlt: false)
+            // A reset starts at home, without inheriting the alternate cursor.
+            altBuffer.clear()
+            altBuffer.softReset()
+            altBuffer.setupTabStops(tabStopWidth: tabStopWidth)
+            buffer = normalBuffer
+            userScrolling = false
         } else {
             normalBuffer.resize(newCols: cols, newRows: rows)
             altBuffer.resize(newCols: cols, newRows: rows)
@@ -2869,13 +2874,16 @@ open class Terminal {
             // Clear scrollback (everything not in viewport)
             let scrollBackSize = buffer.lines.count - rows
             if scrollBackSize > 0 {
+                let wasViewingHistory = buffer.yDisp < buffer.yBase
                 buffer.lines.trimStart (count: scrollBackSize)
                 // Retained rows keep their stable scrollback indices.
                 buffer.linesTop += scrollBackSize
                 buffer.yBase = max (buffer.yBase - scrollBackSize, 0)
                 buffer.yDisp = max (buffer.yDisp - scrollBackSize, 0)
+                userScrolling = buffer.yDisp < buffer.yBase
+                if wasViewingHistory { updateFullScreen() }
+                notifyScrolled()
             }
-            break;
         default:
             break
         }
@@ -5400,6 +5408,8 @@ open class Terminal {
     public enum HistoryBoundary { case prompt, command, completion(Int?), directory }
     public var historyBoundary: ((HistoryBoundary) -> Void)?
     public var screenChanged: (() -> Void)?
+    // Host actions and timeout releases bypass the view's normal feed transaction.
+    var rowsChangedOutsideFeed: ((Buffer.RowOrigin) -> Void)?
 
     public func parse (buffer: ArraySlice<UInt8>)
     {
@@ -5538,8 +5548,10 @@ open class Terminal {
     /// User-requested recovery, including an unfinished OSC/DCS/parser sequence.
     /// Keeps the host process alive and restores a visible cursor.
     public func resetFromHost() {
+        let origin = displayBuffer.rowOrigin
         parser.reset()
         resetToInitialState()
+        rowsChangedOutsideFeed?(origin)
         showCursor()
     }
 
@@ -5559,7 +5571,8 @@ open class Terminal {
         #endif
         cursorHidden = savedCursorHidden
         refresh (startRow: 0, endRow: rows-1)
-        syncScrollArea ()
+        searchContentVersion &+= 1
+        tdel?.bufferActivated(source: self)
     }
 
     // Support for:
@@ -5774,12 +5787,10 @@ open class Terminal {
             updateKittyRelativePlacementsForCurrentBuffer()
         }
 
-        /**
-         * This event is emitted whenever the terminal is scrolled.
-         * The one parameter passed is the new y display position.
-         *
-         * @event scroll
-         */
+        notifyScrolled()
+    }
+
+    private func notifyScrolled() {
         if coalescingOutputCallbacks { deferredScrollCallback = true }
         else { tdel?.scrolled(source: self, yDisp: buffer.yDisp) }
     }
@@ -5884,6 +5895,7 @@ open class Terminal {
         searchContentVersion &+= 1
         let oldCols = self.cols
         resizeBuffers(newColumns: newCols, newRows: newRows)
+        userScrolling = buffer.yDisp < buffer.yBase
         self.cols = newCols
         self.rows = newRows
         options.cols = newCols
@@ -5899,10 +5911,16 @@ open class Terminal {
     public private(set) var alternateScreenScrollback = false
     public func setAlternateScreenScrollback(_ enabled: Bool) {
         guard enabled != alternateScreenScrollback else { return }
+        let origin = displayBuffer.rowOrigin
         alternateScreenScrollback = enabled
         altBuffer.changeHistorySize(enabled ? options.scrollback : nil)
         searchContentVersion &+= 1
         refresh(startRow: 0, endRow: rows-1)
+        if isCurrentBufferAlternate {
+            rowsChangedOutsideFeed?(origin)
+            userScrolling = buffer.yDisp < buffer.yBase
+            notifyScrolled()
+        }
     }
 
     /**
@@ -5913,6 +5931,9 @@ open class Terminal {
      */
     public func changeHistorySize (_ newScrollback: Int?)
     {
+        let origin = displayBuffer.rowOrigin
+        let oldCount = buffer.lines.count
+        let hadScrollback = buffer.hasScrollback
         searchContentVersion &+= 1
         // Resize normal history and any enabled alternate-screen history.
         normalBuffer.changeHistorySize(newScrollback)
@@ -5923,6 +5944,11 @@ open class Terminal {
         
         // Refresh the display to ensure proper rendering after history size change
         refresh (startRow: 0, endRow: self.rows - 1)
+        if oldCount != buffer.lines.count || hadScrollback != buffer.hasScrollback {
+            rowsChangedOutsideFeed?(origin)
+            userScrolling = buffer.yDisp < buffer.yBase
+            notifyScrolled()
+        }
     }
     
     func syncScrollArea ()
@@ -5968,7 +5994,10 @@ open class Terminal {
             guard let self, self.synchronizedOutputActive else {
                 return
             }
+            let origin = self.displayBuffer.rowOrigin
             self.endSynchronizedOutput()
+            self.searchContentVersion &+= 1
+            self.rowsChangedOutsideFeed?(origin)
             self.screenChanged?()
         }
         synchronizedOutputTimeoutItem = workItem

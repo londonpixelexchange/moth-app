@@ -41,6 +41,7 @@ def validate_info(info):
     require(info.get('SUFeedURL') == FEED, 'Update feed must use the first-party HTTPS endpoint')
     require(info.get('SUVerifyUpdateBeforeExtraction') is True, 'Update archives must be verified before extraction')
     require(info.get('SURequireSignedFeed') is True, 'The update feed must be signed')
+    require(info.get('SUAllowsPackageUpdates') is False, 'Package updates must be disabled')
     require(info.get('SUAutomaticallyUpdate') is False, 'Automatic installation must be opt-in')
     require(info.get('SUEnableSystemProfiling') is False, 'Update system profiling must remain opt-in')
     return public_key(info.get('SUPublicEDKey'))
@@ -106,6 +107,9 @@ def validate_item(feed, archive, info):
     require(item.findtext(NS+'shortVersionString') == info['CFBundleShortVersionString'], 'Appcast version differs from the app')
     enclosure = item.find('enclosure')
     require(enclosure is not None and enclosure.get('url') == DOWNLOADS+archive.name, 'Unexpected update archive URL')
+    require(archive.suffix.lower() not in ('.pkg', '.mpkg') and
+            enclosure.get(NS+'installationType', 'application') == 'application',
+            'Only application updates are supported')
     require(enclosure.get('length') == str(archive.stat().st_size), 'Update archive length differs')
     signature = enclosure.get(NS+'edSignature')
     require(signature and len(base64.b64decode(signature, validate=True)) == 64, 'Update archive signature is missing or invalid')

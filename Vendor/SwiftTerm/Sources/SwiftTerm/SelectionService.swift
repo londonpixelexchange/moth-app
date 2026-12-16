@@ -632,26 +632,12 @@ extension SelectionService {
 }
 
 extension SelectionService {
-    struct OutputState {
-        let buffer: Buffer
-        let linesTop: Int
-    }
-
-    var outputSelectionBuffer: Buffer {
-        terminal.isDisplayBufferAlternate ? terminal.altBuffer : terminal.normalBuffer
-    }
-
-    func captureOutputState() -> OutputState {
-        // A synchronized-output snapshot belongs to the same logical screen.
-        OutputState(buffer: outputSelectionBuffer, linesTop: terminal.displayBuffer.linesTop)
-    }
-
     /// Selection is a live buffer range. Output can edit its cells, but only
     /// scrollback eviction moves its indices or removes part of the range.
-    func restoreOutputState(_ state: OutputState) {
+    func restoreOutputState(_ state: Buffer.RowOrigin) {
         guard active else { return }
         let buffer = terminal.displayBuffer
-        guard outputSelectionBuffer === state.buffer, buffer.lines.count > 0 else { selectNone(); return }
+        guard buffer.screenIdentity === state.screen, buffer.lines.count > 0 else { selectNone(); return }
         let offset = state.linesTop-buffer.linesTop
         let a = Position(col: start.col, row: start.row+offset)
         let b = Position(col: end.col, row: end.row+offset)

@@ -122,8 +122,10 @@ struct OutputDisplaySchedulingTests {
     @Test func idleOutputIsReadyNextTurnAndSameTurnChunksCoalesce() async throws {
         let view = TerminalView(frame:CGRect(x:0,y:0,width:600,height:200))
         let delegate = DisplayObserver()
-        try await Task.sleep(nanoseconds:25_000_000)
         await mainQueueTurn()
+        // A busy main queue can delay the initial display until just before
+        // this test resumes. Establish idle time from the last frame directly.
+        view.lastDisplayUpdateNanoseconds = 0
         view.terminalDelegate = delegate;view.notifyUpdateChanges = true
         view.feed(text:"a");view.feed(text:"b")
         #expect(delegate.updates == 0)
