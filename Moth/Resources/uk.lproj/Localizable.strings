@@ -1202,3 +1202,5 @@
 "Clearing scrollback now resets the scrollbar immediately." = "Після очищення історії прокручування смуга прокручування відразу повертається в початкове положення.";
 "Changing the scrollback limit no longer moves selections to unrelated text." = "Зміна обмеження історії прокручування більше не переносить виділення на інший текст.";
 "Saved scrollback preserves emoji and spacing." = "У збереженій історії прокручування залишаються емодзі та пробіли.";
+"The pointer becomes an arrow when apps request mouse events. Hold Shift and drag to select text in Moth." = "Вказівник змінюється, коли програма запитує події миші. Щоб виділити текст у Moth, перетягніть вказівник, утримуючи Shift.";
+"Programs can change colours, pointer shapes and text size, and add icons and buttons to notifications (OSC 21, 22, 66 and 99)." = "Програми можуть змінювати кольори, форму вказівника й розмір тексту, а також додавати іконки й кнопки до сповіщень (OSC 21, 22, 66 і 99).";

@@ -1202,3 +1202,5 @@
 "Clearing scrollback now resets the scrollbar immediately." = "Rullningslisten återställs direkt när du rensar rullningshistoriken.";
 "Changing the scrollback limit no longer moves selections to unrelated text." = "När du ändrar gränsen för rullningshistoriken flyttas markeringen inte längre till annan text.";
 "Saved scrollback preserves emoji and spacing." = "Den sparade rullningshistoriken bevarar emojier och blanksteg.";
+"The pointer becomes an arrow when apps request mouse events. Hold Shift and drag to select text in Moth." = "Pekaren ändras när en app begär mushändelser. Håll ned skift och dra för att markera text i Moth.";
+"Programs can change colours, pointer shapes and text size, and add icons and buttons to notifications (OSC 21, 22, 66 and 99)." = "Program kan ändra färger, pekarform och textstorlek och lägga till symboler och knappar i notiser (OSC 21, 22, 66 och 99).";

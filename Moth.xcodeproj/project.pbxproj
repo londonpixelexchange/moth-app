@@ -166,6 +166,10 @@
         A05600000000000000000002 = { isa = "PBXBuildFile"; fileRef = "A05600000000000000000001"; };
         A05500000000000000000002 = { isa = "PBXBuildFile"; fileRef = "A05500000000000000000001"; };
         A05400000000000000000002 = { isa = "PBXBuildFile"; fileRef = "A05400000000000000000001"; };
+		0C9900000000000000000002 = {
+			isa = "PBXBuildFile";
+			fileRef = "0C9900000000000000000001";
+		};
 		000000000000000000000006 = {
 			isa = "PBXBuildFile";
 			fileRef = "000000000000000000000005";
@@ -251,7 +255,7 @@
 				ONLY_ACTIVE_ARCH = "NO";
 				INFOPLIST_KEY_NSHighResolutionCapable = "YES";
                 INFOPLIST_KEY_NSHumanReadableCopyright = "Copyright (c) 2026 T E Vaughan and Moth contributors. GPL-3.0-or-later.";
-				MARKETING_VERSION = "0.36.0";
+				MARKETING_VERSION = "0.37.0";
 				CODE_SIGN_IDENTITY = "-";
 				ENABLE_APP_SANDBOX = "NO";
 				MACOSX_DEPLOYMENT_TARGET = "13.0";
@@ -265,7 +269,7 @@
                 SWIFT_OBJC_BRIDGING_HEADER = "Moth/Moth-Bridging-Header.h";
                 OTHER_LDFLAGS = "-liconv -lproc -lcompression";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.developer-tools";
-				CURRENT_PROJECT_VERSION = "94";
+				CURRENT_PROJECT_VERSION = "95";
 				COMBINE_HIDPI_IMAGES = "YES";
 				PRODUCT_BUNDLE_IDENTIFIER = "dev.getmoth.Moth";
 				ASSETCATALOG_COMPILER_APPICON_NAME = "Moth";
@@ -283,6 +287,12 @@
 		00000000000000000000000A = {
 			isa = "PBXBuildFile";
 			fileRef = "000000000000000000000009";
+		};
+		0C9900000000000000000001 = {
+			path = "TerminalNotifications.swift";
+			isa = "PBXFileReference";
+			lastKnownFileType = "sourcecode.swift";
+			sourceTree = "<group>";
 		};
 		000000000000000000000005 = {
 			path = "TerminalWorkspace.swift";
@@ -371,7 +381,7 @@
 				ONLY_ACTIVE_ARCH = "YES";
 				INFOPLIST_KEY_NSHighResolutionCapable = "YES";
                 INFOPLIST_KEY_NSHumanReadableCopyright = "Copyright (c) 2026 T E Vaughan and Moth contributors. GPL-3.0-or-later.";
-				MARKETING_VERSION = "0.36.0";
+				MARKETING_VERSION = "0.37.0";
 				CODE_SIGN_IDENTITY = "-";
 				ENABLE_APP_SANDBOX = "NO";
 				MACOSX_DEPLOYMENT_TARGET = "13.0";
@@ -385,7 +395,7 @@
                 SWIFT_OBJC_BRIDGING_HEADER = "Moth/Moth-Bridging-Header.h";
                 OTHER_LDFLAGS = "-liconv -lproc -lcompression";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.developer-tools";
-				CURRENT_PROJECT_VERSION = "94";
+				CURRENT_PROJECT_VERSION = "95";
 				COMBINE_HIDPI_IMAGES = "YES";
 				PRODUCT_BUNDLE_IDENTIFIER = "dev.getmoth.Moth.debug";
 				INFOPLIST_KEY_CFBundleDisplayName = "Moth Dev";
@@ -447,6 +457,7 @@
 				"000000000000000000000001",
 				"000000000000000000000003",
 				"000000000000000000000005",
+				"0C9900000000000000000001",
 				"000000000000000000000007",
 				"000000000000000000000009",
 				"00000000000000000000000B",
@@ -602,6 +613,7 @@
 				"000000000000000000000002",
 				"000000000000000000000004",
 				"000000000000000000000006",
+				"0C9900000000000000000002",
 				"000000000000000000000008",
 				"F84594E7507B4A8197C82A7A",
 				"13529C8A92FD44DAAB37E5EE",

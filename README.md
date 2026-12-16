@@ -40,6 +40,24 @@ Sixel, Kitty graphics, and iTerm2's image protocol. Styled underlines include
 single, double, curly, dotted and dashed styles with independent colours.
 Kitty keyboard negotiation supports press, repeat and release events.
 
+The pointer changes from an I-beam to an arrow when a program enables mouse
+reporting. Hold Shift to select text locally. Command-click to follow a link.
+Programs can request pointer shapes with OSC 22. The main and alternate
+screens each keep a stack of up to 16 shapes.
+
+OSC 21 can set, query and reset the 256 palette entries and the foreground,
+background, cursor, cursor text and selection colours. For example, use
+`printf '\033]21;foreground=rgb:ff/aa/44\007'` to change the text colour and
+`printf '\033]21;foreground\007'` to restore it. Use RGB values for portability.
+
+OSC 66 sizes text in the terminal grid. The first example draws a heading
+two rows high. The second uses fractional sizing for a subscript and superscript.
+
+```sh
+printf '\033]66;s=2;Moth\007\r\n\r\n'
+printf 'H\033]66;n=1:d=2:v=1;2\007O   x\033]66;n=1:d=2:w=1;12\007\n'
+```
+
 Mixed-direction text uses CoreText bidi ordering within each row, with an LTR
 terminal grid. Arabic runs retain cursive joins and ligatures. Cursor and mouse
 coordinates follow the visual cells; copying and output export retain logical
@@ -74,6 +92,36 @@ printf '\033]777;notify;Build;Done\007'
 macOS requests permission on first use. Click the notification to return to the
 sending pane. The final `\007` ends the notification without ringing the bell.
 Replaying session history never sends notifications again.
+
+The same setting enables OSC 99. Programs can send multipart titles and bodies,
+update or close a notification by ID, request click and dismissal reports, and
+limit delivery to unfocused or hidden terminals. Delivery is limited to one
+notification per pane per second.
+
+```sh
+printf '\033]99;i=build:d=0;Build\007\033]99;i=build:p=body;Done\007'
+```
+
+Send a PNG, JPEG or GIF with `p=icon:e=1` and Base64 data. Moth accepts up to
+1 MiB per icon and 2048 × 2048 pixels. It uses the first frame as a thumbnail.
+Use `g` to reuse an icon in the same pane or `n` for a Base64-encoded icon
+name such as `info`. A matching system symbol takes priority.
+
+Use `p=buttons` for up to four labels separated by U+2028. Hover over the
+notification to see its actions. Programs that request `a=report` receive the
+button number starting at 1. Clicking the notification itself leaves the
+response payload empty. This example reads `icon.png` from the current
+directory and displays two buttons without requesting a reply.
+
+```sh
+printf '\033]99;i=demo:d=0;Moth\007'
+base64 < icon.png | tr -d '\n' | fold -w 2048 |
+  while IFS= read -r chunk || [ -n "$chunk" ]; do
+    printf '\033]99;i=demo:p=icon:e=1:d=0;%s\007' "$chunk"
+  done
+printf '\033]99;i=demo:p=buttons;✓\342\200\250✕\007'
+```
+
 OSC 52 clipboard writes are separately enabled through
 `advanced.allowRemoteClipboard = true`.
 

@@ -1223,7 +1223,7 @@ public final class Buffer {
         let column = _x,cols = _cols
         guard !insertMode,!marginMode,column >= 0,column < cols else { return nil }
         let index = _y+_yBase,line = _lines[index]
-        guard line.renderMode == .single,line.count >= cols else { return nil }
+        guard line.sizedRuns == nil,line.renderMode == .single,line.count >= cols else { return nil }
         return OrdinaryRunContext(line:line,column:column,lineIndex:index,cols:cols,rows:_rows,continuation:curAttr)
     }
 
@@ -1270,7 +1270,7 @@ public final class Buffer {
         if !bytes.isEmpty,!insertMode,!marginMode,fastX >= 0,fastX < fastCols,bytes.count <= fastCols-fastX {
             let y = _y,yBase = _yBase,rows = _rows
             let line = _lines[y+yBase]
-            if line.renderMode == .single,line.count >= fastX+bytes.count {
+            if line.sizedRuns == nil,line.renderMode == .single,line.count >= fastX+bytes.count {
                 line.writeASCII(bytes,at:fastX,attribute:attribute)
                 lastBufferStorage = (y+yBase,fastX+bytes.count-1,fastCols,rows)
                 _x = fastX+bytes.count
@@ -1287,7 +1287,7 @@ public final class Buffer {
         guard !bytes.isEmpty,!insertMode,!marginMode,cols == columns,x >= 0,x < cols,
               bytes.count < cols-x,y >= 0,y < rows else { return false }
         let line = _lines[y+base]
-        guard line.renderMode == .single,line.count >= cols else { return false }
+        guard line.sizedRuns == nil,line.renderMode == .single,line.count >= cols else { return false }
         let end = x+bytes.count
         if x == 0,line.count == cols { line.replaceWithFittingASCII(bytes,attribute:attribute,blank:eraseAttribute) }
         else {
@@ -1307,7 +1307,7 @@ public final class Buffer {
         let cols = _cols,rows = _rows,base = _yBase,row = max(1,firstCSI.first)-1
         guard !insertMode,!marginMode,max(1,firstCSI.second) == 1,row < rows else { return nil }
         let line = _lines[row+base]
-        guard line.renderMode == .single,line.count == cols else { return nil }
+        guard line.sizedRuns == nil,line.renderMode == .single,line.count == cols else { return nil }
         return withUnsafeTemporaryAllocation(of:OrdinaryScalar.self,capacity:cols) { output in
             data.withUnsafeBufferPointer { bytes in
                 var index = firstCSI.end-data.startIndex,columns = 0,count = 0,lastLead = 0
@@ -1350,7 +1350,7 @@ public final class Buffer {
             let row = max(1,command.first)-1,column = max(1,command.second)-1,start = command.end
             guard row < rows,column < cols,start < data.endIndex else { break }
             let line = _lines[row+base]
-            guard line.renderMode == .single,line.count >= cols else { break }
+            guard line.sizedRuns == nil,line.renderMode == .single,line.count >= cols else { break }
             let asciiEnd = data.withUnsafeBufferPointer {
                 data.startIndex+EscapeSequenceParser.printableASCIIEnd($0,from:start-data.startIndex)
             }
@@ -1391,7 +1391,7 @@ public final class Buffer {
         guard !bytes.isEmpty,!insertMode,!marginMode,column >= 0,column < cols,
               bytes.count <= cols-column,row >= 0,row < rows else { return false }
         let line = _lines[row+base]
-        guard line.renderMode == .single,line.count >= cols else { return false }
+        guard line.sizedRuns == nil,line.renderMode == .single,line.count >= cols else { return false }
         line.writeASCII(bytes,at:column,attribute:attribute)
         let end = column+bytes.count
         lastBufferStorage = (row+base,end-1,cols,rows)
@@ -1405,7 +1405,7 @@ public final class Buffer {
         guard !bytes.isEmpty,!insertMode,!marginMode,cols == columns,column >= 0,column < cols,
               bytes.count < cols-column,row >= 0,row < rows else { return false }
         let line = _lines[row+base]
-        guard line.renderMode == .single,line.count >= cols else { return false }
+        guard line.sizedRuns == nil,line.renderMode == .single,line.count >= cols else { return false }
         let end = column+bytes.count
         if column == 0,line.count == cols { line.replaceWithFittingASCII(bytes,attribute:attribute,blank:eraseAttribute) }
         else {
@@ -1484,7 +1484,7 @@ public final class Buffer {
                     let previous = pending[update.row]
                     if previous.writes == 0 {
                         let line = _lines[base+update.row]
-                        guard line.renderMode == .single,line.count == cols else { break }
+                        guard line.sizedRuns == nil,line.renderMode == .single,line.count == cols else { break }
                     }
                     pending[update.row] = PendingPositionedRow(start:update.start,end:update.end,writes:previous.writes &+ 1)
                     lastRow = update.row;lastLength = update.end-update.start;position = update.next
@@ -1569,7 +1569,7 @@ public final class Buffer {
                     // geometry cannot change between successive prefixes.
                     if old.writes == 0 {
                         let line = _lines[base+nextRow]
-                        guard line.renderMode == .single,line.count >= cols else { break }
+                        guard line.sizedRuns == nil,line.renderMode == .single,line.count >= cols else { break }
                     }
                     guard let candidate = prefix(from:cup.end-data.startIndex,attribute:current.attribute,lastCSI:cup) else { break }
                     guard old.writes == 0 || candidate.end-candidate.start >= old.end-old.start else { break }
@@ -1596,7 +1596,7 @@ public final class Buffer {
         var position = bytes.startIndex
         while position < bytes.endIndex {
             let line = _lines[_y+_yBase]
-            if insertMode || marginMode || _x >= _cols || line.renderMode != .single {
+            if insertMode || marginMode || _x >= _cols || line.sizedRuns != nil || line.renderMode != .single {
                 insertCharacter(CharData(attribute:attribute,code:Int32(bytes[position]),size:1))
                 position += 1
                 continue
@@ -1613,7 +1613,7 @@ public final class Buffer {
         if (width == 1 || width == 2),!insertMode,!marginMode,fastX >= 0,fastX < fastCols,width <= fastCols-fastX {
             let y = _y,yBase = _yBase,rows = _rows
             let line = _lines[y+yBase]
-            if line.renderMode == .single,line.count >= fastX+width {
+            if line.sizedRuns == nil,line.renderMode == .single,line.count >= fastX+width {
                 line.writeCharacter(charData,at:fastX,continuation:width == 2 ? curAttr : nil)
                 lastBufferStorage = (y+yBase,fastX,fastCols,rows)
                 _x = fastX+width
@@ -1622,38 +1622,35 @@ public final class Buffer {
         }
         var chWidth = Int (charData.width)
         
-        var right = min(marginMode ? _marginRight : _cols - 1, currentLineColumns - 1)
-        // goto next line if ch would overflow
-        // TODO: needs a global min terminal width of 2
-        // FIXME: additionally ensure chWidth fits into a line
-        //   -->  maybe forbid cols<xy at higher level as it would
-        //        introduce a bad runtime penalty here
-        if _x + chWidth - 1 > right {
-            // autowrap - DECAWM
-            // automatically wraps to the beginning of the next line
-            if wraparound {
-                _x = marginMode ? marginLeft : 0
-                
-                if _y >= _scrollBottom {
-                    scroll (true)
+        var right: Int
+        // A lower slice is occupied by the row above. Advance through adjacent
+        // blocks iteratively, including when a block reaches the wrap boundary.
+        while true {
+            right = min(marginMode ? _marginRight : _cols - 1, currentLineColumns - 1)
+            if _x + chWidth - 1 > right {
+                if wraparound {
+                    _x = marginMode ? marginLeft : 0
+                    if _y >= _scrollBottom { scroll(true) }
+                    else {
+                        _y += 1
+                        _lines[_y+_yBase].isWrapped = true
+                    }
+                    right = min(marginMode ? _marginRight : _cols - 1, currentLineColumns - 1)
                 } else {
-                    // The line already exists (eg. the initial viewport), mark it as a
-                    // wrapped line
-                    _y += 1
-                    _lines [_y + _yBase].isWrapped = true
+                    if chWidth == 2 { return }
+                    _x = right
                 }
-                // row changed, get it again
-            } else {
-                if (chWidth == 2) {
-                    // FIXME: check for xterm behavior
-                    // What to do here? We got a wide char that does not fit into last cell
-                    return
-                }
-                // FIXME: Do we have to set buffer.x to cols - 1, if not wrapping?
-                _x = right
             }
+            guard let runs = _lines[_y+_yBase].sizedRuns else { break }
+            let target = _x..<(_x + max(1,chWidth))
+            if let lower = runs.first(where:{ $0.row > 0 && $0.columns.overlaps(target) }) {
+                if lower.columns.upperBound + chWidth > right+1 && (!wraparound || _y == _scrollBottom && _scrollTop == _scrollBottom) { return }
+                _x = lower.columns.upperBound
+                continue
+            }
+            eraseSizedBlocks(row:_y+_yBase,columns:target)
+            break
         }
-        right = min(marginMode ? _marginRight : _cols - 1, currentLineColumns - 1)
         let bufferRow = _lines[_y+_yBase]
         var empty = CharData.Null
         empty.attribute = curAttr

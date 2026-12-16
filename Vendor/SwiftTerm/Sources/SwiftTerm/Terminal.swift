@@ -717,6 +717,16 @@ open class Terminal {
         }
     }
     
+    private var normalPointers: [String] = []
+    private var alternatePointers: [String] = []
+    var pointerStack: [String] {
+        get { isCurrentBufferAlternate ? alternatePointers : normalPointers }
+        set {
+            if isCurrentBufferAlternate { alternatePointers = newValue }
+            else { normalPointers = newValue }
+        }
+    }
+
     public private(set) var alternateScrollMode = false
 
     public private(set) var mouseMode: MouseMode = .off {
@@ -922,6 +932,8 @@ open class Terminal {
         rows = max (options.rows, MINIMUM_ROWS)
         
         if isReset {
+            normalPointers.removeAll()
+            alternatePointers.removeAll()
             resetNormalBuffer()
             // A reset starts at home, without inheriting the alternate cursor.
             altBuffer.clear()
@@ -2913,6 +2925,7 @@ open class Terminal {
     func eraseInBufferLine (y: Int, start: Int, end: Int, clearWrap: Bool = false, clearRenderMode: Bool = false, clearImages: Bool = false)
     {
         let line = buffer.lines [buffer.yBase + y]
+        if line.sizedRuns != nil && start < end { buffer.eraseSizedBlocks(row:buffer.yBase+y,columns:start..<end) }
         if clearImages {
             buffer.clearImagesFromLine(at: buffer.yBase + y)
         }
@@ -5107,10 +5120,7 @@ open class Terminal {
     {
         let p = max (pars.count == 0 ? 1 : pars [0], 1)
 
-        buffer.lines [buffer.y + buffer.yBase].replaceCells (
-            start: buffer.x,
-            end: buffer.x + p,
-            fillData: CharData (attribute:  eraseAttr ()))
+        eraseInBufferLine(y:buffer.y, start:buffer.x, end:buffer.x + p)
     }
 
     func csiT (_ pars: [Int], _ collect: cstring)

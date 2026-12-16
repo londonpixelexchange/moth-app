@@ -69,7 +69,8 @@ extension Terminal {
                 let cell = line[col]
                 if cell.width == 0 { continue } // continuation cell of a wide grapheme
                 let character = getCharacter(for: cell)
-                let value = character == "\0" ? " " : String(character)
+                let run = cell.unused == 1 ? line.sizedRuns?.first { $0.row == 0 && $0.columns.lowerBound == col } : nil
+                let value = run?.text ?? (character == "\0" ? " " : String(character))
                 text += value
                 for _ in 0..<value.utf16.count {
                     starts.append((row+buffer.linesTop, col))

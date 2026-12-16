@@ -1202,3 +1202,5 @@
 "Clearing scrollback now resets the scrollbar immediately." = "يعود شريط التمرير فورًا إلى وضعه الأصلي عند مسح سجل التمرير.";
 "Changing the scrollback limit no longer moves selections to unrelated text." = "لم يعد تغيير حد سجل التمرير ينقل التحديد إلى نص آخر.";
 "Saved scrollback preserves emoji and spacing." = "يحافظ سجل التمرير المحفوظ على الرموز التعبيرية والمسافات.";
+"The pointer becomes an arrow when apps request mouse events. Hold Shift and drag to select text in Moth." = "يتغيّر المؤشر عند تفعيل إرسال أحداث الفأرة. اضغط على Shift واسحب لتحديد النص في Moth.";
+"Programs can change colours, pointer shapes and text size, and add icons and buttons to notifications (OSC 21, 22, 66 and 99)." = "يمكن للبرامج تغيير الألوان وشكل المؤشر وحجم النص وإضافة أيقونات وأزرار إلى الإشعارات (OSC 21 و22 و66 و99).";

@@ -1202,3 +1202,5 @@
 "Clearing scrollback now resets the scrollbar immediately." = "スクロールバックを消去すると、スクロールバーがすぐにリセットされます。";
 "Changing the scrollback limit no longer moves selections to unrelated text." = "スクロールバックの上限を変更しても、選択範囲が別のテキストに移動しなくなりました。";
 "Saved scrollback preserves emoji and spacing." = "スクロールバックを保存するときに絵文字と空白が保持されます。";
+"The pointer becomes an arrow when apps request mouse events. Hold Shift and drag to select text in Moth." = "アプリがマウスイベントを要求するとポインタが変わります。Shift を押しながらドラッグすると Moth でテキストを選択できます。";
+"Programs can change colours, pointer shapes and text size, and add icons and buttons to notifications (OSC 21, 22, 66 and 99)." = "プログラムから色、ポインタの形、テキストサイズを変更し、通知にアイコンやボタンを追加できます（OSC 21、22、66、99）。";

@@ -1202,3 +1202,5 @@
 "Clearing scrollback now resets the scrollbar immediately." = "स्क्रॉल इतिहास साफ़ करते ही स्क्रॉल बार अपनी शुरुआती स्थिति में लौट आता है।";
 "Changing the scrollback limit no longer moves selections to unrelated text." = "स्क्रॉल इतिहास की सीमा बदलने पर अब चयन किसी दूसरे टेक्स्ट पर नहीं जाता।";
 "Saved scrollback preserves emoji and spacing." = "सहेजे गए स्क्रॉल इतिहास में इमोजी और स्पेस बने रहते हैं।";
+"The pointer becomes an arrow when apps request mouse events. Hold Shift and drag to select text in Moth." = "ऐप के माउस इवेंट माँगने पर पॉइंटर बदलता है। Moth में टेक्स्ट चुनने के लिए Shift दबाकर खींचें।";
+"Programs can change colours, pointer shapes and text size, and add icons and buttons to notifications (OSC 21, 22, 66 and 99)." = "प्रोग्राम रंग, पॉइंटर का रूप और टेक्स्ट का आकार बदल सकते हैं और सूचनाओं में आइकन और बटन जोड़ सकते हैं (OSC 21, 22, 66 और 99)।";

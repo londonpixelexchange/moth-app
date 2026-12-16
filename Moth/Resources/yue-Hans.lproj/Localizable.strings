@@ -1202,3 +1202,5 @@
 "Clearing scrollback now resets the scrollbar immediately." = "清除回滚记录之后，滚动条会即时重设。";
 "Changing the scrollback limit no longer moves selections to unrelated text." = "更改回滚记录上限之后，选取范围唔会再移去其他文字。";
 "Saved scrollback preserves emoji and spacing." = "储存回滚记录时会保留表情符号同空格。";
+"The pointer becomes an arrow when apps request mouse events. Hold Shift and drag to select text in Moth." = "当 App 要求接收鼠标事件，指针就会改变。揿住 Shift 拖动就可以喺 Moth 拣文字。";
+"Programs can change colours, pointer shapes and text size, and add icons and buttons to notifications (OSC 21, 22, 66 and 99)." = "程式可以更改颜色、指针形状同文字大小，仲可以喺通知加图示同按钮（OSC 21、22、66 同 99）。";

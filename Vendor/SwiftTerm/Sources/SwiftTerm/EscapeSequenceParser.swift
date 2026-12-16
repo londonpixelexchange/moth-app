@@ -603,6 +603,7 @@ public class EscapeSequenceParser {
         case 11:   terminal.oscSetColors(data, startAt: 1)
         case 12:   terminal.oscSetColors(data, startAt: 2)
         case 52:   terminal.oscClipboard(data)
+        case 66:   terminal.sizedText(data)
         case 104:  terminal.oscResetColor(data)
         case 112:  terminal.tdel?.setCursorColor(source: terminal, color: nil)
         case 133:  terminal.oscShellIntegration(data)

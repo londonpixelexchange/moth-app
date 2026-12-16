@@ -1202,3 +1202,5 @@
 "Clearing scrollback now resets the scrollbar immediately." = "Po vymazaní histórie výstupu sa posuvník ihneď vráti do východiskovej polohy.";
 "Changing the scrollback limit no longer moves selections to unrelated text." = "Zmena limitu histórie výstupu už nepresunie výber na iný text.";
 "Saved scrollback preserves emoji and spacing." = "Uložená história výstupu zachováva emoji a medzery.";
+"The pointer becomes an arrow when apps request mouse events. Hold Shift and drag to select text in Moth." = "Ukazovateľ sa zmení, keď aplikácia požiada o udalosti myši. Ťahaním so stlačeným klávesom Shift vyberiete text v Moth.";
+"Programs can change colours, pointer shapes and text size, and add icons and buttons to notifications (OSC 21, 22, 66 and 99)." = "Programy môžu meniť farby, tvar ukazovateľa a veľkosť textu a pridávať do hlásení ikony a tlačidlá (OSC 21, 22, 66 a 99).";

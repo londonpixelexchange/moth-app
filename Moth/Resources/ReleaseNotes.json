@@ -1,5 +1,19 @@
 [
   {
+    "version": "0.37.0",
+    "build": 95,
+    "status": "released",
+    "sections": [
+      {
+        "title": "Added",
+        "items": [
+          "The pointer becomes an arrow when apps request mouse events. Hold Shift and drag to select text in Moth.",
+          "Programs can change colours, pointer shapes and text size, and add icons and buttons to notifications (OSC 21, 22, 66 and 99)."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.36.0",
     "build": 94,
     "status": "released",

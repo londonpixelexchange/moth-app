@@ -1202,3 +1202,5 @@
 "Clearing scrollback now resets the scrollbar immediately." = "A görgetési előzmények törlésekor a görgetősáv azonnal alaphelyzetbe áll.";
 "Changing the scrollback limit no longer moves selections to unrelated text." = "A görgetési előzmények korlátjának módosításakor a kijelölés már nem kerül át másik szövegre.";
 "Saved scrollback preserves emoji and spacing." = "A mentett görgetési előzményekben megmaradnak az emojik és a szóközök.";
+"The pointer becomes an arrow when apps request mouse events. Hold Shift and drag to select text in Moth." = "A mutató megváltozik, ha egy alkalmazás egéreseményeket kér. Szöveg kijelöléséhez a Mothban húzza az egeret a Shift lenyomásával.";
+"Programs can change colours, pointer shapes and text size, and add icons and buttons to notifications (OSC 21, 22, 66 and 99)." = "A programok módosíthatják a színeket, a mutató alakját és a szöveg méretét, valamint ikonokat és gombokat adhatnak az értesítésekhez (OSC 21, 22, 66 és 99).";

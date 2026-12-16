@@ -415,6 +415,7 @@ class ShellView: LocalProcessTerminalView {
     }
     override init(frame: CGRect) {
         super.init(frame: frame)
+        getTerminal().registerOscHandler(code:99) { [weak self] in self?.receiveNotice($0) }
         getTerminal().coalescesScreenUpdates = true
         // The inherited output scroll callback is empty in Moth.
         notifyScrollChanges = false
@@ -427,6 +428,7 @@ class ShellView: LocalProcessTerminalView {
     }
     required init?(coder: NSCoder) {
         super.init(coder: coder)
+        getTerminal().registerOscHandler(code:99) { [weak self] in self?.receiveNotice($0) }
         getTerminal().coalescesScreenUpdates = true
         notifyScrollChanges = false
         coalesceOutputCallbacks = true
@@ -564,11 +566,29 @@ class ShellView: LocalProcessTerminalView {
     @objc private func contextClosePane() { (superview as? Pane)?.onClose?() }
 
     var onBell: (() -> Void)?
-    var notificationHandler: ((String,String)->Void)?
-    var allowsDesktopNotifications = false
+    var notificationHandler: ((TerminalNotice)->Void)?
+    private var notices = NoticeDecoder()
+    var allowsDesktopNotifications = false {
+        didSet { if !allowsDesktopNotifications { notices = NoticeDecoder() } }
+    }
+
+    private func receiveNotice(_ bytes: ArraySlice<UInt8>) {
+        guard !replayingSession, !readOnly, allowsDesktopNotifications,
+              var notice = notices.receive(bytes, reply: { getTerminal().sendResponse(text:$0) }) else { return }
+        if notice.close { notificationHandler?(notice); return }
+        switch notice.occasion {
+        case "always": break
+        case "unfocused": if window?.isKeyWindow == true && window?.firstResponder === self { return }
+        case "invisible": if window?.occlusionState.contains(.visible) == true && !isHiddenOrHasHiddenAncestor { return }
+        default: return
+        }
+        if notice.title.isEmpty { notice.title = notice.body; notice.body = "" }
+        if !notice.title.isEmpty { notificationHandler?(notice) }
+    }
+
     override func notify(source: Terminal,title: String,body: String) {
         guard !replayingSession, !readOnly, allowsDesktopNotifications else { return }
-        notificationHandler?(title,body)
+        notificationHandler?(TerminalNotice(title:title,body:body))
     }
     override func bell(source: Terminal) { if !replayingSession { onBell?() } }
 
@@ -1047,7 +1067,7 @@ final class Workspace {
     var bell: (() -> Void)?
     var pendingBellChanged: ((Workspace) -> Void)?
     var hasPendingBell: Bool { panes.contains(where: \.hasPendingBell) }
-    var notification: ((UUID, String, String) -> Void)?
+    var notification: ((UUID, TerminalNotice) -> Void)?
     var closeRequested: ((Pane) -> Void)?
     var sessionEnded: ((Pane) -> Void)?
     private let startProcesses: Bool
@@ -1179,8 +1199,8 @@ final class Workspace {
             self.pendingBellChanged?(self)
         }
         // Background tabs and splits hidden by a maximised pane have no window.
-        pane.terminal.notificationHandler = { [weak self, id = pane.id] title, body in
-            self?.notification?(id, title, body)
+        pane.terminal.notificationHandler = { [weak self, id = pane.id] notice in
+            self?.notification?(id, notice)
         }
         pane.onClose = { [weak self, weak pane] in guard let pane else { return }; self?.closeRequested?(pane) }
         pane.onExit = { [weak self,weak pane] in

@@ -1202,3 +1202,5 @@
 "Clearing scrollback now resets the scrollbar immediately." = "Thanh cuộn trở về vị trí ban đầu ngay khi bạn xóa lịch sử cuộn.";
 "Changing the scrollback limit no longer moves selections to unrelated text." = "Việc thay đổi giới hạn lịch sử cuộn không còn làm vùng chọn chuyển sang văn bản khác.";
 "Saved scrollback preserves emoji and spacing." = "Lịch sử cuộn đã lưu giữ nguyên biểu tượng cảm xúc và khoảng trắng.";
+"The pointer becomes an arrow when apps request mouse events. Hold Shift and drag to select text in Moth." = "Con trỏ thay đổi khi ứng dụng yêu cầu sự kiện chuột. Giữ Shift và kéo để chọn văn bản trong Moth.";
+"Programs can change colours, pointer shapes and text size, and add icons and buttons to notifications (OSC 21, 22, 66 and 99)." = "Chương trình có thể đổi màu, hình dạng con trỏ và cỡ chữ, đồng thời thêm biểu tượng và nút vào thông báo (OSC 21, 22, 66 và 99).";

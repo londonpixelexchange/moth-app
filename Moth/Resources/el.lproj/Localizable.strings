@@ -1202,3 +1202,5 @@
 "Clearing scrollback now resets the scrollbar immediately." = "Η γραμμή κύλισης επανέρχεται αμέσως στην αρχική θέση όταν διαγράφετε το ιστορικό κύλισης.";
 "Changing the scrollback limit no longer moves selections to unrelated text." = "Η αλλαγή του ορίου του ιστορικού κύλισης δεν μεταφέρει πλέον την επιλογή σε άλλο κείμενο.";
 "Saved scrollback preserves emoji and spacing." = "Το αποθηκευμένο ιστορικό κύλισης διατηρεί τα emoji και τα διαστήματα.";
+"The pointer becomes an arrow when apps request mouse events. Hold Shift and drag to select text in Moth." = "Ο δείκτης αλλάζει όταν οι εφαρμογές ζητούν συμβάντα ποντικιού. Σύρετε με πατημένο το Shift για να επιλέξετε κείμενο στο Moth.";
+"Programs can change colours, pointer shapes and text size, and add icons and buttons to notifications (OSC 21, 22, 66 and 99)." = "Τα προγράμματα μπορούν να αλλάζουν τα χρώματα, το σχήμα του δείκτη και το μέγεθος κειμένου και να προσθέτουν εικονίδια και κουμπιά στις γνωστοποιήσεις (OSC 21, 22, 66 και 99).";

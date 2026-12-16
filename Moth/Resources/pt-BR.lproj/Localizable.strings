@@ -1202,3 +1202,5 @@
 "Clearing scrollback now resets the scrollbar immediately." = "Ao limpar o histórico de rolagem, a barra de rolagem volta imediatamente à posição inicial.";
 "Changing the scrollback limit no longer moves selections to unrelated text." = "Alterar o limite do histórico de rolagem não desloca mais a seleção para outro texto.";
 "Saved scrollback preserves emoji and spacing." = "O histórico salvo mantém os emojis e os espaços.";
+"The pointer becomes an arrow when apps request mouse events. Hold Shift and drag to select text in Moth." = "O ponteiro muda quando um app solicita eventos do mouse. Arraste com Shift pressionado para selecionar texto no Moth.";
+"Programs can change colours, pointer shapes and text size, and add icons and buttons to notifications (OSC 21, 22, 66 and 99)." = "Os programas podem mudar as cores, o formato do ponteiro e o tamanho do texto e adicionar ícones e botões às notificações (OSC 21, 22, 66 e 99).";
