@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.35.1
+
+### Fixed
+
+- The window border now follows the window edges as you resize it.
+- Split pane dividers and terminal cursors stay aligned as you resize the window.
+- Resizing nested panes no longer cuts off the end of a prompt that fits in the pane.
+- Fixed a freeze when resizing nested split panes.
+- Clearing scrollback now resets the scrollbar immediately. Enlarging a pane to show all its history lets it follow new output again.
+- Changing the scrollback limit preserves the saved cursor position and keeps selections on the correct lines.
+- Resetting the terminal clears both screens, returns the cursor to the top left and lets closed terminals release their memory.
+- Switching between full-screen programs no longer transfers a selection to unrelated text. Find and selections update when synchronized output times out.
+- Saved scrollback preserves emoji, wide characters and spaces inserted by cursor movement.
+
+### Improved
+
+- Moth uses Sparkle 2.11.0 for signed app updates and disables package installers.
+
 ## 0.35.0
 
 ### Added

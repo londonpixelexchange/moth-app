@@ -1186,3 +1186,7 @@
 "Scrolling and Unicode output use less processing time, and session recovery uses less memory." = "Le défilement et l’affichage de texte Unicode demandent moins de temps processeur et la récupération de session utilise moins de mémoire.";
 "Desktop notifications now work in background tabs and in panes hidden behind a maximised pane. Clicking a notification opens the sending pane." = "Les notifications de bureau fonctionnent désormais dans les onglets en arrière-plan et dans les volets masqués derrière un volet agrandi. Cliquez sur une notification pour ouvrir le volet qui l’a envoyée.";
 "Bell in background tab" = "Cloche dans un onglet en arrière-plan";
+"The window border now follows the window edges as you resize it." = "La bordure de la fenêtre s’ajuste désormais sans délai lorsque vous la redimensionnez.";
+"Clearing scrollback now resets the scrollbar immediately." = "La barre de défilement se réinitialise dès que vous effacez l’historique de défilement.";
+"Changing the scrollback limit no longer moves selections to unrelated text." = "Modifier la limite de l’historique de défilement ne déplace plus la sélection vers un autre texte.";
+"Saved scrollback preserves emoji and spacing." = "L’historique enregistré conserve les émojis et les espaces.";

@@ -11,14 +11,83 @@ import ImageIO
 import simd
 import Darwin
 
-/// Keep the user's divider proportions when the window or an ancestor pane resizes.
-final class TerminalSplitView: NSSplitView {
+/// Preserve divider proportions when the window or an ancestor pane resizes.
+class TerminalSplitView: NSSplitView {
+    private var adjustingDivider = false
+
+    // AppKit lays out the subtree synchronously for each divider drag step.
+    // Nested splits can briefly assign a minimum width during that pass.
+    override func layoutSubtreeIfNeeded() {
+        TerminalView.withDeferredGridResizes {
+            super.layoutSubtreeIfNeeded()
+        }
+    }
+
+    // Each split has exactly one divider. Draw it with the view, using the
+    // current pane edges even if a resize invalidated an older position.
+    override func drawDivider(in rect: NSRect) {
+        let panes = arrangedSubviews
+        guard panes.count == 2 else { return }
+        let first = panes[0].frame, second = panes[1].frame
+        let gap = isVertical
+            ? NSRect(x:first.maxX, y:bounds.minY, width:second.minX-first.maxX, height:bounds.height)
+            : NSRect(x:bounds.minX, y:first.maxY, width:bounds.width, height:second.minY-first.maxY)
+        guard gap.size.width > 0, gap.size.height > 0,
+              (isVertical ? gap.width : gap.height) <= dividerThickness else { return }
+        dividerColor.setFill()
+        gap.fill()
+    }
+
     override func resizeSubviews(withOldSize oldSize: NSSize) {
-        let oldLength = (isVertical ? oldSize.width : oldSize.height)-dividerThickness
-        let fraction = arrangedSubviews.count == 2 && oldLength > 0 ? (isVertical ? arrangedSubviews[0].frame.width : arrangedSubviews[0].frame.height)/oldLength : nil
+        // setPosition can synchronously resize this same split while AppKit
+        // resolves constraints. Child splits still need their own adjustment.
+        guard !adjustingDivider else {
+            super.resizeSubviews(withOldSize:oldSize)
+            return
+        }
+        adjustingDivider = true
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        defer {
+            CATransaction.commit()
+            adjustingDivider = false
+        }
+        let oldLength = (isVertical ? oldSize.width : oldSize.height) - dividerThickness
+        let first = arrangedSubviews.first?.frame ?? .zero
+        let firstLength = isVertical ? first.width : first.height
         super.resizeSubviews(withOldSize:oldSize)
-        let length = (isVertical ? bounds.width : bounds.height)-dividerThickness
-        if let fraction, fraction > 0, fraction < 1, length > 0 { setPosition(length*fraction,ofDividerAt:0) }
+        let length = (isVertical ? bounds.width : bounds.height) - dividerThickness
+        guard arrangedSubviews.count == 2, length != oldLength, length > 0,
+              firstLength > 0, firstLength < oldLength else { return }
+        positionDivider(fraction:firstLength / oldLength)
+    }
+}
+
+private extension NSSplitView {
+    static func minimumSize(of view: NSView, placeholder: NSView? = nil, replacement: Pane? = nil) -> NSSize {
+        if view === placeholder, let pane = replacement { return pane.minimumPaneSize }
+        if let pane = view as? Pane { return pane.minimumPaneSize }
+        guard let split = view as? NSSplitView, split.arrangedSubviews.count == 2 else {
+            return NSSize(width:200, height:130)
+        }
+        let a = minimumSize(of:split.arrangedSubviews[0], placeholder:placeholder, replacement:replacement)
+        let b = minimumSize(of:split.arrangedSubviews[1], placeholder:placeholder, replacement:replacement)
+        return split.isVertical
+            ? NSSize(width:a.width + b.width + split.dividerThickness, height:max(a.height,b.height))
+            : NSSize(width:max(a.width,b.width), height:a.height + b.height + split.dividerThickness)
+    }
+
+    // A proportional shrink can put several dividers past their limits at
+    // once. Resolve those limits before asking AppKit to lay out the subtree.
+    func positionDivider(fraction: CGFloat) {
+        let children = arrangedSubviews
+        guard children.count == 2 else { return }
+        let length = (isVertical ? bounds.width : bounds.height) - dividerThickness
+        let a = Self.minimumSize(of:children[0]), b = Self.minimumSize(of:children[1])
+        let first = isVertical ? a.width : a.height
+        let second = isVertical ? b.width : b.height
+        guard length >= first + second else { return }
+        setPosition(min(length - second, max(first, length * fraction)), ofDividerAt:0)
     }
 }
 
@@ -1030,23 +1099,9 @@ final class Workspace {
         }
         fit(root); restoredFractions.removeAll(); root.layoutSubtreeIfNeeded()
     }
-    private func minimumSize(of view: NSView) -> NSSize {
-        if view === maximizedPlaceholder,let pane = maximizedPane { return pane.minimumPaneSize }
-        if let pane = view as? Pane { return pane.minimumPaneSize }
-        guard let split = view as? NSSplitView,split.arrangedSubviews.count == 2 else { return NSSize(width:200,height:130) }
-        let a = minimumSize(of:split.arrangedSubviews[0]),b = minimumSize(of:split.arrangedSubviews[1])
-        return split.isVertical ? NSSize(width:a.width+b.width+split.dividerThickness,height:max(a.height,b.height)) : NSSize(width:max(a.width,b.width),height:a.height+b.height+split.dividerThickness)
-    }
-    var minimumSize: NSSize { (maximizedLayout ?? root.subviews.first).map { minimumSize(of:$0) } ?? NSSize(width:200,height:130) }
-    /// Clamp against the entire child subtree so a nested pane cannot be crushed.
+    var minimumSize: NSSize { (maximizedLayout ?? root.subviews.first).map { NSSplitView.minimumSize(of:$0, placeholder:maximizedPlaceholder, replacement:maximizedPane) } ?? NSSize(width:200,height:130) }
     private func position(_ split: NSSplitView,fraction: Double) {
-        let children = split.arrangedSubviews
-        guard children.count == 2 else { return }
-        let length = (split.isVertical ? split.bounds.width : split.bounds.height)-split.dividerThickness
-        let a = minimumSize(of:children[0]),b = minimumSize(of:children[1])
-        let first = split.isVertical ? a.width : a.height,second = split.isVertical ? b.width : b.height
-        guard length >= first+second else { return }
-        split.setPosition(min(length-second,max(first,length*fraction)),ofDividerAt:0)
+        split.positionDivider(fraction:fraction)
         split.layoutSubtreeIfNeeded()
     }
     func resizePane(_ pane: Pane,width: Double?,height: Double?) throws {
@@ -1537,8 +1592,23 @@ class FlowBackgroundView: NSView {
     }
 
     override func layout() {
-        super.layout(); updateCornerGeometry(); layoutWindowBell()
-        CATransaction.begin(); CATransaction.setDisableActions(true); frost.frame = bounds; glassTintLayer.frame = bounds; backgroundSurface.frame = bounds; backgroundSurface.layer?.frame = bounds; backgroundSurface.layer?.bounds = CGRect(origin:.zero,size:bounds.size); backdrop.frame = bounds; tint.frame = backdrop.bounds; field.frame = backdrop.bounds; pictureLayer.frame = backdrop.bounds; layoutMetalField(); CATransaction.commit()
+        super.layout()
+        // The border and its mask must follow the window without implicit animations.
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        updateCornerGeometry()
+        layoutWindowBell()
+        frost.frame = bounds
+        glassTintLayer.frame = bounds
+        backgroundSurface.frame = bounds
+        backgroundSurface.layer?.frame = bounds
+        backgroundSurface.layer?.bounds = CGRect(origin:.zero,size:bounds.size)
+        backdrop.frame = bounds
+        tint.frame = backdrop.bounds
+        field.frame = backdrop.bounds
+        pictureLayer.frame = backdrop.bounds
+        layoutMetalField()
+        CATransaction.commit()
         if visibleField, field.contents == nil { setFrame(Self.render(config: config, size: bounds.size, time: elapsed)) }
     }
     override func viewDidMoveToWindow() {

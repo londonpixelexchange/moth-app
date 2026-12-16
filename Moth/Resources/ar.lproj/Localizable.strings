@@ -1186,3 +1186,7 @@
 "Scrolling and Unicode output use less processing time, and session recovery uses less memory." = "أصبح التمرير وإخراج Unicode يستغرقان وقت معالجة أقل، وأصبح استرداد الجلسات يستخدم ذاكرة أقل.";
 "Desktop notifications now work in background tabs and in panes hidden behind a maximised pane. Clicking a notification opens the sending pane." = "تعمل إشعارات سطح المكتب الآن في علامات التبويب في الخلفية وفي الأجزاء المخفية خلف جزء مكبّر. يؤدي النقر على إشعار إلى فتح الجزء الذي أرسله.";
 "Bell in background tab" = "جرس في علامة تبويب في الخلفية";
+"The window border now follows the window edges as you resize it." = "تتبع حدود النافذة حوافها الآن أثناء تغيير حجمها.";
+"Clearing scrollback now resets the scrollbar immediately." = "يعود شريط التمرير فورًا إلى وضعه الأصلي عند مسح سجل التمرير.";
+"Changing the scrollback limit no longer moves selections to unrelated text." = "لم يعد تغيير حد سجل التمرير ينقل التحديد إلى نص آخر.";
+"Saved scrollback preserves emoji and spacing." = "يحافظ سجل التمرير المحفوظ على الرموز التعبيرية والمسافات.";

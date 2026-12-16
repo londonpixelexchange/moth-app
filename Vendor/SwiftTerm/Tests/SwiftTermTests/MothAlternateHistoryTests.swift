@@ -6,6 +6,16 @@ import Testing
 final class MothAlternateHistoryTests: TerminalDelegate {
     func send(source: Terminal, data: ArraySlice<UInt8>) {}
     func terminal() -> Terminal { Terminal(delegate: self, options: TerminalOptions(cols: 20, rows: 4, scrollback: 30)) }
+    @Test func resetDoesNotRetainClosedTerminal() {
+        weak var released: Terminal?
+        do {
+            let t = terminal()
+            released = t
+            t.resetFromHost()
+        }
+        #expect(released == nil)
+    }
+
     @Test func hostResetRecoversUnfinishedSequenceAndModes() {
         let t = terminal()
         t.feed(text: "OLD_HISTORY\r\n\u{1b}[?1049h\u{1b}[?1000h\u{1b}[?2004h\u{1b}[?25l\u{1b}]2;unfinished")

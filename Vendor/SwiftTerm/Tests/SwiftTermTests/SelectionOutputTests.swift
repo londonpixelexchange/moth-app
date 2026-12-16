@@ -41,6 +41,73 @@ final class SelectionOutputTests {
         #expect(view.getSelection() == "line-9")
     }
 
+    @Test(arguments: ["line-1", "line-4"])
+    func historyLimitChangeKeepsOnlySurvivingSelections(text: String) throws {
+        let view = view()
+        view.feed(text: (0..<7).map { "line-\($0)\r\n" }.joined())
+        try select(text, in: view)
+        view.getTerminal().changeHistorySize(2)
+        #expect(view.getSelection() == (text == "line-4" ? text : nil))
+    }
+
+    @Test func hostResetDoesNotTransferSelectionToNewOutput() throws {
+        let view = view()
+        view.feed(text: "original")
+        try select("original", in: view)
+        view.getTerminal().resetFromHost()
+        view.feed(text: "replaced")
+        #expect(!view.selectionActive)
+        #expect(view.getSelection() == nil)
+    }
+
+    @Test func alternateScreenReuseDoesNotReviveSelection() throws {
+        let view = view()
+        view.feed(text: "\u{1b}[?1049horiginal")
+        try select("original", in: view)
+        view.feed(text: "\u{1b}[?1049l\u{1b}[?1049hreplaced")
+        #expect(!view.selectionActive)
+    }
+
+    @Test func disablingAlternateHistoryPreservesSelectedScreenText() throws {
+        let view = view()
+        let terminal = view.getTerminal()
+        terminal.setAlternateScreenScrollback(true)
+        view.feed(text: "\u{1b}[?1049h" + (0..<7).map { "line-\($0)\r\n" }.joined())
+        try select("line-5", in: view)
+        terminal.setAlternateScreenScrollback(false)
+        #expect(view.getSelection() == "line-5")
+    }
+
+    @Test func historyTrimDuringSynchronizedOutputMovesSelectionOnce() throws {
+        let view = view()
+        view.feed(text: (0..<7).map { "line-\($0)\r\n" }.joined())
+        try select("line-4", in: view)
+        view.feed(text: "\u{1b}[?2026h")
+        view.getTerminal().changeHistorySize(2)
+        #expect(view.getSelection() == "line-4")
+        view.feed(text: "\u{1b}[?2026l")
+        #expect(view.getSelection() == "line-4")
+        #expect(view.selection.start.row == 2)
+    }
+
+    @MainActor
+    @Test func synchronizedTimeoutUpdatesSearchAndSelection() async throws {
+        let view = view(history: 4)
+        let terminal = view.getTerminal()
+        view.feed(text: (0..<7).map { "line-\($0)\r\n" }.joined())
+        try select("line-4", in: view)
+        view.feed(text: "\u{1b}[?2026hnext\r\n")
+        let version = terminal.searchContentVersion
+        #expect(terminal.find("next").matches.isEmpty)
+        for _ in 0..<60 {
+            if terminal.displayBuffer === terminal.buffer { break }
+            try await Task.sleep(nanoseconds: 50_000_000)
+        }
+        #expect(!terminal.find("next").matches.isEmpty)
+        #expect(terminal.searchContentVersion != version)
+        #expect(view.getSelection() == "line-4")
+    }
+
     @Test func overwrittenCellsKeepTheLiveRange() throws {
         let view = view()
         view.feed(text: "original\r\n")

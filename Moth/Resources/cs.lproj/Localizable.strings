@@ -1186,3 +1186,7 @@
 "Scrolling and Unicode output use less processing time, and session recovery uses less memory." = "Posouvání a výpis textu v Unicode vyžadují méně času procesoru a obnovení relace využívá méně paměti.";
 "Desktop notifications now work in background tabs and in panes hidden behind a maximised pane. Clicking a notification opens the sending pane." = "Oznámení na plochu teď fungují i na kartách na pozadí a v podoknech skrytých za maximalizovaným podoknem. Kliknutím na oznámení otevřete podokno, ze kterého bylo odesláno.";
 "Bell in background tab" = "Zvonek na kartě na pozadí";
+"The window border now follows the window edges as you resize it." = "Při změně velikosti okna se jeho rámeček nyní přizpůsobuje bez zpoždění.";
+"Clearing scrollback now resets the scrollbar immediately." = "Po vymazání historie výstupu se posuvník ihned vrátí do výchozí polohy.";
+"Changing the scrollback limit no longer moves selections to unrelated text." = "Změna limitu historie výstupu už nepřesune výběr na jiný text.";
+"Saved scrollback preserves emoji and spacing." = "Uložená historie výstupu zachovává emoji a mezery.";

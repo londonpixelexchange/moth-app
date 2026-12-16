@@ -1,5 +1,21 @@
 [
   {
+    "version": "0.35.1",
+    "build": 93,
+    "status": "released",
+    "sections": [
+      {
+        "title": "Fixed",
+        "items": [
+          "The window border now follows the window edges as you resize it.",
+          "Clearing scrollback now resets the scrollbar immediately.",
+          "Changing the scrollback limit no longer moves selections to unrelated text.",
+          "Saved scrollback preserves emoji and spacing."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.35.0",
     "build": 92,
     "status": "released",

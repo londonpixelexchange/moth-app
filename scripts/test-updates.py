@@ -21,11 +21,23 @@ class UpdateMetadataTests(unittest.TestCase):
     def info(self):
         return {'SUFeedURL': updates.FEED, 'SUPublicEDKey': base64.b64encode(bytes(range(32))).decode(),
                 'SUVerifyUpdateBeforeExtraction': True, 'SURequireSignedFeed': True,
+                'SUAllowsPackageUpdates': False,
                 'SUAutomaticallyUpdate': False, 'SUEnableSystemProfiling': False,
                 'CFBundleVersion': '73', 'CFBundleShortVersionString': '0.29.0'}
 
     def test_accepts_secure_opt_in_configuration(self):
         self.assertEqual(updates.validate_info(self.info()), self.info()['SUPublicEDKey'])
+
+    def test_package_updates_must_be_explicitly_disabled(self):
+        for value in (None, True, 'false'):
+            with self.subTest(value=value):
+                info = self.info()
+                if value is None:
+                    del info['SUAllowsPackageUpdates']
+                else:
+                    info['SUAllowsPackageUpdates'] = value
+                with self.assertRaises(ValueError):
+                    updates.validate_info(info)
 
     def test_rejects_unsigned_or_automatic_by_default_configuration(self):
         for key, value in [('SUVerifyUpdateBeforeExtraction', False), ('SURequireSignedFeed', False),
@@ -61,6 +73,22 @@ class UpdateMetadataTests(unittest.TestCase):
             feed = folder/'appcast.xml'; feed.write_bytes(ET.tostring(root))
             # Cryptography is independently tested by verify-update-signatures.swift.
             self.assertEqual(updates.validate_item(feed, archive, self.info()), base64.b64encode(bytes(64)).decode())
+
+    def test_rejects_package_installers(self):
+        for suffix, kind in [('.pkg', None), ('.mpkg', None), ('.dmg', 'package'),
+                             ('.dmg', 'interactive-package')]:
+            with self.subTest(suffix=suffix, kind=kind), tempfile.TemporaryDirectory() as temp:
+                folder = Path(temp)
+                archive, root, _, _, enclosure = self.fixture(folder)
+                if kind:
+                    enclosure.set(updates.NS+'installationType', kind)
+                else:
+                    archive = archive.rename(archive.with_suffix(suffix))
+                    enclosure.set('url', updates.DOWNLOADS+archive.name)
+                feed = folder/'appcast.xml'
+                feed.write_bytes(ET.tostring(root))
+                with self.assertRaisesRegex(ValueError, 'Only application updates'):
+                    updates.validate_item(feed, archive, self.info())
 
     def test_rejects_wrong_archive_version_length_or_signature(self):
         mutations = [('url', 'https://elsewhere.example/malware.dmg'), ('length', '999'),

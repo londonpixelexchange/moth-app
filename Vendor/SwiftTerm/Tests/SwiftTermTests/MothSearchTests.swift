@@ -117,6 +117,12 @@ extension MothSearchTests {
         #expect(Date().timeIntervalSince(start) < 2)
         #expect(result.truncated)
     }
+    @Test func plainTextExportPreservesGraphemesAndCursorGaps() {
+        let t = terminal(cols: 10)
+        t.feed(text: "abcdefghi界e\u{301}👩‍💻\r\nA\u{1b}[3CB")
+        #expect(t.exportPlainText() == "abcdefghi界e\u{301}👩‍💻\nA   B\n")
+    }
+
     @Test func plainTextExportJoinsSoftWraps() {
         let t = terminal(cols:10); t.feed(text:"\u{1b}[31mabcdefghijklmnop\u{1b}[0m\r\nsecond")
         #expect(t.exportPlainText().contains("abcdefghijklmnop\nsecond"))

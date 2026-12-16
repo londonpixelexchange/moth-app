@@ -1186,3 +1186,7 @@
 "Scrolling and Unicode output use less processing time, and session recovery uses less memory." = "Listanje i izlaz u formatu Unicode zahtijevaju manje vremena za obradu, a oporavak sesija koristi manje memorije.";
 "Desktop notifications now work in background tabs and in panes hidden behind a maximised pane. Clicking a notification opens the sending pane." = "Obavijesti na radnoj površini sada rade u pozadinskim karticama i oknima skrivenima iza maksimiziranog okna. Klikom na obavijest otvara se okno koje ju je poslalo.";
 "Bell in background tab" = "Zvono na pozadinskoj kartici";
+"The window border now follows the window edges as you resize it." = "Obrub prozora sada se prilagođava bez kašnjenja pri promjeni veličine prozora.";
+"Clearing scrollback now resets the scrollbar immediately." = "Klizna traka odmah se vraća u početni položaj nakon brisanja povijesti pomicanja.";
+"Changing the scrollback limit no longer moves selections to unrelated text." = "Promjena ograničenja povijesti pomicanja više ne premješta odabir na drugi tekst.";
+"Saved scrollback preserves emoji and spacing." = "Spremljena povijest pomicanja zadržava emotikone i razmake.";

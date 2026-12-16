@@ -6,6 +6,133 @@ import Testing
 @Suite(.serialized)
 @MainActor
 struct ScrollbarOutputTests {
+    @Test func growingWindowPastHistoryResumesFollowingOutput() throws {
+        let view = TerminalView(frame: CGRect(x: 0, y: 0, width: 600, height: 200))
+        let terminal = view.getTerminal()
+        let scrollbar = try scroller(view)
+        view.feed(text: String(repeating: "row\r\n", count: terminal.rows + 3))
+        view.scroll(toPosition: 0)
+        #expect(terminal.buffer.yDisp < terminal.buffer.yBase)
+        view.resize(cols: terminal.cols, rows: terminal.rows + 6)
+        #expect(terminal.buffer.yBase == 0)
+        #expect(!scrollbar.isEnabled)
+        view.feed(text: String(repeating: "new\r\n", count: 15))
+        #expect(terminal.buffer.yDisp == terminal.buffer.yBase)
+        #expect(scrollbar.doubleValue == 1)
+    }
+
+    @Test(arguments: [false, true])
+    func fullResetDiscardsBothScreensAndHomesCursor(fromHost: Bool) throws {
+        let view = TerminalView(frame: CGRect(x: 0, y: 0, width: 600, height: 200))
+        view.coalesceOutputCallbacks = true
+        view.notifyScrollChanges = false
+        let terminal = view.getTerminal()
+        let scrollbar = try scroller(view)
+        view.feed(text: String(repeating: "shell\r\n", count: 60))
+        view.feed(text: "\u{1b}c")
+        #expect(!scrollbar.isEnabled)
+        #expect(scrollbar.knobProportion == view.scrollThumbsize)
+        view.feed(text: "\u{1b}[?1049h\u{1b}[4;5HOLD")
+        if fromHost {
+            terminal.resetFromHost()
+            view.feed(text: "")
+        } else {
+            view.feed(text: "\u{1b}c")
+        }
+        #expect(!terminal.isCurrentBufferAlternate)
+        #expect(terminal.buffer.x == 0 && terminal.buffer.y == 0)
+        #expect(scrollbar.knobProportion == view.scrollThumbsize)
+        view.feed(text: "\u{1b}[?1049h")
+        #expect(terminal.find("OLD").matches.isEmpty)
+    }
+
+    @Test func shrinkingHistoryPreservesSavedCursorAndUpdatesScroller() throws {
+        let view = TerminalView(frame: CGRect(x: 0, y: 0, width: 600, height: 200))
+        let terminal = view.getTerminal()
+        let scrollbar = try scroller(view)
+        view.feed(text: String(repeating: "row\r\n", count: 60))
+        view.feed(text: "\u{1b}[4;5H\u{1b}7\u{1b}[H")
+        terminal.changeHistorySize(3)
+        #expect(scrollbar.knobProportion == view.scrollThumbsize)
+        view.feed(text: "\u{1b}8")
+        #expect(terminal.buffer.y == 3 && terminal.buffer.x == 4)
+        view.scroll(toPosition: 0)
+        terminal.changeHistorySize(0)
+        #expect(!scrollbar.isEnabled)
+        #expect(scrollbar.knobProportion == view.scrollThumbsize)
+        terminal.changeHistorySize(100)
+        view.feed(text: String(repeating: "more\r\n", count: 60))
+        #expect(terminal.buffer.yDisp == terminal.buffer.yBase)
+    }
+
+    @Test func disablingAlternateHistoryWhileReadingResumesLiveOutput() throws {
+        let view = TerminalView(frame: CGRect(x: 0, y: 0, width: 600, height: 200))
+        let terminal = view.getTerminal()
+        let scrollbar = try scroller(view)
+        terminal.setAlternateScreenScrollback(true)
+        let output = String(repeating: "row\r\n", count: 60)
+        view.feed(text: "\u{1b}[?1049h" + output)
+        view.scroll(toPosition: 0.5)
+        terminal.setAlternateScreenScrollback(false)
+        #expect(!scrollbar.isEnabled)
+        #expect(scrollbar.knobProportion == view.scrollThumbsize)
+        #expect(scrollbar.doubleValue == view.scrollPosition)
+        terminal.setAlternateScreenScrollback(true)
+        view.feed(text: output)
+        #expect(terminal.buffer.yDisp == terminal.buffer.yBase)
+    }
+
+    @Test(arguments: [false, true])
+    func eraseScrollbackRefreshesScrollerImmediately(coalesce: Bool) throws {
+        let view = TerminalView(frame: CGRect(x: 0, y: 0, width: 600, height: 200))
+        view.coalesceOutputCallbacks = coalesce
+        view.notifyScrollChanges = false
+        let terminal = view.getTerminal()
+        let scrollbar = try scroller(view)
+        let freshProportion = view.scrollThumbsize
+        let output = (1...60).map { "row \($0)\r\n" }.joined()
+        view.feed(text: output)
+        let visible = (0..<terminal.rows).map { terminal.getLine(row: $0)?.translateToString() }
+        #expect(scrollbar.knobProportion < freshProportion)
+
+        view.feed(text: "\u{1b}[3J")
+        #expect(terminal.buffer.lines.count == terminal.rows)
+        #expect(visible == (0..<terminal.rows).map { terminal.getLine(row: $0)?.translateToString() })
+        #expect(scrollbar.knobProportion == freshProportion)
+        #expect(scrollbar.doubleValue == view.scrollPosition)
+        #expect(scrollbar.isEnabled == view.canScroll)
+    }
+
+    @Test(arguments: [false, true])
+    func eraseDisplayKeepsHistoryUntilExplicitClear(coalesce: Bool) throws {
+        let view = TerminalView(frame: CGRect(x: 0, y: 0, width: 600, height: 200))
+        view.coalesceOutputCallbacks = coalesce
+        let terminal = view.getTerminal()
+        let scrollbar = try scroller(view)
+        let freshProportion = view.scrollThumbsize
+        let output = String(repeating: "row\r\n", count: 90)
+        view.feed(text: output)
+        let count = terminal.buffer.lines.count
+        #expect(count > terminal.rows)
+        view.feed(text: "\u{1b}[2J")
+        #expect(terminal.buffer.lines.count == count)
+        #expect(scrollbar.knobProportion == view.scrollThumbsize)
+
+        view.scroll(toPosition: 0.5)
+        let delegate = ScrollbarDelegate()
+        view.terminalDelegate = delegate
+        view.feed(text: "\u{1b}[3J\u{1b}[2J\u{1b}[H")
+        #expect(scrollbar.knobProportion == freshProportion)
+        #expect(scrollbar.doubleValue == view.scrollPosition)
+        #expect(delegate.scrollEvents == 1)
+        view.feed(text: "hello")
+        view.feed(text: "\u{1b}[3J")
+        #expect(delegate.scrollEvents == 1)
+        view.feed(text: output)
+        #expect(terminal.buffer.yDisp == terminal.buffer.yBase)
+        #expect(scrollbar.knobProportion == view.scrollThumbsize)
+    }
+
     @Test func optInOutputCallbacksCoalesceWithoutChangingRepliesOrUserScrolling() throws {
         let view = CoalescingObserverView(frame:CGRect(x:0,y:0,width:600,height:200))
         let delegate = ScrollbarDelegate()

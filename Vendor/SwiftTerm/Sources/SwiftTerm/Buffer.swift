@@ -34,7 +34,17 @@ public final class Buffer {
     
     // this keeps incrementing even as we run out of space in _lines and trim out
     // old lines.
-    var linesTop: Int 
+    var linesTop: Int
+
+    // Snapshots share row identities with the live screen. Clearing a reusable
+    // alternate buffer starts a new screen even when its row numbers repeat.
+    final class ScreenIdentity {}
+    private(set) var screenIdentity: ScreenIdentity
+    struct RowOrigin {
+        let screen: ScreenIdentity
+        let linesTop: Int
+    }
+    var rowOrigin: RowOrigin { RowOrigin(screen: screenIdentity, linesTop: linesTop) }
     
     /// This is the index into the `lines` array that corresponds to the top row of displayed
     /// content in the terminal when the scroll is zero.   So the terminal contents that the application
@@ -288,6 +298,7 @@ public final class Buffer {
     }
 
     init(cols: Int, rows: Int, tabStopWidth: Int, scrollback: Int?, snapshotOf source: Buffer?, detached: Bool) {
+        screenIdentity = source?.screenIdentity ?? ScreenIdentity()
         self.hasScrollback = scrollback != nil
         _yDisp = 0
         xDisp = 0
@@ -371,6 +382,7 @@ public final class Buffer {
 
     public func clear ()
     {
+        screenIdentity = ScreenIdentity()
         yDisp = 0
         yBase = 0
         xBase = 0
@@ -570,7 +582,7 @@ public final class Buffer {
                     linesTop += amountToTrim
                     yBase = max(yBase - amountToTrim, 0)
                     yDisp = max(yDisp - amountToTrim, 0)
-                    savedY = max(savedY - amountToTrim, 0)
+                    // savedY is relative to the screen, which hasn't moved.
                 }
                 lines.maxLength = newMaxLength
             }

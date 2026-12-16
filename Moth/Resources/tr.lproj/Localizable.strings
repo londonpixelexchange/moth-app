@@ -1186,3 +1186,7 @@
 "Scrolling and Unicode output use less processing time, and session recovery uses less memory." = "Kaydırma ve Unicode çıktısı daha az işlem süresi, oturum kurtarma ise daha az bellek kullanır.";
 "Desktop notifications now work in background tabs and in panes hidden behind a maximised pane. Clicking a notification opens the sending pane." = "Masaüstü bildirimleri artık arka plandaki sekmelerde ve büyütülmüş bir bölmenin arkasında gizli kalan bölmelerde çalışıyor. Bildirimi tıkladığınızda gönderen bölme açılır.";
 "Bell in background tab" = "Arka plandaki sekmede zil";
+"The window border now follows the window edges as you resize it." = "Pencereyi yeniden boyutlandırdığınızda çerçeve artık gecikmeden pencereyi takip ediyor.";
+"Clearing scrollback now resets the scrollbar immediately." = "Geri kaydırma geçmişi temizlendiğinde kaydırma çubuğu hemen sıfırlanır.";
+"Changing the scrollback limit no longer moves selections to unrelated text." = "Geri kaydırma geçmişi sınırını değiştirmek artık seçimi başka bir metne taşımıyor.";
+"Saved scrollback preserves emoji and spacing." = "Kaydedilen geri kaydırma geçmişinde emojiler ve boşluklar korunur.";

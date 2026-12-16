@@ -1186,3 +1186,7 @@
 "Scrolling and Unicode output use less processing time, and session recovery uses less memory." = "Scrollen en Unicode-uitvoer kosten minder verwerkingstijd en sessieherstel gebruikt minder geheugen.";
 "Desktop notifications now work in background tabs and in panes hidden behind a maximised pane. Clicking a notification opens the sending pane." = "Bureaubladmeldingen werken nu op achtergrondtabbladen en in panelen die verborgen zijn achter een gemaximaliseerd paneel. Klik op een melding om het paneel te openen dat de melding heeft verstuurd.";
 "Bell in background tab" = "Bel op achtergrondtabblad";
+"The window border now follows the window edges as you resize it." = "De vensterrand beweegt nu zonder vertraging mee als je het venster groter of kleiner maakt.";
+"Clearing scrollback now resets the scrollbar immediately." = "De schuifbalk wordt meteen teruggezet als je de scrolgeschiedenis wist.";
+"Changing the scrollback limit no longer moves selections to unrelated text." = "Als je de limiet voor de scrolgeschiedenis wijzigt, verschuift de selectie niet meer naar andere tekst.";
+"Saved scrollback preserves emoji and spacing." = "Emoji en spaties blijven behouden in de opgeslagen scrolgeschiedenis.";

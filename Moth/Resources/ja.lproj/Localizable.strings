@@ -1186,3 +1186,7 @@
 "Scrolling and Unicode output use less processing time, and session recovery uses less memory." = "スクロールと Unicode テキストの出力にかかる処理時間が短くなり、セッションの復元に必要なメモリも減りました。";
 "Desktop notifications now work in background tabs and in panes hidden behind a maximised pane. Clicking a notification opens the sending pane." = "バックグラウンドのタブや、最大化したペインの背後に隠れたペインからもデスクトップ通知が届くようになりました。通知をクリックすると、送信元のペインが開きます。";
 "Bell in background tab" = "バックグラウンドのタブでベルが鳴りました";
+"The window border now follows the window edges as you resize it." = "ウインドウのサイズを変更すると、枠が遅れずに追従するようになりました。";
+"Clearing scrollback now resets the scrollbar immediately." = "スクロールバックを消去すると、スクロールバーがすぐにリセットされます。";
+"Changing the scrollback limit no longer moves selections to unrelated text." = "スクロールバックの上限を変更しても、選択範囲が別のテキストに移動しなくなりました。";
+"Saved scrollback preserves emoji and spacing." = "スクロールバックを保存するときに絵文字と空白が保持されます。";

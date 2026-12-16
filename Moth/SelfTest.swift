@@ -1164,6 +1164,10 @@ enum SelfTest {
             return
         }
         if CommandLine.arguments.contains("--manual-review") {
+            if CommandLine.arguments.contains("--panes-only") {
+                app.openSavedLayout(SavedWindowLayout(name:"Six panes", tabs:[sixPaneTab(left:0.366, middle:0.41)], activeTab:0, width:1360, height:714))
+                return
+            }
             app.active?.newTab(nil)
             return
         }
@@ -3278,7 +3282,192 @@ enum SelfTest {
         } catch { print("Maximisation checks:",error);checks["maximiseLayoutChecksComplete"]=false }
         ws.stop();window.close()
     }
+    private static func sixPaneTab(left: Double = 0.25, middle fraction: Double = 0.595) -> SavedTab {
+        let pair = SavedSplit.split(vertical:false, fraction:0.5, first:.pane, second:.pane)
+        let middle = SavedSplit.split(vertical:true, fraction:fraction, first:.pane, second:.pane)
+        let lower = SavedSplit.split(vertical:false, fraction:0.5, first:middle, second:.pane)
+        let right = SavedSplit.split(vertical:false, fraction:1.0/3, first:.pane, second:lower)
+        let layout = SavedSplit.split(vertical:true, fraction:left, first:pair, second:right)
+        return SavedTab(root:layout, activePane:4)
+    }
+
+    private static func splitDividerChecks(into checks: inout [String:Bool]) {
+        // Simulate a constraint update re-entering the same split from
+        // setPosition. Limit the probe to one re-entry even on a regression.
+        final class ReentrantSplit: TerminalSplitView {
+            var probing = false
+            var adjustments = 0
+            var requestedPosition: CGFloat?
+            override func setPosition(_ position: CGFloat, ofDividerAt index: Int) {
+                requestedPosition = position
+                if probing {
+                    adjustments += 1
+                    if adjustments == 1 {
+                        resizeSubviews(withOldSize:NSSize(width:bounds.width + 1,height:bounds.height))
+                    }
+                }
+                super.setPosition(position,ofDividerAt:index)
+            }
+        }
+        let probe = ReentrantSplit(frame:NSRect(x:0,y:0,width:600,height:300))
+        probe.isVertical = true
+        for _ in 0..<2 { probe.addArrangedSubview(NSView(frame:NSRect(x:0,y:0,width:290,height:300))) }
+        probe.adjustSubviews()
+        probe.probing = true
+        probe.resizeSubviews(withOldSize:NSSize(width:590,height:300))
+        let firstPass = probe.adjustments
+        probe.resizeSubviews(withOldSize:NSSize(width:610,height:300))
+        checks["splitResizeRejectsReentryAndResumes"] = firstPass == 1 && probe.adjustments == 2
+
+        // Inspect the request itself, before AppKit can correct an invalid target.
+        probe.probing = false
+        probe.requestedPosition = nil
+        probe.resizeSubviews(withOldSize:NSSize(width:1200,height:300))
+        checks["resizeClampsDividerBeforeLayout"] = probe.requestedPosition == 200
+
+        let ws = Workspace(config:Configuration(), startProcesses:false, saved:sixPaneTab())
+        let window = NSWindow(contentRect:NSRect(x:0,y:0,width:1200,height:720), styleMask:[.borderless], backing:.buffered, defer:false)
+        window.isReleasedWhenClosed = false
+        defer { ws.stop(); window.close() }
+        ws.root.wantsLayer = true
+        window.contentView = ws.root
+        window.orderFront(nil)
+        ws.root.layoutSubtreeIfNeeded()
+        ws.applyRestoredGeometry()
+        func checkDividers(_ view: NSView) -> Int {
+            guard let split = view as? TerminalSplitView else { return 0 }
+            let children = split.arrangedSubviews
+            guard children.count == 2 else { return -1 }
+            let a = children[0].frame, b = children[1].frame
+            let gap = split.isVertical
+                ? CGRect(x:a.maxX, y:0, width:b.minX-a.maxX, height:split.bounds.height)
+                : CGRect(x:0, y:a.maxY, width:split.bounds.width, height:b.minY-a.maxY)
+            let stale = split.isVertical
+                ? gap.offsetBy(dx:-a.width/2, dy:0)
+                : gap.offsetBy(dx:0, dy:-a.height/2)
+            // Sample the actual gap and the middle of a pane after a stale draw request.
+            func alpha(at point: NSPoint) -> CGFloat {
+                guard let image = NSBitmapImageRep(bitmapDataPlanes:nil, pixelsWide:2, pixelsHigh:2,
+                    bitsPerSample:8, samplesPerPixel:4, hasAlpha:true,
+                    isPlanar:false, colorSpaceName:.deviceRGB, bytesPerRow:0, bitsPerPixel:0),
+                    let context = NSGraphicsContext(bitmapImageRep:image) else { return -1 }
+                NSGraphicsContext.saveGraphicsState()
+                defer { NSGraphicsContext.restoreGraphicsState() }
+                NSGraphicsContext.current = context
+                let cg = context.cgContext
+                cg.clear(CGRect(x:0,y:0,width:2,height:2))
+                cg.scaleBy(x:2,y:2)
+                cg.translateBy(x:0.5-point.x,y:0.5-point.y)
+                split.drawDivider(in:stale)
+                return image.colorAt(x:0,y:0)?.alphaComponent ?? -1
+            }
+            let line = alpha(at:NSPoint(x:gap.midX,y:gap.midY))
+            let inside = alpha(at:NSPoint(x:stale.midX,y:stale.midY))
+            guard line > 0, inside == 0 else {
+                print("Unexpected divider coverage",gap,line,inside)
+                return -1
+            }
+            return 1 + checkDividers(children[0]) + checkDividers(children[1])
+        }
+        var valid = true
+        var cursorsAligned = true, intact = true
+        let prompt = "01234567890123456789012$ "
+        for pane in ws.panes {
+            pane.terminal.feed(text:String(repeating:"row\r\n",count:50)+prompt)
+        }
+        let steps = Array(0...12) + Array((0..<12).reversed())
+        let sizes = [NSSize(width:1296,height:740),NSSize(width:1230,height:726)]
+            + steps.map { NSSize(width:1127+$0,height:697+$0) }
+            + [NSSize(width:1230,height:540)]
+        func checkLayout() {
+            ws.root.layoutSubtreeIfNeeded()
+            // Check before drawing or subsequent shell output can correct the caret.
+            for pane in ws.panes {
+                let view = pane.terminal, frame = view.caretFrame
+                let cursor = view.getTerminal().getCursorLocation()
+                if cursor.x != prompt.count || !view.getTerminal().exportPlainText().contains(prompt.dropLast()) {
+                    if intact { print("Shortened prompt",cursor.x,view.getTerminal().cols,view.frame.size) }
+                    intact = false
+                }
+                let expected = NSPoint(x:CGFloat(cursor.x)*frame.width,
+                                       y:view.frame.height-CGFloat(cursor.y+1)*frame.height)
+                if frame.origin != expected {
+                    if cursorsAligned { print("Caret after resize",frame.origin,"expected",expected) }
+                    cursorsAligned = false
+                }
+            }
+            window.displayIfNeeded()
+            CATransaction.flush()
+            if checkDividers(ws.root.subviews[0]) != 5 { valid = false }
+        }
+        for size in sizes {
+            window.setContentSize(size)
+            checkLayout()
+        }
+        checks["splitResizePreservesPrompt"] = intact
+        // Drag the horizontal divider below two side-by-side terminals.
+        if let root = ws.root.subviews.first as? TerminalSplitView,
+           let right = root.arrangedSubviews.last as? TerminalSplitView,
+           let lower = right.arrangedSubviews.last as? TerminalSplitView,
+           let middle = lower.arrangedSubviews.first as? TerminalSplitView {
+            let original = middle.frame.height
+            let widths = middle.arrangedSubviews.map { $0.frame.width }
+            var moved = false
+            for delta in steps + [40, 20, 0, -40, -20, 0] {
+                lower.setPosition(original + CGFloat(delta), ofDividerAt:0)
+                checkLayout()
+                if abs(middle.frame.height-original) > 1 { moved = true }
+                if middle.arrangedSubviews.map({ $0.frame.width }) != widths { intact = false }
+            }
+            checks["horizontalDividerPreservesNestedPromptsAndWidths"] = moved && intact
+
+            // Moving the outer divider changes both nested grids in the same pass.
+            window.setContentSize(NSSize(width:1360,height:660))
+            ws.root.layoutSubtreeIfNeeded()
+            middle.setPosition(middle.bounds.width * 0.41, ofDividerAt:0)
+            let panes = middle.arrangedSubviews.compactMap { $0 as? Pane }
+            let initialColumns = panes.map { $0.terminal.getTerminal().cols }
+            var resizedBoth = false
+            for offset in steps + [60, 100, 30, -20, 0] {
+                root.setPosition(500 + CGFloat(offset), ofDividerAt:0)
+                checkLayout()
+                if panes.count == 2 && zip(panes,initialColumns).allSatisfy({ $0.0.terminal.getTerminal().cols != $0.1 }) {
+                    resizedBoth = true
+                }
+            }
+            checks["verticalDividerPreservesNestedPrompts"] = resizedBoth && intact
+            // Exercise uneven splits near their minimum sizes, then expand again.
+            func fraction(_ split: TerminalSplitView) -> CGFloat {
+                split.arrangedSubviews[0].frame.width / (split.bounds.width - split.dividerThickness)
+            }
+            let outerRatio = fraction(root), innerRatio = fraction(middle)
+            var stable = true
+            for width in [1600, 1200, 1360, 1580, 1150, 1360] {
+                window.setContentSize(NSSize(width:width, height:660))
+                ws.root.layoutSubtreeIfNeeded()
+                if abs(fraction(root)-outerRatio) > 0.015 || abs(fraction(middle)-innerRatio) > 0.015 {
+                    print("Split ratios",outerRatio,innerRatio,fraction(root),fraction(middle))
+                    stable = false
+                }
+            }
+            checks["nestedSplitResizePreservesProportions"] = stable
+            for width in [610, 611, 610, 680, 700, 1250, 675, 640, 1360] {
+                window.setContentSize(NSSize(width:width,height:460))
+                ws.root.layoutSubtreeIfNeeded()
+                root.setPosition(CGFloat(width)*0.48,ofDividerAt:0)
+                ws.root.layoutSubtreeIfNeeded()
+            }
+            checks["nestedSplitResizeRecoversFromMinimum"] = middle.bounds.width > 600
+        } else {
+            checks["horizontalDividerPreservesNestedPromptsAndWidths"] = false
+            checks["verticalDividerPreservesNestedPrompts"] = false
+        }
+        checks["dividersStayBetweenPanes"] = valid
+        checks["splitCursorsTrackResizedGrid"] = cursorsAligned
+    }
+
     static func splitGeometryChecks(into checks: inout [String:Bool]) {
+        splitDividerChecks(into: &checks)
         var proportions = true,alignment = true,coverage = true
         for secondVertical in [true,false] { for closing in 0..<3 {
             let ws = Workspace(config:Configuration(),startProcesses:false)
@@ -5218,13 +5407,15 @@ private enum UpdateAndPromptChecks {
     static func run(_ app: App) {
         var checks: [String:Bool] = [:]
         let key = Data((1...32).map(UInt8.init)).base64EncodedString()
-        let secureInfo: [String:Any] = ["SUFeedURL":"https://getmoth.dev/updates/appcast.xml","SUPublicEDKey":key,"SUVerifyUpdateBeforeExtraction":true,"SURequireSignedFeed":true]
+        let secureInfo: [String:Any] = ["SUFeedURL":"https://getmoth.dev/updates/appcast.xml","SUPublicEDKey":key,"SUVerifyUpdateBeforeExtraction":true,"SURequireSignedFeed":true,"SUAllowsPackageUpdates":false]
         checks["signedUpdaterConfigurationIsAccepted"] = SparkleUpdateInstaller.validConfiguration(secureInfo)
+        checks["builtUpdaterConfigurationIsAccepted"] = SparkleUpdateInstaller.validConfiguration(Bundle.main.infoDictionary ?? [:])
+        checks["packageUpdatesMustBeExplicitlyDisabled"] = !SparkleUpdateInstaller.validConfiguration(secureInfo.filter { $0.key != "SUAllowsPackageUpdates" })
         checks["unsafeUpdaterConfigurationsAreRejected"] = [
             ["SUFeedURL":"http://getmoth.dev/updates/appcast.xml"],
             ["SUFeedURL":"https://elsewhere.example/appcast.xml"],
             ["SUPublicEDKey":""],["SUPublicEDKey":Data(repeating:0,count:32).base64EncodedString()],
-            ["SUVerifyUpdateBeforeExtraction":false],["SURequireSignedFeed":false]
+            ["SUVerifyUpdateBeforeExtraction":false],["SURequireSignedFeed":false],["SUAllowsPackageUpdates":true]
         ].allSatisfy { changes in var info = secureInfo; info.merge(changes) { _,new in new }; return !SparkleUpdateInstaller.validConfiguration(info) }
         checks["automaticInstallationDefaultsOff"] = Bundle.main.object(forInfoDictionaryKey:"SUAutomaticallyUpdate") as? Bool == false
         checks["updateSystemProfilingDefaultsOff"] = Bundle.main.object(forInfoDictionaryKey:"SUEnableSystemProfiling") as? Bool == false
@@ -5667,6 +5858,12 @@ private final class ResizeWindowChecks {
         guard index < scenarios.count,let host = app.active else { finish();return }
         let (name,history,selected,animated) = scenarios[index]
         var config = Configuration();config.background.style = animated ? "flow":"solid";config.cursor.animation = "noblink"
+        config.window.showBorder = true
+        if animated {
+            config.window.borderPaint.type = "linear"
+            config.window.borderPaint.colors = ["AA3344", "5566DD"]
+            config.window.borderWidth = 2
+        }
         app.config = config;app.applyAppearance()
         let terminal = host.workspace.active.terminal
         terminal.selectNone();terminal.getTerminal().resetFromHost()
@@ -5674,6 +5871,7 @@ private final class ResizeWindowChecks {
         if history > 0 { terminal.feed(text:(0..<history).map { "resize row \($0) history text abcdefghijklmnopqrstuvwxyz\r\n" }.joined()) }
         if selected,let match = terminal.getTerminal().find("resize row 2999").matches.first { _ = terminal.revealSearchMatch(match) }
         var samples: [Double] = []
+        var borderTracksWindow = true
         func step(_ count: Int) {
             guard !self.finished else { return }
             let start = ProcessInfo.processInfo.systemUptime
@@ -5681,11 +5879,23 @@ private final class ResizeWindowChecks {
             host.window?.setContentSize(NSSize(width:820+offset*12,height:600+count%9*3))
             host.content.layoutSubtreeIfNeeded();terminal.needsDisplay = true;host.content.displayIfNeeded();CATransaction.flush()
             if count >= 6 { samples.append((ProcessInfo.processInfo.systemUptime-start)*1000) }
+            let border = host.content.borderPaintLayer
+            if let mask = border.mask {
+                let moving = [border, mask].contains { layer in
+                    layer.animation(forKey: "bounds") != nil || layer.animation(forKey: "position") != nil
+                }
+                if moving || border.isHidden || border.frame != host.content.bounds || mask.frame != border.bounds {
+                    borderTracksWindow = false
+                }
+            } else {
+                borderTracksWindow = false
+            }
             if count < 65 { DispatchQueue.main.asyncAfter(deadline:.now()+0.01) { step(count+1) };return }
             let ordered = samples.sorted(),total = samples.reduce(0,+)
             let values: [String:Any] = ["scenario":name,"samples":samples.count,"meanMilliseconds":total/Double(samples.count),"medianMilliseconds":ordered[ordered.count/2],"p95Milliseconds":ordered[Int(Double(ordered.count-1)*0.95)],"maximumMilliseconds":ordered.last!]
             self.measurements.append(values);print("WINDOW_RESIZE_BENCH",values)
             let core = terminal.getTerminal()
+            self.checks["resizeBorderTracksWindow_"+name] = borderTracksWindow
             self.checks["resizeFinalDimensions_"+name] = host.workspace.active.dimensions.stringValue == "\(core.cols) × \(core.rows)" && host.status.stringValue.contains("\(core.cols) × \(core.rows)")
             if selected { self.checks["resizeKeepsSelection"] = terminal.getSelection() == "resize row 2999" }
             DispatchQueue.main.asyncAfter(deadline:.now()+0.1) { self.scenario(index+1) }

@@ -310,7 +310,9 @@ final class SparkleUpdateInstaller: NSObject, MothUpdateInstalling, SPUUpdaterDe
         guard let feed = info["SUFeedURL"] as? String,URL(string:feed) == feedURL,
               let key = info["SUPublicEDKey"] as? String,let bytes = Data(base64Encoded:key),bytes.count == 32,
               bytes.contains(where: { $0 != 0 }) else { return false }
-        return (info["SUVerifyUpdateBeforeExtraction"] as? Bool) == true && (info["SURequireSignedFeed"] as? Bool) == true
+        return (info["SUVerifyUpdateBeforeExtraction"] as? Bool) == true
+            && (info["SURequireSignedFeed"] as? Bool) == true
+            && (info["SUAllowsPackageUpdates"] as? Bool) == false
     }
     var onStateChange: (()->Void)?
     private(set) var status = ""

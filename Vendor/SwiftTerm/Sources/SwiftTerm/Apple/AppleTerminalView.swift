@@ -378,6 +378,9 @@ extension TerminalView {
         
         if terminal == nil {
             terminal = Terminal(delegate: self, options: terminalOptions)
+            terminal.rowsChangedOutsideFeed = { [weak self] origin in
+                self?.restoreSelection(after: origin)
+            }
             terminal.protocolGlyphSystemCoverage = { [weak self] code in
                 guard let self,let scalar = UnicodeScalar(code) else { return false }
                 let text = String(scalar),units = Array(text.utf16)
@@ -2006,7 +2009,7 @@ extension TerminalView {
         }
     }
     
-    func updateCursorPosition()
+    func updateCursorPosition(animate: Bool = true)
     {
         guard let caretView else { return }
         //let lineOrigin = CGPoint(x: 0, y: frame.height - (cellDimension.height * (CGFloat(terminal.buffer.y - terminal.buffer.yDisp + 1))))
@@ -2035,7 +2038,9 @@ extension TerminalView {
         let visualColumn = bidiLayout(line:buffer.lines[vy],cols:buffer.cols)?.visual(buffer.x) ?? buffer.x
         let origin = CGPoint(x:lineOrigin.x + cellDimension.width * doublePosition * CGFloat(visualColumn),y:lineOrigin.y)
         #if os(macOS)
-        if springCursor, caretView.frame.origin != origin, let layer = caretView.layer {
+        let allowMotion = animate && !inLiveResize
+        if springCursor && !allowMotion { caretView.layer?.removeAnimation(forKey:"motion") }
+        if springCursor, allowMotion, caretView.frame.origin != origin, let layer = caretView.layer {
             let start = layer.presentation()?.position ?? layer.position
             caretView.frame.origin = origin
             if caretView.superview != nil,window?.isVisible == true,!NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
@@ -2265,21 +2270,27 @@ extension TerminalView {
         scrollTo (row: newPosition)
     }
       
-    func feedPrepare() -> SelectionService.OutputState
+    func feedPrepare() -> Buffer.RowOrigin
     {
-        let state = selection.captureOutputState()
+        let state = terminal.displayBuffer.rowOrigin
         search.invalidate()
         startDisplayUpdates()
         return state
     }
     
-    func feedFinish (_ state: SelectionService.OutputState, bulkOutput: Bool = false)
-    {
+    private func restoreSelection(after state: Buffer.RowOrigin) {
         selection.restoreOutputState(state)
         #if os(macOS)
-        if terminalEffect != nil { scheduleEffectDecay() }
         adjustSelectionDragAnchor(rowOffset: state.linesTop-terminal.displayBuffer.linesTop,
-                                  bufferChanged: state.buffer !== selection.outputSelectionBuffer)
+                                  bufferChanged: state.screen !== terminal.displayBuffer.screenIdentity)
+        #endif
+    }
+
+    func feedFinish (_ state: Buffer.RowOrigin, bulkOutput: Bool = false)
+    {
+        restoreSelection(after: state)
+        #if os(macOS)
+        if terminalEffect != nil { scheduleEffectDecay() }
         #endif
         suspendDisplayUpdates ()
         queuePendingDisplay(bulkOutput:bulkOutput)
