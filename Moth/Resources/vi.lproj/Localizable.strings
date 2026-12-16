@@ -22,6 +22,7 @@
 "A saved tab can contain up to nine panes." = "Một tab đã lưu có thể chứa tối đa chín khung.";
 "A subtle accompaniment to your typing." = "Âm thanh nhẹ nhàng theo từng nhịp gõ phím.";
 "A theme supplies starting colours. Font, cursor and background settings can be customised in this window. Choosing a theme resets custom theme colours." = "Chủ đề cung cấp các màu ban đầu. Bạn có thể tùy chỉnh cài đặt phông chữ, con trỏ và nền trong cửa sổ này. Việc chọn chủ đề sẽ đặt lại các màu chủ đề tùy chỉnh.";
+"Advance" = "Bước tiến";
 "ANSI colours must contain 16 six-digit colours (normal 0–7, then bright 8–15), or [] for defaults." = "Màu ANSI phải gồm 16 mã màu sáu chữ số (màu thường 0–7, sau đó là màu sáng 8–15) hoặc [] để dùng các giá trị mặc định.";
 "ANSI faint colour" = "Màu mờ ANSI";
 "ANSI palette" = "Bảng màu ANSI";
@@ -72,6 +73,7 @@
 "Apply typography to {0}?" = "Áp dụng kiểu chữ cho {0}?";
 "Arpeggiating" = "Rải hợp âm";
 "Ascending" = "Đi lên";
+"Ascent / descent" = "Phần trên / dưới";
 "Atlas" = "Atlas";
 "Audio could not start: {0}" = "Không thể bắt đầu phát âm thanh: {0}";
 "Audio renderer did not produce samples." = "Trình kết xuất âm thanh không tạo được mẫu âm thanh.";
@@ -94,6 +96,7 @@
 "Baseline  {0} pt from bottom" = "Đường cơ sở  cách đáy {0} điểm";
 "Baseline movement is limited by the available vertical space. Increase vertical padding for more travel." = "Khoảng trống theo chiều dọc giới hạn phạm vi di chuyển của đường cơ sở. Tăng khoảng đệm dọc để di chuyển được xa hơn.";
 "Baseline offset (pt)" = "Độ lệch đường cơ sở (điểm)";
+"Baseline" = "Đường cơ sở";
 "Batched terminal input, compact cell storage, reusable scrollback rows and bounded text-rendering caches." = "Xử lý đầu vào terminal theo lô, lưu trữ ô gọn hơn, tái sử dụng các hàng lịch sử cuộn và giới hạn kích cỡ bộ nhớ đệm kết xuất văn bản.";
 "Bell" = "Chuông";
 "Bell mode: off, visual, sound, or both. Style: border, flash, or window-border; intensity 0–1; thickness 1–12 points. Use a macOS sound name, a bundled Moth sound, or an absolute audio file path, volume 0–1, duration 0.08–1 seconds, and an optional six-digit colour." = "Chế độ chuông: off, visual, sound hoặc both. Kiểu: border, flash hoặc window-border. Cường độ 0–1, độ dày 1–12 điểm. Dùng tên âm thanh macOS, âm thanh đi kèm Moth hoặc đường dẫn tuyệt đối đến tệp âm thanh, âm lượng 0–1, thời lượng 0.08–1 giây và mã màu sáu chữ số nếu muốn.";
@@ -126,6 +129,9 @@
 "Build identifiers show the source commit." = "Mã định danh bản dựng hiển thị commit nguồn.";
 "Build {0}" = "Bản dựng {0}";
 "Bundled fonts" = "Phông chữ đi kèm";
+"Cell" = "Ô";
+"Composed" = "Dạng tổ hợp";
+"Copy text" = "Sao chép văn bản";
 "CPU draw" = "Thời gian vẽ CPU";
 "CSI entry" = "Bắt đầu CSI";
 "CSI ignore" = "Bỏ qua CSI";
@@ -306,6 +312,7 @@
 "DCS parameters" = "Tham số DCS";
 "DCS passthrough" = "Chuyển tiếp DCS";
 "DCS · Device control string" = "DCS · Chuỗi điều khiển thiết bị";
+"Decomposed" = "Dạng phân tách";
 "Decrease Font Size" = "Giảm kích cỡ phông chữ";
 "Default" = "Mặc định";
 "Default profile" = "Hồ sơ mặc định";
@@ -410,6 +417,7 @@
 "Faint" = "Mờ";
 "Faint Italic" = "Nghiêng mờ";
 "Fallback fonts" = "Phông chữ dự phòng";
+"Fallback" = "Phông chữ dự phòng";
 "Faster command output processing, including coloured text, multilingual text and full-screen editor updates." = "Xử lý đầu ra lệnh nhanh hơn, bao gồm văn bản có màu, văn bản đa ngôn ngữ và các lần cập nhật trình soạn thảo toàn màn hình.";
 "Faster plain, ANSI-coloured and Unicode output through batched parsing, compact scrollback storage and fewer allocations." = "Đầu ra văn bản thuần túy, màu ANSI và Unicode nhanh hơn nhờ phân tích cú pháp theo lô, lưu lịch sử cuộn gọn hơn và giảm số lần cấp phát bộ nhớ.";
 "Faster rendering of truecolor block animations, with bounded colour caches during long sessions." = "Kết xuất hoạt ảnh khối màu thực nhanh hơn và giới hạn kích cỡ bộ nhớ đệm màu trong các phiên dài.";
@@ -452,6 +460,7 @@
 "Glass opacity" = "Độ đục của kính";
 "Glass style" = "Kiểu kính";
 "Global shortcut" = "Phím tắt toàn hệ thống";
+"Glyph Inspector shows the original Unicode sequence and lets you copy its NFC and NFD forms." = "Trình kiểm tra hình tự hiển thị chuỗi Unicode gốc và cho phép sao chép dạng NFC và NFD.";
 "Glyph Inspector" = "Trình kiểm tra hình dạng ký tự";
 "Glyph hits" = "Lượt khớp hình dạng ký tự";
 "Go to Start" = "Về đầu";
@@ -475,6 +484,7 @@
 "Horizontal cell padding (pt)" = "Khoảng đệm ngang của ô (điểm)";
 "Hyperlink" = "Siêu liên kết";
 "Improved" = "Đã cải tiến";
+"In cell" = "Trong ô";
 "In-app installation is available in signed releases. This build opens downloads in your browser." = "Các bản phát hành đã ký hỗ trợ cài đặt trong ứng dụng. Bản dựng này mở trang tải về trong trình duyệt của bạn.";
 "Include window chrome" = "Bao gồm giao diện cửa sổ";
 "Includes the entire recording and all raw output, even hidden text and secrets. Trimming and masking do not apply." = "Bao gồm toàn bộ bản ghi và tất cả đầu ra thô, kể cả văn bản ẩn và thông tin bí mật. Thao tác cắt và che không có hiệu lực.";
@@ -485,6 +495,7 @@
 "Index" = "Chỉ mục";
 "Ink  x %.2f  y %.2f  w %.2f  h %.2f" = "Mực  x %.2f  y %.2f  rộng %.2f  cao %.2f";
 "Ink / paper  " = "Mực / giấy  ";
+"Ink" = "Mực";
 "Inline bitmap images use display-scaled dimensions when fitting the terminal width, preventing oversized images on Retina displays." = "Hình ảnh bitmap nội dòng sử dụng kích thước theo tỷ lệ màn hình khi được điều chỉnh cho vừa với chiều rộng terminal, giúp tránh hiển thị hình ảnh quá lớn trên màn hình Retina.";
 "Input goes to every live pane in this tab. Turn off Shell → Broadcast Input to Tab to stop." = "Đầu vào được gửi đến mọi khung đang chạy trong tab này. Tắt Shell → Phát đầu vào tới toàn bộ tab để dừng.";
 "Input is still being sent to this session. Try detaching again shortly." = "Đầu vào vẫn đang được gửi đến phiên này. Hãy thử tách lại sau giây lát.";
@@ -597,6 +608,7 @@
 "Minimize" = "Thu nhỏ";
 "Minor improvements and bug fixes." = "Một số cải tiến nhỏ và bản sửa lỗi.";
 "Mode" = "Điệu thức";
+"More details" = "Thêm chi tiết";
 "More efficient Metal snapshots and text preparation, with output scheduling matched to the display refresh rate." = "Chụp ảnh nhanh Metal và chuẩn bị văn bản hiệu quả hơn, với việc lập lịch đầu ra khớp với tốc độ làm mới màn hình.";
 "More efficient screen updates avoid redundant work within a batch while preserving terminal contents, scrollback and command replies." = "Cập nhật màn hình hiệu quả hơn giúp tránh xử lý trùng lặp trong cùng một lô mà vẫn giữ nguyên nội dung terminal, lịch sử cuộn và phản hồi lệnh.";
 "Moth could not lock its session recovery folder." = "Moth không thể khóa thư mục khôi phục phiên.";

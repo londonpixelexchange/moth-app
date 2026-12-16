@@ -22,6 +22,7 @@
 "A saved tab can contain up to nine panes." = "Et gemt faneblad kan indeholde op til ni ruder.";
 "A subtle accompaniment to your typing." = "Diskrete lyde, mens du skriver.";
 "A theme supplies starting colours. Font, cursor and background settings can be customised in this window. Choosing a theme resets custom theme colours." = "Temaet giver dig et sæt startfarver. Du kan tilpasse skrift, markør og baggrund i dette vindue. Når du vælger et tema, nulstilles dine egne temafarver.";
+"Advance" = "Fremrykning";
 "ANSI colours must contain 16 six-digit colours (normal 0–7, then bright 8–15), or [] for defaults." = "Angiv 16 sekscifrede ANSI-farver (normale 0–7, derefter lyse 8–15) eller [] for standardfarverne.";
 "ANSI faint colour" = "Nedtonet ANSI-farve";
 "ANSI palette" = "ANSI-palet";
@@ -72,6 +73,7 @@
 "Apply typography to {0}?" = "Anvend typografi på “{0}”?";
 "Arpeggiating" = "Arpeggio";
 "Ascending" = "Stigende";
+"Ascent / descent" = "Over- / underlængde";
 "Atlas" = "Atlas";
 "Audio could not start: {0}" = "Lyden kunne ikke starte: {0}";
 "Audio renderer did not produce samples." = "Lydgengivelsen producerede ingen lyddata.";
@@ -94,6 +96,7 @@
 "Baseline  {0} pt from bottom" = "Grundlinje  {0} pkt. fra bunden";
 "Baseline movement is limited by the available vertical space. Increase vertical padding for more travel." = "Grundlinjens bevægelse begrænses af den lodrette plads. Øg den lodrette margen for at flytte den længere.";
 "Baseline offset (pt)" = "Forskydning af grundlinje (pkt.)";
+"Baseline" = "Grundlinje";
 "Batched terminal input, compact cell storage, reusable scrollback rows and bounded text-rendering caches." = "Blokvis terminalinput, kompakt lagring af celler, genanvendelige rækker i historikken og størrelsesbegrænsede cacher til tekstgengivelse.";
 "Bell" = "Klokkesignal";
 "Bell mode: off, visual, sound, or both. Style: border, flash, or window-border; intensity 0–1; thickness 1–12 points. Use a macOS sound name, a bundled Moth sound, or an absolute audio file path, volume 0–1, duration 0.08–1 seconds, and an optional six-digit colour." = "Klokketilstand: off, visual, sound eller both. Stil: border, flash eller window-border. Styrke 0–1 og tykkelse 1–12 punkter. Brug navnet på en macOS-lyd, en medfølgende Moth-lyd eller en absolut sti til en lydfil, lydstyrke 0–1, varighed 0.08–1 sekund og eventuelt en sekscifret farve.";
@@ -126,6 +129,9 @@
 "Build identifiers show the source commit." = "Build-id’er viser den anvendte commit.";
 "Build {0}" = "Build {0}";
 "Bundled fonts" = "Medfølgende skrifter";
+"Cell" = "Celle";
+"Composed" = "Sammensat";
+"Copy text" = "Kopiér tekst";
 "CPU draw" = "CPU-tegning";
 "CSI entry" = "CSI-start";
 "CSI ignore" = "Ignorer CSI";
@@ -306,6 +312,7 @@
 "DCS parameters" = "DCS-parametre";
 "DCS passthrough" = "DCS-videresendelse";
 "DCS · Device control string" = "DCS · Enhedskontrolstreng";
+"Decomposed" = "Opdelt";
 "Decrease Font Size" = "Formindsk skriftstørrelse";
 "Default" = "Standard";
 "Default profile" = "Standardprofil";
@@ -410,6 +417,7 @@
 "Faint" = "Svag";
 "Faint Italic" = "Svag kursiv";
 "Fallback fonts" = "Reserveskrifter";
+"Fallback" = "Reserveskrift";
 "Faster command output processing, including coloured text, multilingual text and full-screen editor updates." = "Hurtigere behandling af kommandooutput, herunder farvet tekst, flersproget tekst og opdateringer i redigeringsprogrammer i fuld skærm.";
 "Faster plain, ANSI-coloured and Unicode output through batched parsing, compact scrollback storage and fewer allocations." = "Hurtigere behandling af ren tekst, ANSI-farver og Unicode takket være blokvis fortolkning, kompakt lagring af tidligere output og færre hukommelsestildelinger.";
 "Faster rendering of truecolor block animations, with bounded colour caches during long sessions." = "Hurtigere gengivelse af blokanimationer i 24-bit farver med størrelsesbegrænsede farvecacher i lange sessioner.";
@@ -452,6 +460,7 @@
 "Glass opacity" = "Glassets opacitet";
 "Glass style" = "Glasstil";
 "Global shortcut" = "Global genvej";
+"Glyph Inspector shows the original Unicode sequence and lets you copy its NFC and NFD forms." = "Glyfinspektøren viser den oprindelige Unicode-sekvens og lader dig kopiere NFC- og NFD-formerne.";
 "Glyph Inspector" = "Glyfinspektør";
 "Glyph hits" = "Glyftræffere";
 "Go to Start" = "Start";
@@ -475,6 +484,7 @@
 "Horizontal cell padding (pt)" = "Vandret cellemargen (pkt.)";
 "Hyperlink" = "Hyperlink";
 "Improved" = "Forbedret";
+"In cell" = "I cellen";
 "In-app installation is available in signed releases. This build opens downloads in your browser." = "I signerede udgaver kan du installere opdateringer direkte i appen. Denne udgave åbner overførsler i din browser.";
 "Include window chrome" = "Medtag vinduesramme og knapper";
 "Includes the entire recording and all raw output, even hidden text and secrets. Trimming and masking do not apply." = "Omfatter hele optagelsen og alt råt output, også skjult tekst og fortrolige oplysninger. Beskæring og maskering har ingen virkning.";
@@ -485,6 +495,7 @@
 "Index" = "Indeks";
 "Ink  x %.2f  y %.2f  w %.2f  h %.2f" = "Blæk  x %.2f  y %.2f  b %.2f  h %.2f";
 "Ink / paper  " = "Blæk / papir  ";
+"Ink" = "Blæk";
 "Inline bitmap images use display-scaled dimensions when fitting the terminal width, preventing oversized images on Retina displays." = "Indlejrede bitmapbilleder tilpasses terminalens bredde med skærmskalerede mål, så billederne ikke bliver for store på Retina-skærme.";
 "Input goes to every live pane in this tab. Turn off Shell → Broadcast Input to Tab to stop." = "Input sendes til alle aktive ruder på dette faneblad. Slå Skal → Send input til alle ruder på fanebladet fra for at stoppe.";
 "Input is still being sent to this session. Try detaching again shortly." = "Der sendes stadig input til denne session. Prøv at frakoble den igen om lidt.";
@@ -597,6 +608,7 @@
 "Minimize" = "Minimer";
 "Minor improvements and bug fixes." = "Mindre forbedringer og fejlrettelser.";
 "Mode" = "Kirketoneart";
+"More details" = "Flere oplysninger";
 "More efficient Metal snapshots and text preparation, with output scheduling matched to the display refresh rate." = "Mere effektive Metal-øjebliksbilleder og klargøring af tekst. Output planlægges efter skærmens opdateringshastighed.";
 "More efficient screen updates avoid redundant work within a batch while preserving terminal contents, scrollback and command replies." = "Mere effektive skærmopdateringer undgår dobbeltarbejde inden for samme datablok og bevarer terminalindhold, tidligere output og kommandosvar.";
 "Moth could not lock its session recovery folder." = "Moth kunne ikke låse mappen til gendannelse af sessioner.";

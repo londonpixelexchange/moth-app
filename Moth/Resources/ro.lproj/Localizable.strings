@@ -22,6 +22,7 @@
 "A saved tab can contain up to nine panes." = "O filă salvată poate conține cel mult nouă panouri.";
 "A subtle accompaniment to your typing." = "Un acompaniament discret în timp ce tastați.";
 "A theme supplies starting colours. Font, cursor and background settings can be customised in this window. Choosing a theme resets custom theme colours." = "Tema stabilește culorile inițiale. Puteți personaliza fontul, cursorul și fundalul în această fereastră. Alegerea unei teme resetează culorile personalizate ale temei.";
+"Advance" = "Avans";
 "ANSI colours must contain 16 six-digit colours (normal 0–7, then bright 8–15), or [] for defaults." = "Culorile ANSI trebuie să conțină 16 culori de câte șase cifre (normale 0–7, apoi luminoase 8–15) sau [] pentru valorile implicite.";
 "ANSI faint colour" = "Culoare ANSI estompată";
 "ANSI palette" = "Paletă ANSI";
@@ -72,6 +73,7 @@
 "Apply typography to {0}?" = "Aplicați tipografia profilului {0}?";
 "Arpeggiating" = "Arpegiu";
 "Ascending" = "Ascendent";
+"Ascent / descent" = "Ascendentă / descendentă";
 "Atlas" = "Atlas";
 "Audio could not start: {0}" = "Sunetul nu a putut porni: {0}";
 "Audio renderer did not produce samples." = "Motorul de redare audio nu a generat eșantioane.";
@@ -94,6 +96,7 @@
 "Baseline  {0} pt from bottom" = "Linie de bază  {0} pt de la marginea de jos";
 "Baseline movement is limited by the available vertical space. Increase vertical padding for more travel." = "Deplasarea liniei de bază este limitată de spațiul vertical disponibil. Măriți spațiul interior vertical pentru a permite o deplasare mai mare.";
 "Baseline offset (pt)" = "Decalajul liniei de bază (pt)";
+"Baseline" = "Linie de bază";
 "Batched terminal input, compact cell storage, reusable scrollback rows and bounded text-rendering caches." = "Date de intrare procesate în loturi, stocare compactă a celulelor, rânduri reutilizabile în istoricul de derulare și memorii cache limitate pentru randarea textului.";
 "Bell" = "Sonerie";
 "Bell mode: off, visual, sound, or both. Style: border, flash, or window-border; intensity 0–1; thickness 1–12 points. Use a macOS sound name, a bundled Moth sound, or an absolute audio file path, volume 0–1, duration 0.08–1 seconds, and an optional six-digit colour." = "Mod sonerie: off, visual, sound sau both. Stil: border, flash sau window-border. Intensitate: 0–1. Grosime: 1–12 puncte. Utilizați numele unui sunet macOS, un sunet inclus în Moth sau calea absolută a unui fișier audio, un volum de 0–1, o durată de 0.08–1 secunde și, opțional, o culoare de șase cifre.";
@@ -126,6 +129,9 @@
 "Build identifiers show the source commit." = "Identificatorii compilațiilor indică commitul sursă.";
 "Build {0}" = "Compilația {0}";
 "Bundled fonts" = "Fonturi incluse";
+"Cell" = "Celulă";
+"Composed" = "Compusă";
+"Copy text" = "Copiază textul";
 "CPU draw" = "Desenare pe CPU";
 "CSI entry" = "Intrare CSI";
 "CSI ignore" = "Ignorare CSI";
@@ -306,6 +312,7 @@
 "DCS parameters" = "Parametri DCS";
 "DCS passthrough" = "Transfer direct DCS";
 "DCS · Device control string" = "DCS · Șir de control al dispozitivului";
+"Decomposed" = "Descompusă";
 "Decrease Font Size" = "Micșorează dimensiunea fontului";
 "Default" = "Implicit";
 "Default profile" = "Profil implicit";
@@ -410,6 +417,7 @@
 "Faint" = "Estompat";
 "Faint Italic" = "Cursiv estompat";
 "Fallback fonts" = "Fonturi de rezervă";
+"Fallback" = "Font alternativ";
 "Faster command output processing, including coloured text, multilingual text and full-screen editor updates." = "Procesare mai rapidă a rezultatelor comenzilor, inclusiv a textului colorat, a textului multilingv și a actualizărilor editoarelor pe tot ecranul.";
 "Faster plain, ANSI-coloured and Unicode output through batched parsing, compact scrollback storage and fewer allocations." = "Afișare mai rapidă a textului simplu, colorat ANSI și Unicode prin analiză în loturi, stocarea compactă a istoricului de derulare și mai puține alocări de memorie.";
 "Faster rendering of truecolor block animations, with bounded colour caches during long sessions." = "Randare mai rapidă a animațiilor de blocuri în culori reale, cu memorii cache de culori limitate în sesiunile lungi.";
@@ -452,6 +460,7 @@
 "Glass opacity" = "Opacitatea sticlei";
 "Glass style" = "Stilul sticlei";
 "Global shortcut" = "Scurtătură globală";
+"Glyph Inspector shows the original Unicode sequence and lets you copy its NFC and NFD forms." = "Inspectorul de glife afișează secvența Unicode originală și permite copierea formelor NFC și NFD.";
 "Glyph Inspector" = "Inspector de glife";
 "Glyph hits" = "Potriviri ale glifelor";
 "Go to Start" = "Început";
@@ -475,6 +484,7 @@
 "Horizontal cell padding (pt)" = "Spațiul interior orizontal al celulei (pt)";
 "Hyperlink" = "Hyperlink";
 "Improved" = "Îmbunătățit";
+"In cell" = "În celulă";
 "In-app installation is available in signed releases. This build opens downloads in your browser." = "Instalarea din aplicație este disponibilă în versiunile semnate. Această compilație deschide descărcările în browser.";
 "Include window chrome" = "Include cadrul și comenzile ferestrei";
 "Includes the entire recording and all raw output, even hidden text and secrets. Trimming and masking do not apply." = "Include întreaga înregistrare și toate datele brute de ieșire, inclusiv textul ascuns și informațiile secrete. Decuparea și mascarea nu se aplică.";
@@ -485,6 +495,7 @@
 "Index" = "Index";
 "Ink  x %.2f  y %.2f  w %.2f  h %.2f" = "Cerneală  x %.2f  y %.2f  lăț. %.2f  înălț. %.2f";
 "Ink / paper  " = "Cerneală / hârtie  ";
+"Ink" = "Cerneală";
 "Inline bitmap images use display-scaled dimensions when fitting the terminal width, preventing oversized images on Retina displays." = "Imaginile bitmap încorporate folosesc dimensiuni adaptate la scara afișajului când sunt ajustate la lățimea terminalului, pentru a evita afișarea lor la dimensiuni excesive pe ecranele Retina.";
 "Input goes to every live pane in this tab. Turn off Shell → Broadcast Input to Tab to stop." = "Datele de intrare se trimit tuturor panourilor în execuție din această filă. Pentru a opri difuzarea, dezactivați Shell → Difuzează datele de intrare în toată fila.";
 "Input is still being sent to this session. Try detaching again shortly." = "Încă se trimit date către această sesiune. Încercați din nou să o detașați în scurt timp.";
@@ -597,6 +608,7 @@
 "Minimize" = "Minimizează";
 "Minor improvements and bug fixes." = "Îmbunătățiri minore și remedieri de erori.";
 "Mode" = "Mod";
+"More details" = "Mai multe detalii";
 "More efficient Metal snapshots and text preparation, with output scheduling matched to the display refresh rate." = "Capturi Metal și pregătire a textului mai eficiente, cu programarea ieșirii sincronizată cu rata de reîmprospătare a ecranului.";
 "More efficient screen updates avoid redundant work within a batch while preserving terminal contents, scrollback and command replies." = "Actualizările mai eficiente ale ecranului evită operațiile redundante în cadrul unui lot și păstrează conținutul terminalului, istoricul de derulare și răspunsurile la comenzi.";
 "Moth could not lock its session recovery folder." = "Moth nu a putut bloca dosarul de recuperare a sesiunilor.";

@@ -22,6 +22,7 @@
 "A saved tab can contain up to nine panes." = "แถบที่บันทึกไว้มีได้สูงสุดเก้าบานหน้าต่าง";
 "A subtle accompaniment to your typing." = "เสียงเบาๆ ที่คลอไปกับการพิมพ์ของคุณ";
 "A theme supplies starting colours. Font, cursor and background settings can be customised in this window. Choosing a theme resets custom theme colours." = "ธีมจะกำหนดสีเริ่มต้น คุณสามารถปรับแต่งการตั้งค่าแบบอักษร เคอร์เซอร์ และพื้นหลังได้ในหน้าต่างนี้ การเลือกธีมจะรีเซ็ตสีธีมที่กำหนดเอง";
+"Advance" = "ระยะเลื่อน";
 "ANSI colours must contain 16 six-digit colours (normal 0–7, then bright 8–15), or [] for defaults." = "สี ANSI ต้องมีรหัสสีหกหลัก 16 สี (สีปกติ 0–7 แล้วตามด้วยสีสว่าง 8–15) หรือใช้ [] สำหรับค่าเริ่มต้น";
 "ANSI faint colour" = "สีจาง ANSI";
 "ANSI palette" = "จานสี ANSI";
@@ -72,6 +73,7 @@
 "Apply typography to {0}?" = "ใช้การจัดตัวอักษรกับ {0} หรือไม่";
 "Arpeggiating" = "อาร์เปจจิโอ";
 "Ascending" = "ขาขึ้น";
+"Ascent / descent" = "ส่วนบน / ส่วนล่าง";
 "Atlas" = "แอตลาส";
 "Audio could not start: {0}" = "ไม่สามารถเริ่มเล่นเสียงได้: {0}";
 "Audio renderer did not produce samples." = "ตัวเรนเดอร์เสียงไม่ได้สร้างตัวอย่างสัญญาณ";
@@ -94,6 +96,7 @@
 "Baseline  {0} pt from bottom" = "เส้นฐาน  {0} จุดจากด้านล่าง";
 "Baseline movement is limited by the available vertical space. Increase vertical padding for more travel." = "ระยะเลื่อนเส้นฐานถูกจำกัดด้วยพื้นที่แนวตั้งที่มีอยู่ เพิ่มระยะขอบภายในแนวตั้งเพื่อให้เลื่อนได้ไกลขึ้น";
 "Baseline offset (pt)" = "ระยะเลื่อนเส้นฐาน (จุด)";
+"Baseline" = "เส้นฐาน";
 "Batched terminal input, compact cell storage, reusable scrollback rows and bounded text-rendering caches." = "ประมวลผลข้อมูลเข้าเทอร์มินัลเป็นชุด จัดเก็บเซลล์แบบกะทัดรัด ใช้แถวประวัติการเลื่อนย้อนกลับซ้ำ และจำกัดขนาดแคชการเรนเดอร์ข้อความ";
 "Bell" = "กระดิ่ง";
 "Bell mode: off, visual, sound, or both. Style: border, flash, or window-border; intensity 0–1; thickness 1–12 points. Use a macOS sound name, a bundled Moth sound, or an absolute audio file path, volume 0–1, duration 0.08–1 seconds, and an optional six-digit colour." = "โหมดกระดิ่ง: off, visual, sound หรือ both ลักษณะ: border, flash หรือ window-border ความเข้ม 0–1 ความหนา 1–12 จุด ใช้ชื่อเสียงของ macOS เสียงที่มาพร้อมกับ Moth หรือพาธเต็มของไฟล์เสียง ระดับเสียง 0–1 ระยะเวลา 0.08–1 วินาที และระบุรหัสสีหกหลักได้หากต้องการ";
@@ -126,6 +129,9 @@
 "Build identifiers show the source commit." = "ตัวระบุบิลด์จะแสดงคอมมิตต้นทาง";
 "Build {0}" = "บิลด์ {0}";
 "Bundled fonts" = "แบบอักษรที่มาพร้อมกับแอป";
+"Cell" = "เซลล์";
+"Composed" = "แบบรวม";
+"Copy text" = "คัดลอกข้อความ";
 "CPU draw" = "เวลาวาดของ CPU";
 "CSI entry" = "เริ่ม CSI";
 "CSI ignore" = "ละเว้น CSI";
@@ -306,6 +312,7 @@
 "DCS parameters" = "พารามิเตอร์ DCS";
 "DCS passthrough" = "ส่งผ่าน DCS";
 "DCS · Device control string" = "DCS · สตริงควบคุมอุปกรณ์";
+"Decomposed" = "แบบแยก";
 "Decrease Font Size" = "ลดขนาดแบบอักษร";
 "Default" = "ค่าเริ่มต้น";
 "Default profile" = "โปรไฟล์เริ่มต้น";
@@ -410,6 +417,7 @@
 "Faint" = "จาง";
 "Faint Italic" = "ตัวเอียงจาง";
 "Fallback fonts" = "แบบอักษรสำรอง";
+"Fallback" = "แบบอักษรสำรอง";
 "Faster command output processing, including coloured text, multilingual text and full-screen editor updates." = "ประมวลผลข้อมูลออกของคำสั่งได้เร็วขึ้น รวมถึงข้อความสี ข้อความหลายภาษา และการอัปเดตตัวแก้ไขแบบเต็มหน้าจอ";
 "Faster plain, ANSI-coloured and Unicode output through batched parsing, compact scrollback storage and fewer allocations." = "แสดงข้อมูลออกแบบข้อความธรรมดา สี ANSI และ Unicode ได้เร็วขึ้นด้วยการแยกวิเคราะห์เป็นชุด การจัดเก็บประวัติการเลื่อนย้อนกลับแบบกะทัดรัด และการลดจำนวนครั้งในการจัดสรรหน่วยความจำ";
 "Faster rendering of truecolor block animations, with bounded colour caches during long sessions." = "เรนเดอร์ภาพเคลื่อนไหวแบบบล็อกสีจริงได้เร็วขึ้น และจำกัดขนาดแคชสีระหว่างเซสชั่นที่ยาวนาน";
@@ -452,6 +460,7 @@
 "Glass opacity" = "ความทึบของกระจก";
 "Glass style" = "ลักษณะกระจก";
 "Global shortcut" = "คำสั่งลัดทั่วทั้งระบบ";
+"Glyph Inspector shows the original Unicode sequence and lets you copy its NFC and NFD forms." = "ตัวตรวจสอบรูปอักขระแสดงลำดับ Unicode เดิมและให้คุณคัดลอกรูปแบบ NFC และ NFD ได้";
 "Glyph Inspector" = "ตัวตรวจสอบรูปอักขระ";
 "Glyph hits" = "จำนวนครั้งที่พบรูปอักขระ";
 "Go to Start" = "ไปที่จุดเริ่มต้น";
@@ -475,6 +484,7 @@
 "Horizontal cell padding (pt)" = "ระยะขอบภายในเซลล์แนวนอน (จุด)";
 "Hyperlink" = "ไฮเปอร์ลิงก์";
 "Improved" = "สิ่งที่ปรับปรุง";
+"In cell" = "ในเซลล์";
 "In-app installation is available in signed releases. This build opens downloads in your browser." = "รุ่นที่ลงนามแล้วรองรับการติดตั้งภายในแอป บิลด์นี้จะเปิดหน้าดาวน์โหลดในเบราว์เซอร์ของคุณ";
 "Include window chrome" = "รวมส่วนติดต่อของหน้าต่าง";
 "Includes the entire recording and all raw output, even hidden text and secrets. Trimming and masking do not apply." = "รวมรายการบันทึกทั้งหมดและข้อมูลออกดิบทั้งหมด แม้แต่ข้อความที่ซ่อนอยู่และข้อมูลลับ การตัดและการปกปิดจะไม่มีผล";
@@ -485,6 +495,7 @@
 "Index" = "ดัชนี";
 "Ink  x %.2f  y %.2f  w %.2f  h %.2f" = "หมึก  x %.2f  y %.2f  กว้าง %.2f  สูง %.2f";
 "Ink / paper  " = "หมึก / กระดาษ  ";
+"Ink" = "หมึก";
 "Inline bitmap images use display-scaled dimensions when fitting the terminal width, preventing oversized images on Retina displays." = "ภาพบิตแมปแบบแทรกในบรรทัดใช้ขนาดที่ปรับตามมาตราส่วนของจอภาพเมื่อจัดให้พอดีกับความกว้างของเทอร์มินัล จึงไม่แสดงภาพใหญ่เกินไปบนจอภาพ Retina";
 "Input goes to every live pane in this tab. Turn off Shell → Broadcast Input to Tab to stop." = "ข้อมูลเข้าจะถูกส่งไปยังทุกบานหน้าต่างที่กำลังทำงานในแถบนี้ ปิด เชลล์ → กระจายข้อมูลเข้าไปยังแถบ เพื่อหยุด";
 "Input is still being sent to this session. Try detaching again shortly." = "ยังมีการส่งข้อมูลเข้าไปยังเซสชั่นนี้ โปรดลองแยกออกอีกครั้งในอีกสักครู่";
@@ -597,6 +608,7 @@
 "Minimize" = "ย่อ";
 "Minor improvements and bug fixes." = "การปรับปรุงเล็กน้อยและการแก้ไขข้อบกพร่อง";
 "Mode" = "โหมด";
+"More details" = "รายละเอียดเพิ่มเติม";
 "More efficient Metal snapshots and text preparation, with output scheduling matched to the display refresh rate." = "ภาพบันทึก Metal และการเตรียมข้อความมีประสิทธิภาพมากขึ้น โดยกำหนดเวลาส่งข้อมูลออกให้ตรงกับอัตรารีเฟรชของจอภาพ";
 "More efficient screen updates avoid redundant work within a batch while preserving terminal contents, scrollback and command replies." = "การอัปเดตหน้าจอที่มีประสิทธิภาพมากขึ้นช่วยหลีกเลี่ยงการทำงานซ้ำในชุดข้อมูลเดียวกัน โดยคงเนื้อหาเทอร์มินัล ประวัติการเลื่อนย้อนกลับ และการตอบกลับคำสั่งไว้";
 "Moth could not lock its session recovery folder." = "Moth ไม่สามารถล็อคโฟลเดอร์กู้คืนเซสชั่นได้";

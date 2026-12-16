@@ -22,6 +22,7 @@
 "A saved tab can contain up to nine panes." = "Uložený panel může obsahovat nejvýše devět podoken.";
 "A subtle accompaniment to your typing." = "Jemný zvukový doprovod při psaní.";
 "A theme supplies starting colours. Font, cursor and background settings can be customised in this window. Choosing a theme resets custom theme colours." = "Motiv určuje výchozí barvy. V tomto okně můžete upravit písmo, kurzor a pozadí. Výběrem motivu zrušíte vlastní úpravy jeho barev.";
+"Advance" = "Posun";
 "ANSI colours must contain 16 six-digit colours (normal 0–7, then bright 8–15), or [] for defaults." = "Zadejte 16 šestimístných kódů barev ANSI (nejprve normální 0–7, poté jasné 8–15) nebo [] pro výchozí barvy.";
 "ANSI faint colour" = "Tlumená barva ANSI";
 "ANSI palette" = "Paleta ANSI";
@@ -72,6 +73,7 @@
 "Apply typography to {0}?" = "Použít nastavení písma na „{0}“?";
 "Arpeggiating" = "Arpeggio";
 "Ascending" = "Vzestupně";
+"Ascent / descent" = "Horní / dolní dotah";
 "Atlas" = "Atlas";
 "Audio could not start: {0}" = "Nepodařilo se spustit zvuk: {0}";
 "Audio renderer did not produce samples." = "Zvukový modul nevytvořil žádné vzorky.";
@@ -94,6 +96,7 @@
 "Baseline  {0} pt from bottom" = "Účaří  {0} b. odspodu";
 "Baseline movement is limited by the available vertical space. Increase vertical padding for more travel." = "Posun účaří je omezen dostupným svislým prostorem. Větší posun umožníte zvětšením svislého odsazení.";
 "Baseline offset (pt)" = "Posun účaří (b.)";
+"Baseline" = "Účaří";
 "Batched terminal input, compact cell storage, reusable scrollback rows and bounded text-rendering caches." = "Dávkové zpracování vstupu terminálu, kompaktní ukládání buněk, opakované využívání řádků historie výstupu a omezená velikost mezipamětí pro vykreslování textu.";
 "Bell" = "Zvonek";
 "Bell mode: off, visual, sound, or both. Style: border, flash, or window-border; intensity 0–1; thickness 1–12 points. Use a macOS sound name, a bundled Moth sound, or an absolute audio file path, volume 0–1, duration 0.08–1 seconds, and an optional six-digit colour." = "Režim zvonku: off, visual, sound nebo both. Styl: border, flash nebo window-border. Intenzita 0–1, tloušťka 1–12 bodů. Použijte název zvuku macOS, přibalený zvuk aplikace Moth nebo absolutní cestu ke zvukovému souboru, hlasitost 0–1, délku 0.08–1 sekundy a případně šestimístný kód barvy.";
@@ -126,6 +129,9 @@
 "Build identifiers show the source commit." = "Identifikátory sestavení uvádějí zdrojový commit.";
 "Build {0}" = "Sestavení {0}";
 "Bundled fonts" = "Přibalená písma";
+"Cell" = "Buňka";
+"Composed" = "Složený tvar";
+"Copy text" = "Kopírovat text";
 "CPU draw" = "Kreslení CPU";
 "CSI entry" = "Začátek CSI";
 "CSI ignore" = "Ignorování CSI";
@@ -306,6 +312,7 @@
 "DCS parameters" = "Parametry DCS";
 "DCS passthrough" = "Průchozí režim DCS";
 "DCS · Device control string" = "DCS · Řídicí řetězec zařízení";
+"Decomposed" = "Rozložený tvar";
 "Decrease Font Size" = "Zmenšit písmo";
 "Default" = "Výchozí";
 "Default profile" = "Výchozí profil";
@@ -410,6 +417,7 @@
 "Faint" = "Tlumené";
 "Faint Italic" = "Tlumená kurzíva";
 "Fallback fonts" = "Náhradní písma";
+"Fallback" = "Náhradní písmo";
 "Faster command output processing, including coloured text, multilingual text and full-screen editor updates." = "Rychlejší zpracování výstupu příkazů včetně barevného a vícejazyčného textu a aktualizací editorů v režimu celé obrazovky.";
 "Faster plain, ANSI-coloured and Unicode output through batched parsing, compact scrollback storage and fewer allocations." = "Rychlejší výstup prostého textu, textu s barvami ANSI a textu Unicode díky dávkové analýze, kompaktnímu ukládání historie výstupu a menšímu počtu alokací.";
 "Faster rendering of truecolor block animations, with bounded colour caches during long sessions." = "Rychlejší vykreslování animací bloků v plných barvách a omezená velikost mezipamětí barev při dlouhých relacích.";
@@ -452,6 +460,7 @@
 "Glass opacity" = "Krytí skla";
 "Glass style" = "Styl skla";
 "Global shortcut" = "Globální klávesová zkratka";
+"Glyph Inspector shows the original Unicode sequence and lets you copy its NFC and NFD forms." = "Inspektor glyfů zobrazuje původní posloupnost Unicode a umožňuje zkopírovat její tvary NFC a NFD.";
 "Glyph Inspector" = "Inspektor glyfů";
 "Glyph hits" = "Shody glyfů";
 "Go to Start" = "Začátek";
@@ -475,6 +484,7 @@
 "Horizontal cell padding (pt)" = "Vodorovné odsazení buněk (b.)";
 "Hyperlink" = "Hypertextový odkaz";
 "Improved" = "Vylepšení";
+"In cell" = "V buňce";
 "In-app installation is available in signed releases. This build opens downloads in your browser." = "Instalace přímo v aplikaci je dostupná u podepsaných verzí. Toto sestavení otevře stránku pro stažení v prohlížeči.";
 "Include window chrome" = "Zahrnout rám a ovládací prvky okna";
 "Includes the entire recording and all raw output, even hidden text and secrets. Trimming and masking do not apply." = "Zahrnuje celý záznam a veškerý nezpracovaný výstup včetně skrytého textu a tajných údajů. Oříznutí ani maskování se neuplatní.";
@@ -485,6 +495,7 @@
 "Index" = "Index";
 "Ink  x %.2f  y %.2f  w %.2f  h %.2f" = "Inkoust  x %.2f  y %.2f  š %.2f  v %.2f";
 "Ink / paper  " = "Inkoust / papír  ";
+"Ink" = "Kresba";
 "Inline bitmap images use display-scaled dimensions when fitting the terminal width, preventing oversized images on Retina displays." = "Vložené bitmapové obrázky se šířce terminálu přizpůsobují podle měřítka displeje, takže na Retina displejích už nejsou příliš velké.";
 "Input goes to every live pane in this tab. Turn off Shell → Broadcast Input to Tab to stop." = "Vstup se odesílá do všech běžících podoken tohoto panelu. Odesílání zastavíte vypnutím volby Shell → Posílat vstup do všech podoken panelu.";
 "Input is still being sent to this session. Try detaching again shortly." = "Do této relace se stále odesílá vstup. Zkuste ji za chvíli odpojit znovu.";
@@ -597,6 +608,7 @@
 "Minimize" = "Minimalizovat";
 "Minor improvements and bug fixes." = "Drobná vylepšení a opravy chyb.";
 "Mode" = "Modus";
+"More details" = "Další podrobnosti";
 "More efficient Metal snapshots and text preparation, with output scheduling matched to the display refresh rate." = "Efektivnější pořizování snímků Metal a příprava textu. Časování výstupu se řídí obnovovací frekvencí displeje.";
 "More efficient screen updates avoid redundant work within a batch while preserving terminal contents, scrollback and command replies." = "Při aktualizaci obrazovky už v rámci jedné dávky nedochází ke zbytečné práci. Obsah terminálu, historie výstupu i odpovědi na příkazy zůstávají zachovány.";
 "Moth could not lock its session recovery folder." = "Aplikaci Moth se nepodařilo uzamknout složku pro obnovení relací.";

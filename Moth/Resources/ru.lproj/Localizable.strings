@@ -22,6 +22,7 @@
 "A saved tab can contain up to nine panes." = "Сохранённая вкладка может содержать до девяти панелей.";
 "A subtle accompaniment to your typing." = "Ненавязчивый звук при наборе текста.";
 "A theme supplies starting colours. Font, cursor and background settings can be customised in this window. Choosing a theme resets custom theme colours." = "Тема задаёт исходные цвета. В этом окне можно настроить шрифт, курсор и фон. При выборе темы изменения её цветов сбрасываются.";
+"Advance" = "Шаг";
 "ANSI colours must contain 16 six-digit colours (normal 0–7, then bright 8–15), or [] for defaults." = "Укажите 16 шестизначных кодов цветов ANSI (обычные 0–7, затем яркие 8–15) или [] для стандартных цветов.";
 "ANSI faint colour" = "Приглушённый цвет ANSI";
 "ANSI palette" = "Палитра ANSI";
@@ -72,6 +73,7 @@
 "Apply typography to {0}?" = "Применить настройки типографики к {0}?";
 "Arpeggiating" = "Арпеджио";
 "Ascending" = "По возрастанию";
+"Ascent / descent" = "Верхний / нижний вынос";
 "Atlas" = "Атлас";
 "Audio could not start: {0}" = "Не удалось запустить аудиосистему: {0}";
 "Audio renderer did not produce samples." = "Средство обработки звука не создало аудиосэмплов.";
@@ -94,6 +96,7 @@
 "Baseline  {0} pt from bottom" = "Базовая линия  {0} пт от нижнего края";
 "Baseline movement is limited by the available vertical space. Increase vertical padding for more travel." = "Смещение базовой линии ограничено свободным местом по вертикали. Увеличьте вертикальный отступ для большего смещения.";
 "Baseline offset (pt)" = "Смещение базовой линии (пт)";
+"Baseline" = "Базовая линия";
 "Batched terminal input, compact cell storage, reusable scrollback rows and bounded text-rendering caches." = "Пакетная обработка ввода терминала, компактное хранение ячеек, повторное использование строк истории прокрутки и ограничение размера кэшей отрисовки текста.";
 "Bell" = "Звонок";
 "Bell mode: off, visual, sound, or both. Style: border, flash, or window-border; intensity 0–1; thickness 1–12 points. Use a macOS sound name, a bundled Moth sound, or an absolute audio file path, volume 0–1, duration 0.08–1 seconds, and an optional six-digit colour." = "Режим звонка: off, visual, sound или both. Стиль: border, flash или window-border. Интенсивность 0–1, толщина 1–12 пунктов. Укажите имя звука macOS, встроенный звук Moth или абсолютный путь к аудиофайлу, громкость 0–1, длительность 0.08–1 секунды и при желании шестизначный код цвета.";
@@ -126,6 +129,9 @@
 "Build identifiers show the source commit." = "Идентификаторы сборок указывают исходный коммит.";
 "Build {0}" = "Сборка {0}";
 "Bundled fonts" = "Встроенные шрифты";
+"Cell" = "Ячейка";
+"Composed" = "Составная";
+"Copy text" = "Копировать текст";
 "CPU draw" = "Отрисовка на ЦП";
 "CSI entry" = "Начало CSI";
 "CSI ignore" = "Игнорирование CSI";
@@ -306,6 +312,7 @@
 "DCS parameters" = "Параметры DCS";
 "DCS passthrough" = "Сквозная передача DCS";
 "DCS · Device control string" = "DCS · Строка управления устройством";
+"Decomposed" = "Разложенная";
 "Decrease Font Size" = "Уменьшить размер шрифта";
 "Default" = "По умолчанию";
 "Default profile" = "Профиль по умолчанию";
@@ -410,6 +417,7 @@
 "Faint" = "Приглушённый";
 "Faint Italic" = "Приглушённый курсив";
 "Fallback fonts" = "Запасные шрифты";
+"Fallback" = "Запасной шрифт";
 "Faster command output processing, including coloured text, multilingual text and full-screen editor updates." = "Ускорена обработка вывода команд, включая цветной и многоязычный текст и обновления полноэкранных редакторов.";
 "Faster plain, ANSI-coloured and Unicode output through batched parsing, compact scrollback storage and fewer allocations." = "Пакетный анализ, компактное хранение истории прокрутки и сокращение числа операций выделения памяти ускорили вывод обычного текста, текста с цветами ANSI и Unicode.";
 "Faster rendering of truecolor block animations, with bounded colour caches during long sessions." = "Ускорена отрисовка полноцветной блочной анимации. Размер кэшей цветов в длительных сеансах ограничен.";
@@ -452,6 +460,7 @@
 "Glass opacity" = "Непрозрачность стекла";
 "Glass style" = "Стиль стекла";
 "Global shortcut" = "Глобальное сочетание клавиш";
+"Glyph Inspector shows the original Unicode sequence and lets you copy its NFC and NFD forms." = "Инспектор глифов показывает исходную последовательность Unicode и позволяет копировать её формы NFC и NFD.";
 "Glyph Inspector" = "Инспектор глифов";
 "Glyph hits" = "Попадания в кэш глифов";
 "Go to Start" = "Начало";
@@ -475,6 +484,7 @@
 "Horizontal cell padding (pt)" = "Горизонтальный отступ ячейки (пт)";
 "Hyperlink" = "Гиперссылка";
 "Improved" = "Улучшено";
+"In cell" = "В ячейке";
 "In-app installation is available in signed releases. This build opens downloads in your browser." = "Установка из приложения доступна в подписанных выпусках. В этой сборке загрузки открываются в браузере.";
 "Include window chrome" = "Включить оформление окна";
 "Includes the entire recording and all raw output, even hidden text and secrets. Trimming and masking do not apply." = "Включает всю запись и весь необработанный вывод, даже скрытый текст и секретные данные. Обрезка и маскирование не применяются.";
@@ -485,6 +495,7 @@
 "Index" = "Индекс";
 "Ink  x %.2f  y %.2f  w %.2f  h %.2f" = "Рисунок  x %.2f  y %.2f  шир. %.2f  выс. %.2f";
 "Ink / paper  " = "Чернила / бумага  ";
+"Ink" = "Контур";
 "Inline bitmap images use display-scaled dimensions when fitting the terminal width, preventing oversized images on Retina displays." = "При подгонке встроенных растровых изображений по ширине терминала учитывается масштаб экрана, поэтому на мониторах Retina изображения не выглядят слишком большими.";
 "Input goes to every live pane in this tab. Turn off Shell → Broadcast Input to Tab to stop." = "Ввод отправляется на все работающие панели этой вкладки. Чтобы остановить трансляцию, выключите «Оболочка» → «Транслировать ввод на вкладку».";
 "Input is still being sent to this session. Try detaching again shortly." = "В этот сеанс ещё отправляются данные. Повторите попытку отсоединения чуть позже.";
@@ -597,6 +608,7 @@
 "Minimize" = "Свернуть";
 "Minor improvements and bug fixes." = "Небольшие улучшения и исправления ошибок.";
 "Mode" = "Режим";
+"More details" = "Подробнее";
 "More efficient Metal snapshots and text preparation, with output scheduling matched to the display refresh rate." = "Оптимизированы снимки Metal и подготовка текста. Вывод синхронизирован с частотой обновления экрана.";
 "More efficient screen updates avoid redundant work within a batch while preserving terminal contents, scrollback and command replies." = "При обновлении экрана устранена повторная обработка внутри пакета. Содержимое терминала, история прокрутки и ответы на команды сохраняются.";
 "Moth could not lock its session recovery folder." = "Moth не удалось заблокировать папку восстановления сеансов.";

@@ -22,6 +22,7 @@
 "A saved tab can contain up to nine panes." = "A saved tab can contain up to nine panes.";
 "A subtle accompaniment to your typing." = "A subtle accompaniment to your typing.";
 "A theme supplies starting colours. Font, cursor and background settings can be customised in this window. Choosing a theme resets custom theme colours." = "A theme supplies starting colors. Font, cursor and background settings can be customized in this window. Choosing a theme resets custom theme colors.";
+"Advance" = "Advance";
 "ANSI colours must contain 16 six-digit colours (normal 0–7, then bright 8–15), or [] for defaults." = "ANSI colors must contain 16 six-digit colors (normal 0–7, then bright 8–15), or [] for defaults.";
 "ANSI faint colour" = "ANSI faint color";
 "ANSI palette" = "ANSI palette";
@@ -72,6 +73,7 @@
 "Apply typography to {0}?" = "Apply typography to {0}?";
 "Arpeggiating" = "Arpeggiating";
 "Ascending" = "Ascending";
+"Ascent / descent" = "Ascent / descent";
 "Atlas" = "Atlas";
 "Audio could not start: {0}" = "Audio could not start: {0}";
 "Audio renderer did not produce samples." = "Audio renderer did not produce samples.";
@@ -94,6 +96,7 @@
 "Baseline  {0} pt from bottom" = "Baseline  {0} pt from bottom";
 "Baseline movement is limited by the available vertical space. Increase vertical padding for more travel." = "Baseline movement is limited by the available vertical space. Increase vertical padding for more travel.";
 "Baseline offset (pt)" = "Baseline offset (pt)";
+"Baseline" = "Baseline";
 "Batched terminal input, compact cell storage, reusable scrollback rows and bounded text-rendering caches." = "Batched terminal input, compact cell storage, reusable scrollback rows and bounded text-rendering caches.";
 "Bell" = "Bell";
 "Bell mode: off, visual, sound, or both. Style: border, flash, or window-border; intensity 0–1; thickness 1–12 points. Use a macOS sound name, a bundled Moth sound, or an absolute audio file path, volume 0–1, duration 0.08–1 seconds, and an optional six-digit colour." = "Bell mode: off, visual, sound, or both. Style: border, flash, or window-border; intensity 0–1; thickness 1–12 points. Use a macOS sound name, a bundled Moth sound, or an absolute audio file path, volume 0–1, duration 0.08–1 seconds, and an optional six-digit color.";
@@ -126,6 +129,9 @@
 "Build identifiers show the source commit." = "Build identifiers show the source commit.";
 "Build {0}" = "Build {0}";
 "Bundled fonts" = "Bundled fonts";
+"Cell" = "Cell";
+"Composed" = "Composed";
+"Copy text" = "Copy text";
 "CPU draw" = "CPU draw";
 "CSI entry" = "CSI entry";
 "CSI ignore" = "CSI ignore";
@@ -306,6 +312,7 @@
 "DCS parameters" = "DCS parameters";
 "DCS passthrough" = "DCS passthrough";
 "DCS · Device control string" = "DCS · Device control string";
+"Decomposed" = "Decomposed";
 "Decrease Font Size" = "Decrease Font Size";
 "Default" = "Default";
 "Default profile" = "Default profile";
@@ -410,6 +417,7 @@
 "Faint" = "Faint";
 "Faint Italic" = "Faint Italic";
 "Fallback fonts" = "Fallback fonts";
+"Fallback" = "Fallback";
 "Faster command output processing, including coloured text, multilingual text and full-screen editor updates." = "Faster command output processing, including colored text, multilingual text and full-screen editor updates.";
 "Faster plain, ANSI-coloured and Unicode output through batched parsing, compact scrollback storage and fewer allocations." = "Faster plain, ANSI-colored and Unicode output through batched parsing, compact scrollback storage and fewer allocations.";
 "Faster rendering of truecolor block animations, with bounded colour caches during long sessions." = "Faster rendering of truecolor block animations, with bounded color caches during long sessions.";
@@ -452,6 +460,7 @@
 "Glass opacity" = "Glass opacity";
 "Glass style" = "Glass style";
 "Global shortcut" = "Global shortcut";
+"Glyph Inspector shows the original Unicode sequence and lets you copy its NFC and NFD forms." = "Glyph Inspector shows the original Unicode sequence and lets you copy its NFC and NFD forms.";
 "Glyph Inspector" = "Glyph Inspector";
 "Glyph hits" = "Glyph hits";
 "Go to Start" = "Start";
@@ -475,6 +484,7 @@
 "Horizontal cell padding (pt)" = "Horizontal cell padding (pt)";
 "Hyperlink" = "Hyperlink";
 "Improved" = "Improved";
+"In cell" = "In cell";
 "In-app installation is available in signed releases. This build opens downloads in your browser." = "In-app installation is available in signed releases. This build opens downloads in your browser.";
 "Include window chrome" = "Include window chrome";
 "Includes the entire recording and all raw output, even hidden text and secrets. Trimming and masking do not apply." = "Includes the entire recording and all raw output, even hidden text and secrets. Trimming and masking do not apply.";
@@ -485,6 +495,7 @@
 "Index" = "Index";
 "Ink  x %.2f  y %.2f  w %.2f  h %.2f" = "Ink  x %.2f  y %.2f  w %.2f  h %.2f";
 "Ink / paper  " = "Ink / paper  ";
+"Ink" = "Ink";
 "Inline bitmap images use display-scaled dimensions when fitting the terminal width, preventing oversized images on Retina displays." = "Inline bitmap images use display-scaled dimensions when fitting the terminal width, preventing oversized images on Retina displays.";
 "Input goes to every live pane in this tab. Turn off Shell → Broadcast Input to Tab to stop." = "Input goes to every live pane in this tab. Turn off Shell → Broadcast Input to Tab to stop.";
 "Input is still being sent to this session. Try detaching again shortly." = "Input is still being sent to this session. Try detaching again shortly.";
@@ -597,6 +608,7 @@
 "Minimize" = "Minimize";
 "Minor improvements and bug fixes." = "Minor improvements and bug fixes.";
 "Mode" = "Mode";
+"More details" = "More details";
 "More efficient Metal snapshots and text preparation, with output scheduling matched to the display refresh rate." = "More efficient Metal snapshots and text preparation, with output scheduling matched to the display refresh rate.";
 "More efficient screen updates avoid redundant work within a batch while preserving terminal contents, scrollback and command replies." = "More efficient screen updates avoid redundant work within a batch while preserving terminal contents, scrollback and command replies.";
 "Moth could not lock its session recovery folder." = "Moth could not lock its session recovery folder.";

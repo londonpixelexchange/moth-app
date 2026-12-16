@@ -22,6 +22,7 @@
 "A saved tab can contain up to nine panes." = "Una pestanya desada pot contenir fins a nou taulers.";
 "A subtle accompaniment to your typing." = "Un acompanyament discret mentre escrius.";
 "A theme supplies starting colours. Font, cursor and background settings can be customised in this window. Choosing a theme resets custom theme colours." = "El tema proporciona els colors inicials. En aquesta finestra pots personalitzar el tipus de lletra, el cursor i el fons. En triar un tema, es restableixen els colors personalitzats del tema.";
+"Advance" = "Avanç";
 "ANSI colours must contain 16 six-digit colours (normal 0–7, then bright 8–15), or [] for defaults." = "Els colors ANSI han d’incloure 16 colors de sis dígits (normals 0–7 i després brillants 8–15) o [] per als valors per omissió.";
 "ANSI faint colour" = "Color atenuat ANSI";
 "ANSI palette" = "Paleta ANSI";
@@ -72,6 +73,7 @@
 "Apply typography to {0}?" = "Vols aplicar la tipografia a {0}?";
 "Arpeggiating" = "En arpegi";
 "Ascending" = "Ascendent";
+"Ascent / descent" = "Ascendent / descendent";
 "Atlas" = "Atles";
 "Audio could not start: {0}" = "No s’ha pogut iniciar l’àudio: {0}";
 "Audio renderer did not produce samples." = "El motor d’àudio no ha generat mostres.";
@@ -94,6 +96,7 @@
 "Baseline  {0} pt from bottom" = "Línia de base  {0} pt des de la part inferior";
 "Baseline movement is limited by the available vertical space. Increase vertical padding for more travel." = "L’espai vertical disponible limita el moviment de la línia de base. Augmenta el marge interior vertical per ampliar el recorregut.";
 "Baseline offset (pt)" = "Desplaçament de la línia de base (pt)";
+"Baseline" = "Línia de base";
 "Batched terminal input, compact cell storage, reusable scrollback rows and bounded text-rendering caches." = "Entrada del terminal per lots, emmagatzematge compacte de cel·les, files reutilitzables de l’historial de desplaçament i memòries cau de renderització de text de mida limitada.";
 "Bell" = "Timbre";
 "Bell mode: off, visual, sound, or both. Style: border, flash, or window-border; intensity 0–1; thickness 1–12 points. Use a macOS sound name, a bundled Moth sound, or an absolute audio file path, volume 0–1, duration 0.08–1 seconds, and an optional six-digit colour." = "Mode del timbre: off, visual, sound o both. Estil: border, flash o window-border. Intensitat: 0–1. Gruix: 1–12 punts. Fes servir el nom d’un so del macOS, un so inclòs al Moth o un camí absolut a un arxiu d’àudio, un volum de 0–1, una durada de 0.08–1 segons i, si vols, un color de sis dígits.";
@@ -126,6 +129,9 @@
 "Build identifiers show the source commit." = "Els identificadors de compilació mostren el commit d’origen.";
 "Build {0}" = "Compilació {0}";
 "Bundled fonts" = "Tipus de lletra inclosos";
+"Cell" = "Cel·la";
+"Composed" = "Composta";
+"Copy text" = "Copia el text";
 "CPU draw" = "Dibuix amb la CPU";
 "CSI entry" = "Entrada CSI";
 "CSI ignore" = "Ignora CSI";
@@ -306,6 +312,7 @@
 "DCS parameters" = "Paràmetres DCS";
 "DCS passthrough" = "Pas directe DCS";
 "DCS · Device control string" = "DCS · Cadena de control del dispositiu";
+"Decomposed" = "Descomposta";
 "Decrease Font Size" = "Redueix la mida de la lletra";
 "Default" = "Per omissió";
 "Default profile" = "Perfil per omissió";
@@ -410,6 +417,7 @@
 "Faint" = "Atenuat";
 "Faint Italic" = "Cursiva atenuada";
 "Fallback fonts" = "Tipus de lletra alternatius";
+"Fallback" = "Tipus de lletra alternatiu";
 "Faster command output processing, including coloured text, multilingual text and full-screen editor updates." = "Processament més ràpid de la sortida de les ordres, inclosos el text en color, el text multilingüe i les actualitzacions dels editors a pantalla completa.";
 "Faster plain, ANSI-coloured and Unicode output through batched parsing, compact scrollback storage and fewer allocations." = "Sortida més ràpida de text sense format, amb colors ANSI i Unicode gràcies a l’anàlisi per lots, l’emmagatzematge compacte de l’historial de desplaçament i menys assignacions de memòria.";
 "Faster rendering of truecolor block animations, with bounded colour caches during long sessions." = "Renderització més ràpida de les animacions de blocs en color real, amb memòries cau de colors limitades durant les sessions llargues.";
@@ -452,6 +460,7 @@
 "Glass opacity" = "Opacitat del vidre";
 "Glass style" = "Estil del vidre";
 "Global shortcut" = "Drecera global";
+"Glyph Inspector shows the original Unicode sequence and lets you copy its NFC and NFD forms." = "L’inspector de glifs mostra la seqüència Unicode original i permet copiar-ne les formes NFC i NFD.";
 "Glyph Inspector" = "Inspector de glifs";
 "Glyph hits" = "Encerts de glifs";
 "Go to Start" = "Inici";
@@ -475,6 +484,7 @@
 "Horizontal cell padding (pt)" = "Marge interior horitzontal de la cel·la (pt)";
 "Hyperlink" = "Hiperenllaç";
 "Improved" = "Millorat";
+"In cell" = "A la cel·la";
 "In-app installation is available in signed releases. This build opens downloads in your browser." = "La instal·lació des de l’app està disponible a les versions signades. Aquesta compilació obre les descàrregues al navegador.";
 "Include window chrome" = "Inclou el marc i els controls de la finestra";
 "Includes the entire recording and all raw output, even hidden text and secrets. Trimming and masking do not apply." = "Inclou tota la gravació i tota la sortida en brut, fins i tot el text ocult i els secrets. No s’hi apliquen ni el retall ni les màscares.";
@@ -485,6 +495,7 @@
 "Index" = "Índex";
 "Ink  x %.2f  y %.2f  w %.2f  h %.2f" = "Tinta  x %.2f  y %.2f  ampl. %.2f  alç. %.2f";
 "Ink / paper  " = "Tinta / paper  ";
+"Ink" = "Tinta";
 "Inline bitmap images use display-scaled dimensions when fitting the terminal width, preventing oversized images on Retina displays." = "En ajustar les imatges de mapa de bits incrustades a l’amplada del terminal, les dimensions s’adapten a l’escala de la pantalla per evitar que les imatges siguin massa grans a les pantalles Retina.";
 "Input goes to every live pane in this tab. Turn off Shell → Broadcast Input to Tab to stop." = "L’entrada s’envia a tots els taulers amb una sessió en curs d’aquesta pestanya. Per aturar la difusió, desactiva Intèrpret d’ordres → Difon l’entrada a tota la pestanya.";
 "Input is still being sent to this session. Try detaching again shortly." = "Encara s’estan enviant dades d’entrada a aquesta sessió. Torna a provar de desconnectar-la d’aquí a uns instants.";
@@ -597,6 +608,7 @@
 "Minimize" = "Minimitza";
 "Minor improvements and bug fixes." = "Petites millores i correccions d’errors.";
 "Mode" = "Mode";
+"More details" = "Més detalls";
 "More efficient Metal snapshots and text preparation, with output scheduling matched to the display refresh rate." = "Captures del Metal i preparació del text més eficients, amb la sortida sincronitzada amb la freqüència d’actualització de la pantalla.";
 "More efficient screen updates avoid redundant work within a batch while preserving terminal contents, scrollback and command replies." = "Les actualitzacions de pantalla més eficients eviten repetir feina dins d’un mateix lot i conserven el contingut del terminal, l’historial de desplaçament i les respostes a les ordres.";
 "Moth could not lock its session recovery folder." = "El Moth no ha pogut blocar la carpeta de recuperació de sessions.";

@@ -22,6 +22,7 @@
 "A saved tab can contain up to nine panes." = "एक सहेजे गए टैब में अधिकतम नौ पैन हो सकते हैं।";
 "A subtle accompaniment to your typing." = "आपकी टाइपिंग के साथ हल्की-सी ध्वनि।";
 "A theme supplies starting colours. Font, cursor and background settings can be customised in this window. Choosing a theme resets custom theme colours." = "थीम शुरुआती रंग तय करती है। इस विंडो में आप फ़ॉन्ट, कर्सर और बैकग्राउंड की सेटिंग्ज़ कस्टमाइज़ कर सकते हैं। थीम चुनने पर थीम के कस्टम रंग रीसेट हो जाते हैं।";
+"Advance" = "अग्रिम चौड़ाई";
 "ANSI colours must contain 16 six-digit colours (normal 0–7, then bright 8–15), or [] for defaults." = "ANSI रंगों में छह अंकों वाले 16 रंग होने चाहिए (पहले सामान्य 0–7, फिर चमकीले 8–15)। डिफ़ॉल्ट के लिए [] इस्तेमाल करें।";
 "ANSI faint colour" = "ANSI का फीका रंग";
 "ANSI palette" = "ANSI पैलेट";
@@ -72,6 +73,7 @@
 "Apply typography to {0}?" = "{0} पर टाइपोग्राफ़ी लागू करें?";
 "Arpeggiating" = "आर्पेजियो";
 "Ascending" = "आरोही";
+"Ascent / descent" = "आरोह / अवरोह";
 "Atlas" = "एटलस";
 "Audio could not start: {0}" = "ऑडियो शुरू नहीं हो सका: {0}";
 "Audio renderer did not produce samples." = "ऑडियो रेंडरर ने सैंपल नहीं बनाए।";
@@ -94,6 +96,7 @@
 "Baseline  {0} pt from bottom" = "आधार रेखा  नीचे से {0} pt";
 "Baseline movement is limited by the available vertical space. Increase vertical padding for more travel." = "आधार रेखा की गति उपलब्ध लंबवत जगह तक सीमित है। अधिक दूरी के लिए लंबवत पैडिंग बढ़ाएँ।";
 "Baseline offset (pt)" = "आधार रेखा का ऑफ़सेट (pt)";
+"Baseline" = "आधार रेखा";
 "Batched terminal input, compact cell storage, reusable scrollback rows and bounded text-rendering caches." = "समूहों में टर्मिनल इनपुट, कम जगह में सेल स्टोरेज, दोबारा इस्तेमाल योग्य स्क्रॉलबैक इतिहास की पंक्तियाँ और सीमित आकार के टेक्स्ट रेंडरिंग कैश।";
 "Bell" = "घंटी";
 "Bell mode: off, visual, sound, or both. Style: border, flash, or window-border; intensity 0–1; thickness 1–12 points. Use a macOS sound name, a bundled Moth sound, or an absolute audio file path, volume 0–1, duration 0.08–1 seconds, and an optional six-digit colour." = "घंटी का मोड: off, visual, sound या both। शैली: border, flash या window-border। तीव्रता 0–1 और मोटाई 1–12 पॉइंट। macOS ध्वनि का नाम, Moth की बिल्ट-इन ध्वनि या ऑडियो फ़ाइल का पूर्ण पथ इस्तेमाल करें। वॉल्यूम 0–1, अवधि 0.08–1 सेकंड और चाहें तो छह अंकों वाला रंग दें।";
@@ -126,6 +129,9 @@
 "Build identifiers show the source commit." = "बिल्ड पहचानकर्ता सोर्स कमिट दिखाते हैं।";
 "Build {0}" = "बिल्ड {0}";
 "Bundled fonts" = "शामिल फ़ॉन्ट";
+"Cell" = "सेल";
+"Composed" = "संयोजित";
+"Copy text" = "टेक्स्ट कॉपी करें";
 "CPU draw" = "CPU ड्रॉइंग";
 "CSI entry" = "CSI की शुरुआत";
 "CSI ignore" = "CSI अनदेखा करना";
@@ -306,6 +312,7 @@
 "DCS parameters" = "DCS पैरामीटर";
 "DCS passthrough" = "DCS पासथ्रू";
 "DCS · Device control string" = "DCS · डिवाइस नियंत्रण स्ट्रिंग";
+"Decomposed" = "विघटित";
 "Decrease Font Size" = "फ़ॉन्ट का आकार घटाएँ";
 "Default" = "डिफ़ॉल्ट";
 "Default profile" = "डिफ़ॉल्ट प्रोफ़ाइल";
@@ -410,6 +417,7 @@
 "Faint" = "फीका";
 "Faint Italic" = "फीका इटैलिक";
 "Fallback fonts" = "वैकल्पिक फ़ॉन्ट";
+"Fallback" = "वैकल्पिक फ़ॉन्ट";
 "Faster command output processing, including coloured text, multilingual text and full-screen editor updates." = "रंगीन टेक्स्ट, बहुभाषी टेक्स्ट और फ़ुल स्क्रीन एडिटर अपडेट सहित कमांड आउटपुट की तेज़ प्रोसेसिंग।";
 "Faster plain, ANSI-coloured and Unicode output through batched parsing, compact scrollback storage and fewer allocations." = "समूहों में पार्सिंग, कम जगह में स्क्रॉलबैक इतिहास का स्टोरेज और कम मेमोरी आवंटन से सादा, ANSI रंगीन और Unicode आउटपुट तेज़ हुआ है।";
 "Faster rendering of truecolor block animations, with bounded colour caches during long sessions." = "ट्रूकलर ब्लॉक ऐनिमेशन की तेज़ रेंडरिंग और लंबे सत्रों में सीमित आकार के रंग कैश।";
@@ -452,6 +460,7 @@
 "Glass opacity" = "काँच की अपारदर्शिता";
 "Glass style" = "काँच की शैली";
 "Global shortcut" = "ग्लोबल शॉर्टकट";
+"Glyph Inspector shows the original Unicode sequence and lets you copy its NFC and NFD forms." = "ग्लिफ़ इंस्पेक्टर मूल यूनिकोड अनुक्रम दिखाता है और उसके NFC और NFD रूपों को कॉपी करने देता है।";
 "Glyph Inspector" = "ग्लिफ़ इंस्पेक्टर";
 "Glyph hits" = "ग्लिफ़ हिट";
 "Go to Start" = "शुरुआत";
@@ -475,6 +484,7 @@
 "Horizontal cell padding (pt)" = "सेल की क्षैतिज पैडिंग (pt)";
 "Hyperlink" = "हाइपरलिंक";
 "Improved" = "सुधार";
+"In cell" = "सेल में";
 "In-app installation is available in signed releases. This build opens downloads in your browser." = "हस्ताक्षरित रिलीज़ में ऐप के भीतर इंस्टॉलेशन उपलब्ध है। यह बिल्ड आपके ब्राउज़र में डाउनलोड पृष्ठ खोलता है।";
 "Include window chrome" = "विंडो के इंटरफ़ेस तत्व शामिल करें";
 "Includes the entire recording and all raw output, even hidden text and secrets. Trimming and masking do not apply." = "पूरी रिकॉर्डिंग और सारा कच्चा आउटपुट शामिल है, यहाँ तक कि छिपा हुआ टेक्स्ट और गोपनीय जानकारी भी। ट्रिमिंग और मास्किंग लागू नहीं होतीं।";
@@ -485,6 +495,7 @@
 "Index" = "इंडेक्स";
 "Ink  x %.2f  y %.2f  w %.2f  h %.2f" = "स्याही  x %.2f  y %.2f  चौड़ाई %.2f  ऊँचाई %.2f";
 "Ink / paper  " = "स्याही / काग़ज़  ";
+"Ink" = "स्याही";
 "Inline bitmap images use display-scaled dimensions when fitting the terminal width, preventing oversized images on Retina displays." = "टर्मिनल की चौड़ाई में फ़िट होने के लिए इनलाइन बिटमैप इमेज डिस्प्ले के स्केल के अनुसार आयाम इस्तेमाल करती हैं। इससे Retina डिस्प्ले पर इमेज ज़रूरत से बड़ी नहीं दिखतीं।";
 "Input goes to every live pane in this tab. Turn off Shell → Broadcast Input to Tab to stop." = "इनपुट इस टैब के हर चालू पैन में जाता है। रोकने के लिए शेल → टैब में इनपुट प्रसारित करें बंद करें।";
 "Input is still being sent to this session. Try detaching again shortly." = "इस सत्र को अभी भी इनपुट भेजा जा रहा है। थोड़ी देर बाद इसे फिर से अलग करने का प्रयास करें।";
@@ -597,6 +608,7 @@
 "Minimize" = "छोटा करें";
 "Minor improvements and bug fixes." = "मामूली सुधार और बग फ़िक्स।";
 "Mode" = "मोड";
+"More details" = "अधिक विवरण";
 "More efficient Metal snapshots and text preparation, with output scheduling matched to the display refresh rate." = "Metal स्नैपशॉट और टेक्स्ट की तैयारी ज़्यादा कुशल हुई है। आउटपुट का समय डिस्प्ले की रिफ़्रेश दर के अनुसार तय होता है।";
 "More efficient screen updates avoid redundant work within a batch while preserving terminal contents, scrollback and command replies." = "स्क्रीन अपडेट अब ज़्यादा कुशल हैं। बैच के भीतर दोहराव से बचते हुए टर्मिनल का कॉन्टेंट, स्क्रॉलबैक इतिहास और कमांड के जवाब बनाए रखे जाते हैं।";
 "Moth could not lock its session recovery folder." = "Moth सत्र बहाली का अपना फ़ोल्डर लॉक नहीं कर सका।";

@@ -11,6 +11,19 @@ import Testing
 
 @Suite(.serialized)
 final class SwiftTermUnicode {
+    @Test func canonicalEquivalentsKeepTheirScalarOrder() throws {
+        let host = HeadlessTerminal(queue: SwiftTermTests.queue) { _ in }
+        let terminal = try #require(host.terminal)
+        // Exercise both the first insertion and repeated composition cache hits.
+        let samples = ["a\u{301}\u{323}", "a\u{323}\u{301}", "á\u{323}"]
+        let row = samples + samples.reversed()
+        terminal.feed(text: row.joined())
+        for (column, expected) in row.enumerated() {
+            let stored = try #require(terminal.getCharacter(col: column, row: 0))
+            #expect(stored.utf8.elementsEqual(expected.utf8))
+        }
+    }
+
     
     @Test func testCombiningCharacters() {
         let h = HeadlessTerminal (queue: SwiftTermTests.queue) { exitCode in }

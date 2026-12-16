@@ -22,6 +22,7 @@
 "A saved tab can contain up to nine panes." = "Збережена вкладка може містити до дев’яти панелей.";
 "A subtle accompaniment to your typing." = "Негучний звуковий супровід під час набору тексту.";
 "A theme supplies starting colours. Font, cursor and background settings can be customised in this window. Choosing a theme resets custom theme colours." = "Тема задає початкові кольори. У цьому вікні можна налаштувати шрифт, курсор і тло. Вибір теми скидає зміни її кольорів.";
+"Advance" = "Крок";
 "ANSI colours must contain 16 six-digit colours (normal 0–7, then bright 8–15), or [] for defaults." = "Укажіть 16 шестизначних кодів кольорів ANSI (звичайні 0–7, потім яскраві 8–15) або [] для типових кольорів.";
 "ANSI faint colour" = "Приглушений колір ANSI";
 "ANSI palette" = "Палітра ANSI";
@@ -72,6 +73,7 @@
 "Apply typography to {0}?" = "Застосувати параметри типографіки до {0}?";
 "Arpeggiating" = "Арпеджіо";
 "Ascending" = "За зростанням";
+"Ascent / descent" = "Верхній / нижній винос";
 "Atlas" = "Атлас";
 "Audio could not start: {0}" = "Не вдалося запустити аудіосистему: {0}";
 "Audio renderer did not produce samples." = "Засіб обробки звуку не створив аудіосемплів.";
@@ -94,6 +96,7 @@
 "Baseline  {0} pt from bottom" = "Базова лінія  {0} пт від нижнього краю";
 "Baseline movement is limited by the available vertical space. Increase vertical padding for more travel." = "Зсув базової лінії обмежений вільним місцем по вертикалі. Збільште вертикальний відступ для більшого зсуву.";
 "Baseline offset (pt)" = "Зсув базової лінії (пт)";
+"Baseline" = "Базова лінія";
 "Batched terminal input, compact cell storage, reusable scrollback rows and bounded text-rendering caches." = "Пакетна обробка введення термінала, компактне зберігання клітинок, повторне використання рядків історії прокручування й обмеження розміру кешів малювання тексту.";
 "Bell" = "Дзвоник";
 "Bell mode: off, visual, sound, or both. Style: border, flash, or window-border; intensity 0–1; thickness 1–12 points. Use a macOS sound name, a bundled Moth sound, or an absolute audio file path, volume 0–1, duration 0.08–1 seconds, and an optional six-digit colour." = "Режим дзвоника: off, visual, sound або both. Стиль: border, flash або window-border. Інтенсивність 0–1, товщина 1–12 пунктів. Укажіть назву звуку macOS, вбудований звук Moth або абсолютний шлях до аудіофайлу, гучність 0–1, тривалість 0.08–1 секунди й за бажанням шестизначний код кольору.";
@@ -126,6 +129,9 @@
 "Build identifiers show the source commit." = "Ідентифікатори збірок показують вихідний коміт.";
 "Build {0}" = "Збірка {0}";
 "Bundled fonts" = "Вбудовані шрифти";
+"Cell" = "Комірка";
+"Composed" = "Складена";
+"Copy text" = "Скопіювати текст";
 "CPU draw" = "Малювання на ЦП";
 "CSI entry" = "Початок CSI";
 "CSI ignore" = "Ігнорування CSI";
@@ -306,6 +312,7 @@
 "DCS parameters" = "Параметри DCS";
 "DCS passthrough" = "Наскрізне передавання DCS";
 "DCS · Device control string" = "DCS · Рядок керування пристроєм";
+"Decomposed" = "Розкладена";
 "Decrease Font Size" = "Зменшити розмір шрифту";
 "Default" = "Типовий";
 "Default profile" = "Типовий профіль";
@@ -410,6 +417,7 @@
 "Faint" = "Приглушений";
 "Faint Italic" = "Приглушений курсив";
 "Fallback fonts" = "Запасні шрифти";
+"Fallback" = "Запасний шрифт";
 "Faster command output processing, including coloured text, multilingual text and full-screen editor updates." = "Прискорено обробку виведення команд, зокрема кольорового й багатомовного тексту та оновлень повноекранних редакторів.";
 "Faster plain, ANSI-coloured and Unicode output through batched parsing, compact scrollback storage and fewer allocations." = "Пакетний аналіз, компактне зберігання історії прокручування й зменшення кількості операцій виділення пам’яті прискорили виведення звичайного тексту, тексту з кольорами ANSI й Unicode.";
 "Faster rendering of truecolor block animations, with bounded colour caches during long sessions." = "Прискорено малювання повноколірної блокової анімації. Розмір кешів кольорів у тривалих сеансах обмежено.";
@@ -452,6 +460,7 @@
 "Glass opacity" = "Непрозорість скла";
 "Glass style" = "Стиль скла";
 "Global shortcut" = "Глобальне клавіатурне скорочення";
+"Glyph Inspector shows the original Unicode sequence and lets you copy its NFC and NFD forms." = "Інспектор гліфів показує початкову послідовність Unicode та дає змогу копіювати її форми NFC і NFD.";
 "Glyph Inspector" = "Інспектор гліфів";
 "Glyph hits" = "Влучання в кеш гліфів";
 "Go to Start" = "Початок";
@@ -475,6 +484,7 @@
 "Horizontal cell padding (pt)" = "Горизонтальний відступ клітинки (пт)";
 "Hyperlink" = "Гіперпосилання";
 "Improved" = "Поліпшено";
+"In cell" = "У комірці";
 "In-app installation is available in signed releases. This build opens downloads in your browser." = "Інсталяція з програми доступна в підписаних випусках. У цій збірці завантаження відкриваються в браузері.";
 "Include window chrome" = "Додати оформлення вікна";
 "Includes the entire recording and all raw output, even hidden text and secrets. Trimming and masking do not apply." = "Містить увесь запис і все необроблене виведення, навіть прихований текст і секретні дані. Обрізання й маскування не застосовуються.";
@@ -485,6 +495,7 @@
 "Index" = "Індекс";
 "Ink  x %.2f  y %.2f  w %.2f  h %.2f" = "Чорнило  x %.2f  y %.2f  шир. %.2f  вис. %.2f";
 "Ink / paper  " = "Чорнило / папір  ";
+"Ink" = "Контур";
 "Inline bitmap images use display-scaled dimensions when fitting the terminal width, preventing oversized images on Retina displays." = "Під час припасування вбудованих растрових зображень до ширини термінала враховується масштаб екрана, тому на моніторах Retina зображення не виглядають завеликими.";
 "Input goes to every live pane in this tab. Turn off Shell → Broadcast Input to Tab to stop." = "Введення надсилається на всі активні панелі цієї вкладки. Щоб зупинити трансляцію, вимкніть «Оболонка» → «Транслювати введення на вкладку».";
 "Input is still being sent to this session. Try detaching again shortly." = "У цей сеанс іще надсилаються дані. Спробуйте від’єднати його трохи згодом.";
@@ -597,6 +608,7 @@
 "Minimize" = "Згорнути";
 "Minor improvements and bug fixes." = "Незначні поліпшення й виправлення помилок.";
 "Mode" = "Лад";
+"More details" = "Докладніше";
 "More efficient Metal snapshots and text preparation, with output scheduling matched to the display refresh rate." = "Оптимізовано знімки Metal і підготовку тексту. Виведення синхронізовано з частотою оновлення екрана.";
 "More efficient screen updates avoid redundant work within a batch while preserving terminal contents, scrollback and command replies." = "Під час оновлення екрана усунено повторну обробку в межах пакета. Вміст термінала, історія прокручування й відповіді на команди зберігаються.";
 "Moth could not lock its session recovery folder." = "Moth не вдалося заблокувати папку відновлення сеансів.";

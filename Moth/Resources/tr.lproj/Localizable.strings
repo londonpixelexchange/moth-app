@@ -22,6 +22,7 @@
 "A saved tab can contain up to nine panes." = "Kaydedilen bir sekmede en fazla dokuz bölme olabilir.";
 "A subtle accompaniment to your typing." = "Yazarken size hafifçe eşlik eden sesler.";
 "A theme supplies starting colours. Font, cursor and background settings can be customised in this window. Choosing a theme resets custom theme colours." = "Tema başlangıç renklerini belirler. Bu pencerede yazı tipi, imleç ve arka plan ayarlarını özelleştirebilirsiniz. Bir tema seçtiğinizde özel tema renkleri sıfırlanır.";
+"Advance" = "İlerleme";
 "ANSI colours must contain 16 six-digit colours (normal 0–7, then bright 8–15), or [] for defaults." = "ANSI renkleri için altı basamaklı 16 renk (önce normal 0–7, sonra parlak 8–15) veya saptanmış değerler için [] belirtin.";
 "ANSI faint colour" = "Soluk ANSI rengi";
 "ANSI palette" = "ANSI paleti";
@@ -72,6 +73,7 @@
 "Apply typography to {0}?" = "Tipografi {0} profiline uygulansın mı?";
 "Arpeggiating" = "Arpej";
 "Ascending" = "Çıkıcı";
+"Ascent / descent" = "Üst / alt uzantı";
 "Atlas" = "Atlas";
 "Audio could not start: {0}" = "Ses başlatılamadı: {0}";
 "Audio renderer did not produce samples." = "Ses işleyicisi örnek üretmedi.";
@@ -94,6 +96,7 @@
 "Baseline  {0} pt from bottom" = "Taban çizgisi  Alttan {0} pt";
 "Baseline movement is limited by the available vertical space. Increase vertical padding for more travel." = "Taban çizgisinin hareketi kullanılabilir düşey alanla sınırlıdır. Daha fazla hareket alanı için düşey iç boşluğu artırın.";
 "Baseline offset (pt)" = "Taban çizgisi kayması (pt)";
+"Baseline" = "Taban çizgisi";
 "Batched terminal input, compact cell storage, reusable scrollback rows and bounded text-rendering caches." = "Toplu terminal girdisi, hücrelerin az yer kaplayacak şekilde saklanması, yeniden kullanılabilir geri kaydırma geçmişi satırları ve boyutu sınırlı metin işleme önbellekleri.";
 "Bell" = "Zil";
 "Bell mode: off, visual, sound, or both. Style: border, flash, or window-border; intensity 0–1; thickness 1–12 points. Use a macOS sound name, a bundled Moth sound, or an absolute audio file path, volume 0–1, duration 0.08–1 seconds, and an optional six-digit colour." = "Zil modu: off, visual, sound veya both. Stil: border, flash veya window-border. Şiddet: 0–1. Kalınlık: 1–12 punto. Bir macOS ses adı, Moth ile gelen bir ses veya bir ses dosyasının mutlak yolunu kullanın. Ses yüksekliği 0–1, süre 0.08–1 saniye olmalıdır. İsterseniz altı basamaklı bir renk belirtebilirsiniz.";
@@ -126,6 +129,9 @@
 "Build identifiers show the source commit." = "Derleme tanıtıcıları kaynak commit’i gösterir.";
 "Build {0}" = "Derleme {0}";
 "Bundled fonts" = "Birlikte gelen yazı tipleri";
+"Cell" = "Hücre";
+"Composed" = "Birleşik";
+"Copy text" = "Metni kopyala";
 "CPU draw" = "CPU çizimi";
 "CSI entry" = "CSI girişi";
 "CSI ignore" = "CSI yok sayma";
@@ -306,6 +312,7 @@
 "DCS parameters" = "DCS parametreleri";
 "DCS passthrough" = "DCS doğrudan geçişi";
 "DCS · Device control string" = "DCS · Aygıt denetim dizesi";
+"Decomposed" = "Ayrıştırılmış";
 "Decrease Font Size" = "Yazı Tipi Boyutunu Küçült";
 "Default" = "Saptanmış";
 "Default profile" = "Saptanmış profil";
@@ -410,6 +417,7 @@
 "Faint" = "Soluk";
 "Faint Italic" = "Soluk İtalik";
 "Fallback fonts" = "Yedek yazı tipleri";
+"Fallback" = "Yedek yazı tipi";
 "Faster command output processing, including coloured text, multilingual text and full-screen editor updates." = "Renkli metinler, çok dilli metinler ve tam ekran düzenleyici güncellemeleri dahil olmak üzere komut çıktıları daha hızlı işlenir.";
 "Faster plain, ANSI-coloured and Unicode output through batched parsing, compact scrollback storage and fewer allocations." = "Toplu ayrıştırma, geri kaydırma geçmişinin az yer kaplayacak şekilde saklanması ve daha az bellek ayırma işlemi sayesinde düz metin, ANSI renkli metin ve Unicode çıktıları hızlandı.";
 "Faster rendering of truecolor block animations, with bounded colour caches during long sessions." = "Gerçek renkli blok canlandırmaları daha hızlı işlenir ve uzun oturumlarda renk önbelleklerinin boyutu sınırlı tutulur.";
@@ -452,6 +460,7 @@
 "Glass opacity" = "Cam opaklığı";
 "Glass style" = "Cam stili";
 "Global shortcut" = "Genel kestirme";
+"Glyph Inspector shows the original Unicode sequence and lets you copy its NFC and NFD forms." = "Glif denetçisi özgün Unicode dizisini gösterir ve NFC ile NFD biçimlerini kopyalamanızı sağlar.";
 "Glyph Inspector" = "Glif Denetçisi";
 "Glyph hits" = "Glif isabetleri";
 "Go to Start" = "Başlangıç";
@@ -475,6 +484,7 @@
 "Horizontal cell padding (pt)" = "Yatay hücre iç boşluğu (pt)";
 "Hyperlink" = "Köprü";
 "Improved" = "İyileştirildi";
+"In cell" = "Hücrede";
 "In-app installation is available in signed releases. This build opens downloads in your browser." = "Uygulama içi yükleme imzalı sürümlerde kullanılabilir. Bu derleme indirmeleri tarayıcınızda açar.";
 "Include window chrome" = "Pencere çerçevesini ve denetimlerini dahil et";
 "Includes the entire recording and all raw output, even hidden text and secrets. Trimming and masking do not apply." = "Gizli metinler ve gizli bilgiler de dahil olmak üzere kaydın ve ham çıktının tamamını içerir. Kırpma ve maskeleme uygulanmaz.";
@@ -485,6 +495,7 @@
 "Index" = "Dizin";
 "Ink  x %.2f  y %.2f  w %.2f  h %.2f" = "Mürekkep  x %.2f  y %.2f  w %.2f  h %.2f";
 "Ink / paper  " = "Mürekkep / kâğıt  ";
+"Ink" = "Mürekkep";
 "Inline bitmap images use display-scaled dimensions when fitting the terminal width, preventing oversized images on Retina displays." = "Satır içi bit eşlem görüntüleri terminalin genişliğine sığdırılırken ekran ölçeğine göre hesaplanan boyutlar kullanılır. Böylece görüntüler Retina ekranlarda gereğinden büyük görünmez.";
 "Input goes to every live pane in this tab. Turn off Shell → Broadcast Input to Tab to stop." = "Girdi bu sekmedeki çalışan tüm bölmelere gönderilir. Durdurmak için Kabuk → Girdiyi Sekmeye Yayınla seçeneğini kapatın.";
 "Input is still being sent to this session. Try detaching again shortly." = "Bu oturuma hâlâ girdi gönderiliyor. Kısa bir süre sonra yeniden ayırmayı deneyin.";
@@ -597,6 +608,7 @@
 "Minimize" = "Simge Durumuna Küçült";
 "Minor improvements and bug fixes." = "Küçük iyileştirmeler ve hata düzeltmeleri.";
 "Mode" = "Mod";
+"More details" = "Daha fazla ayrıntı";
 "More efficient Metal snapshots and text preparation, with output scheduling matched to the display refresh rate." = "Daha verimli Metal anlık görüntüleri ve metin hazırlığı. Çıktı, ekranın yenileme hızına göre zamanlanır.";
 "More efficient screen updates avoid redundant work within a batch while preserving terminal contents, scrollback and command replies." = "Daha verimli ekran güncellemeleri toplu işlemlerde gereksiz tekrarları önlerken terminal içeriğini, geri kaydırma geçmişini ve komut yanıtlarını korur.";
 "Moth could not lock its session recovery folder." = "Moth oturum kurtarma klasörünü kilitleyemedi.";
