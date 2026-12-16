@@ -97,11 +97,21 @@ animated SVG, GIF, MP4 and HTML. Diagnostic recording adds raw output inspection
 in-memory parser checkpoints.
 
 Use **View → Inspect Glyph at Cursor** or right-click a cell and choose
-**Inspect Glyph**. The inspector shows the grapheme and prepared Core Text
+**Inspect Glyph**. Select a guide below the enlarged glyph to show or hide
+it. The inspector shows the grapheme and prepared Core Text
 runs, font fallback, nominal advances, ink bounds, variation coordinates and
 configured feature overrides. Column numbers in the inspector start at 1.
-JSON uses zero-based indices. A configured feature is not evidence of a
+JSON uses zero-based indices. A configured feature alone does not confirm a
 substitution. Procedural shapes and images need separate inspection support.
+
+**In cell** marks the exact Unicode sequence stored in the terminal.
+For example, ガ can be stored as `U+30AC` (NFC) or as `U+30AB U+3099`
+(NFD). **Copy text** copies the form in that section. A dotted circle
+shows where a combining mark attaches and is omitted when copying.
+If the stored sequence differs from both forms, it appears under
+**Original**. **Copy JSON** preserves the original `grapheme`, `unicode`
+and `utf8` fields and includes both forms under `normalization`.
+
 For cursor geometry see **Settings → Cursor**. The radius is limited to
 half the shorter side. Thickness applies to the bar and underline.
 

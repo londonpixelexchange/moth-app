@@ -14,6 +14,54 @@ import Metal
 // In-process integration checks exercise the exact app binary and vendored core.
 // Run Moth.app/Contents/MacOS/Moth --self-test. Results are written to the supplied path.
 enum SelfTest {
+    private static func glyphSequenceChecks(_ app: App, into checks: inout [String:Bool]) {
+        let board = NSPasteboard.withUniqueName()
+        defer { board.releaseGlobally(); app.glyphInspector.close() }
+        let kana = "\u{30AB}\u{3099}"
+        // Both orderings are multi-scalar keys and compare equal as Characters.
+        let ordered = "a\u{323}\u{301}", reversed = "a\u{301}\u{323}"
+        for (order, samples) in [["ガ",kana,ordered,reversed], [kana,"ガ",reversed,ordered]].enumerated() {
+            let pane = Pane(config:Configuration(),start:false)
+            let view = pane.terminal
+            for sample in samples {
+                for scalar in sample.unicodeScalars { view.feed(text:String(scalar)) }
+            }
+            for (i,column) in [1,3,5,6].enumerated() {
+                let key = "glyphSequence\(order)_\(column)"
+                view.feed(text:"\u{1b}[\(column)G")
+                guard let cell = view.inspectCell() else { checks[key] = false; continue }
+                checks[key] = cell.character.utf8.elementsEqual(samples[i].utf8)
+                if column == 3 {
+                    view.feed(text:"\u{1b}[4G")
+                    checks["glyphWideSequence\(order)"] = view.inspectCell()?.character.utf8.elementsEqual(samples[i].utf8) == true
+                }
+                if samples[i].utf8.elementsEqual(kana.utf8) {
+                    checks["glyphDakutenOutline"] = ScalarPreview(scalar:"\u{3099}",fonts:cell.glyphs.map(\.font)).outline != nil
+                    app.glyphInspector.inspect(cell,features:[:])
+                    let json = try? JSONSerialization.jsonObject(with:Data(app.glyphInspector.json.utf8)) as? [String:Any]
+                    let forms = json?["normalization"] as? [String:[String:Any]]
+                    checks["glyphOriginalJSON"] = (json?["grapheme"] as? String)?.utf8.elementsEqual(kana.utf8) == true
+                        && json?["utf8"] as? String == "E3 82 AB E3 82 99"
+                        && (forms?["nfc"]?["text"] as? String)?.utf8.elementsEqual("ガ".utf8) == true
+                        && (forms?["nfd"]?["text"] as? String)?.utf8.elementsEqual(kana.utf8) == true
+                }
+            }
+        }
+        let angstrom = GlyphForms("\u{212B}")
+        checks["glyphThirdRepresentation"] = !angstrom.isStored(angstrom.nfc) && !angstrom.isStored(angstrom.nfd)
+        for (i,text) in [GlyphForms(kana).nfc,GlyphForms("ガ").nfd,angstrom.stored].enumerated() {
+            GlyphForms.copy(text,to:board)
+            checks["glyphCopy\(i)"] = board.string(forType:.string)?.utf8.elementsEqual(["ガ",kana,"\u{212B}"][i].utf8) == true
+        }
+        if let root = app.glyphInspector.window?.contentView, let path = ProcessInfo.processInfo.environment["MOTH_TEST_RESULT"] {
+            root.layoutSubtreeIfNeeded()
+            if let bitmap = root.bitmapImageRepForCachingDisplay(in:root.bounds) {
+                root.cacheDisplay(in:root.bounds,to:bitmap)
+                try? bitmap.representation(using:.png,properties:[:])?.write(to:URL(fileURLWithPath:path).deletingLastPathComponent().appendingPathComponent("GlyphKana.png"))
+            }
+        }
+    }
+
     private static func previewCrashReport(_ app: App) {
         guard Bundle.main.bundleIdentifier?.hasPrefix("dev.getmoth.Moth.validation.") == true,
               ProcessInfo.processInfo.environment["MOTH_CONFIG_PATH"] != nil else { exit(2) }
@@ -1217,6 +1265,14 @@ enum SelfTest {
         if CommandLine.arguments.contains("--applescript-only") { MothAppleScriptChecks.run(app); return }
         if CommandLine.arguments.contains("--features-only") { FeatureIntegrationChecks(app).run(); return }
         if CommandLine.arguments.contains("--renderer-queue-only") { TerminalRendererQueueChecks(app).run(); return }
+        if CommandLine.arguments.contains("--glyphs-only") {
+            var checks: [String:Bool] = [:]
+            glyphSequenceChecks(app,into:&checks)
+            let output = ProcessInfo.processInfo.environment["MOTH_TEST_RESULT"]!
+            try! JSONSerialization.data(withJSONObject:checks,options:[.prettyPrinted,.sortedKeys]).write(to:URL(fileURLWithPath:output))
+            app.windows.forEach { $0.stop() }
+            exit(checks.values.allSatisfy { $0 } ? 0 : 1)
+        }
         if CommandLine.arguments.contains("--focus-only") {
             DispatchQueue.main.asyncAfter(deadline:.now()+0.5) {
                 var checks: [String:Bool] = [:];activationClickChecks(app:app,into:&checks)
@@ -1392,6 +1448,7 @@ enum SelfTest {
         developmentChecks(app:app,into:&checks)
         windowGlassChecks(into: &checks)
         windowPaddingChecks(into: &checks)
+        glyphSequenceChecks(app,into:&checks)
         let proofPane = Pane(config:Configuration(),start:false)
         let proof = proofPane.terminal
         proof.feed(text:"\u{1b}[1mA\u{1b}[0m界e\u{301}\r")

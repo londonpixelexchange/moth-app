@@ -22,6 +22,7 @@
 "A saved tab can contain up to nine panes." = "Een bewaard tabblad kan maximaal negen panelen bevatten.";
 "A subtle accompaniment to your typing." = "Een subtiele begeleiding bij het typen.";
 "A theme supplies starting colours. Font, cursor and background settings can be customised in this window. Choosing a theme resets custom theme colours." = "Een thema levert de beginkleuren. In dit venster kun je het lettertype, de cursor en de achtergrond aanpassen. Als je een thema kiest, worden aangepaste themakleuren opnieuw ingesteld.";
+"Advance" = "Tekenbreedte";
 "ANSI colours must contain 16 six-digit colours (normal 0–7, then bright 8–15), or [] for defaults." = "Geef voor ANSI-kleuren 16 kleuren van zes cijfers op (eerst normaal 0–7, dan helder 8–15), of [] voor de standaardkleuren.";
 "ANSI faint colour" = "Kleur voor gedimde ANSI-tekst";
 "ANSI palette" = "ANSI-palet";
@@ -72,6 +73,7 @@
 "Apply typography to {0}?" = "Typografie toepassen op {0}?";
 "Arpeggiating" = "Arpeggio";
 "Ascending" = "Stijgend";
+"Ascent / descent" = "Stok / staart";
 "Atlas" = "Atlas";
 "Audio could not start: {0}" = "Audio kon niet worden gestart: {0}";
 "Audio renderer did not produce samples." = "De audiorenderer heeft geen samples gegenereerd.";
@@ -94,6 +96,7 @@
 "Baseline  {0} pt from bottom" = "Basislijn  {0} pt vanaf onderkant";
 "Baseline movement is limited by the available vertical space. Increase vertical padding for more travel." = "De beschikbare verticale ruimte beperkt de verplaatsing van de basislijn. Vergroot de verticale binnenmarge voor meer bewegingsruimte.";
 "Baseline offset (pt)" = "Verschuiving van basislijn (pt)";
+"Baseline" = "Basislijn";
 "Batched terminal input, compact cell storage, reusable scrollback rows and bounded text-rendering caches." = "Gebundelde terminalinvoer, compacte celopslag, herbruikbare regels in de scrolgeschiedenis en caches met een vaste limiet voor tekstweergave.";
 "Bell" = "Bel";
 "Bell mode: off, visual, sound, or both. Style: border, flash, or window-border; intensity 0–1; thickness 1–12 points. Use a macOS sound name, a bundled Moth sound, or an absolute audio file path, volume 0–1, duration 0.08–1 seconds, and an optional six-digit colour." = "Belmodus: off, visual, sound of both. Stijl: border, flash of window-border. Intensiteit: 0–1. Dikte: 1–12 punten. Gebruik de naam van een macOS-geluid, een meegeleverd Moth-geluid of een absoluut pad naar een audiobestand, een volume van 0–1, een duur van 0.08–1 seconden en eventueel een kleur van zes cijfers.";
@@ -126,6 +129,9 @@
 "Build identifiers show the source commit." = "Build-ID’s tonen de broncommit.";
 "Build {0}" = "Build {0}";
 "Bundled fonts" = "Meegeleverde lettertypen";
+"Cell" = "Cel";
+"Composed" = "Samengesteld";
+"Copy text" = "Kopieer tekst";
 "CPU draw" = "CPU-tekentijd";
 "CSI entry" = "CSI-begin";
 "CSI ignore" = "CSI negeren";
@@ -306,6 +312,7 @@
 "DCS parameters" = "DCS-parameters";
 "DCS passthrough" = "DCS-doorgifte";
 "DCS · Device control string" = "DCS · Stuurreeks voor apparaat";
+"Decomposed" = "Ontleed";
 "Decrease Font Size" = "Verklein lettertype";
 "Default" = "Standaard";
 "Default profile" = "Standaardprofiel";
@@ -410,6 +417,7 @@
 "Faint" = "Gedimd";
 "Faint Italic" = "Gedimd cursief";
 "Fallback fonts" = "Vervangende lettertypen";
+"Fallback" = "Vervangend lettertype";
 "Faster command output processing, including coloured text, multilingual text and full-screen editor updates." = "Snellere verwerking van opdrachtuitvoer, waaronder gekleurde tekst, meertalige tekst en updates van schermvullende editors.";
 "Faster plain, ANSI-coloured and Unicode output through batched parsing, compact scrollback storage and fewer allocations." = "Snellere uitvoer van platte tekst, tekst met ANSI-kleuren en Unicode dankzij gebundelde verwerking, compacte opslag van de scrolgeschiedenis en minder geheugentoewijzingen.";
 "Faster rendering of truecolor block animations, with bounded colour caches during long sessions." = "Snellere weergave van blokanimaties met ware kleuren, met begrensde kleurcaches tijdens lange sessies.";
@@ -452,6 +460,7 @@
 "Glass opacity" = "Dekking van glas";
 "Glass style" = "Glasstijl";
 "Global shortcut" = "Globale toetscombinatie";
+"Glyph Inspector shows the original Unicode sequence and lets you copy its NFC and NFD forms." = "De glyph-inspector toont de oorspronkelijke Unicode-reeks en laat je de NFC- en NFD-vormen kopiëren.";
 "Glyph Inspector" = "Gliefinspectie";
 "Glyph hits" = "Glieftreffers";
 "Go to Start" = "Begin";
@@ -475,6 +484,7 @@
 "Horizontal cell padding (pt)" = "Horizontale binnenmarge van cel (pt)";
 "Hyperlink" = "Hyperlink";
 "Improved" = "Verbeterd";
+"In cell" = "In cel";
 "In-app installation is available in signed releases. This build opens downloads in your browser." = "Installatie vanuit de app is beschikbaar in ondertekende versies. Deze build opent downloads in je browser.";
 "Include window chrome" = "Neem vensterkader en bedieningselementen op";
 "Includes the entire recording and all raw output, even hidden text and secrets. Trimming and masking do not apply." = "Bevat de volledige opname en alle onbewerkte uitvoer, zelfs verborgen tekst en geheime gegevens. Bijsnijden en maskeren zijn niet van toepassing.";
@@ -485,6 +495,7 @@
 "Index" = "Index";
 "Ink  x %.2f  y %.2f  w %.2f  h %.2f" = "Inkt  x %.2f  y %.2f  b %.2f  h %.2f";
 "Ink / paper  " = "Inkt / papier  ";
+"Ink" = "Inkt";
 "Inline bitmap images use display-scaled dimensions when fitting the terminal width, preventing oversized images on Retina displays." = "Bij het aanpassen van ingesloten bitmapafbeeldingen aan de terminalbreedte wordt nu rekening gehouden met de schermschaal. Hierdoor worden afbeeldingen op Retina-beeldschermen niet te groot weergegeven.";
 "Input goes to every live pane in this tab. Turn off Shell → Broadcast Input to Tab to stop." = "Invoer gaat naar elk paneel met een actieve sessie in dit tabblad. Schakel ‘Shell’ → ‘Zend invoer uit naar tabblad’ uit om te stoppen.";
 "Input is still being sent to this session. Try detaching again shortly." = "Er wordt nog invoer naar deze sessie gestuurd. Probeer de sessie over enkele ogenblikken opnieuw los te koppelen.";
@@ -597,6 +608,7 @@
 "Minimize" = "Minimaliseer";
 "Minor improvements and bug fixes." = "Kleine verbeteringen en oplossingen voor fouten.";
 "Mode" = "Modus";
+"More details" = "Meer details";
 "More efficient Metal snapshots and text preparation, with output scheduling matched to the display refresh rate." = "Efficiëntere Metal-momentopnamen en tekstvoorbereiding, waarbij de planning van de uitvoer is afgestemd op de verversingsfrequentie van het beeldscherm.";
 "More efficient screen updates avoid redundant work within a batch while preserving terminal contents, scrollback and command replies." = "Efficiëntere schermupdates voorkomen dubbel werk binnen een batch, met behoud van terminalinhoud, scrolgeschiedenis en antwoorden op opdrachten.";
 "Moth could not lock its session recovery folder." = "Moth kan de map voor sessieherstel niet vergrendelen.";

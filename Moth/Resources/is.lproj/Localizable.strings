@@ -22,6 +22,7 @@
 "A saved tab can contain up to nine panes." = "Vistaður flipi getur innihaldið allt að níu reiti.";
 "A subtle accompaniment to your typing." = "Látlaus hljóð við innslátt.";
 "A theme supplies starting colours. Font, cursor and background settings can be customised in this window. Choosing a theme resets custom theme colours." = "Þema gefur upphafsliti. Þú getur breytt letri, bendli og bakgrunni í þessum glugga. Val á þema endurstillir sérsniðna þemaliti.";
+"Advance" = "Færsla";
 "ANSI colours must contain 16 six-digit colours (normal 0–7, then bright 8–15), or [] for defaults." = "ANSI-litir verða að vera 16 sex stafa litir (venjulegir 0–7, síðan bjartir 8–15) eða [] fyrir sjálfgefin gildi.";
 "ANSI faint colour" = "Daufur ANSI-litur";
 "ANSI palette" = "ANSI-litaspjald";
@@ -72,6 +73,7 @@
 "Apply typography to {0}?" = "Nota leturstillingarnar fyrir „{0}“?";
 "Arpeggiating" = "Brotnir hljómar";
 "Ascending" = "Hækkandi";
+"Ascent / descent" = "Yfir- / undirlengd";
 "Atlas" = "Atlas";
 "Audio could not start: {0}" = "Ekki tókst að ræsa hljóð: {0}";
 "Audio renderer did not produce samples." = "Hljóðvinnslan skilaði engum hljóðsýnum.";
@@ -94,6 +96,7 @@
 "Baseline  {0} pt from bottom" = "Grunnlína  {0} pt frá neðri brún";
 "Baseline movement is limited by the available vertical space. Increase vertical padding for more travel." = "Lóðrétt rými takmarkar hreyfingu grunnlínu. Aukið lóðrétt bil gefur meira svigrúm.";
 "Baseline offset (pt)" = "Hliðrun grunnlínu (pt)";
+"Baseline" = "Grunnlína";
 "Batched terminal input, compact cell storage, reusable scrollback rows and bounded text-rendering caches." = "Inntak í lotum, þétt geymsla reita, endurnýtanlegar línur úttakssögu og takmörkuð skyndiminni fyrir textateikningu.";
 "Bell" = "Bjalla";
 "Bell mode: off, visual, sound, or both. Style: border, flash, or window-border; intensity 0–1; thickness 1–12 points. Use a macOS sound name, a bundled Moth sound, or an absolute audio file path, volume 0–1, duration 0.08–1 seconds, and an optional six-digit colour." = "Bjölluhamur: off, visual, sound eða both. Stíll: border, flash eða window-border. Styrkur 0–1, þykkt 1–12 punktar. Notaðu heiti macOS-hljóðs, meðfylgjandi Moth-hljóð eða algilda slóð að hljóðskrá, hljóðstyrk 0–1, lengd 0.08–1 sekúndu og valfrjálsan sex stafa lit.";
@@ -126,6 +129,9 @@
 "Build identifiers show the source commit." = "Auðkenni smíðar sýnir hvaða breyting í kóðasafninu var notuð.";
 "Build {0}" = "Smíð {0}";
 "Bundled fonts" = "Meðfylgjandi letur";
+"Cell" = "Reitur";
+"Composed" = "Samsett";
+"Copy text" = "Afrita texta";
 "CPU draw" = "Teiknitími örgjörva";
 "CSI entry" = "Upphaf CSI";
 "CSI ignore" = "Hunsa CSI";
@@ -306,6 +312,7 @@
 "DCS parameters" = "DCS-viðföng";
 "DCS passthrough" = "Gegnumstreymi DCS";
 "DCS · Device control string" = "DCS · Stýristrengur tækis";
+"Decomposed" = "Sundurliðað";
 "Decrease Font Size" = "Minnka letur";
 "Default" = "Sjálfgefið";
 "Default profile" = "Sjálfgefið snið";
@@ -410,6 +417,7 @@
 "Faint" = "Dauft";
 "Faint Italic" = "Dauft skáletur";
 "Fallback fonts" = "Varaletur";
+"Fallback" = "Varaletur";
 "Faster command output processing, including coloured text, multilingual text and full-screen editor updates." = "Hraðari vinnsla skipanaúttaks, meðal annars litaðs texta, margra tungumála og uppfærslna í heilskjárritlum.";
 "Faster plain, ANSI-coloured and Unicode output through batched parsing, compact scrollback storage and fewer allocations." = "Þáttun í lotum, þétt geymsla úttakssögu og færri minnisúthlutanir hraða birtingu venjulegs texta, ANSI-lita og Unicode.";
 "Faster rendering of truecolor block animations, with bounded colour caches during long sessions." = "Hreyfimyndir úr blokkum í fullum lit eru teiknaðar hraðar og stærð litaskyndiminnis er takmörkuð í löngum setum.";
@@ -452,6 +460,7 @@
 "Glass opacity" = "Ógagnsæi glers";
 "Glass style" = "Glerstíll";
 "Global shortcut" = "Almennur flýtilykill";
+"Glyph Inspector shows the original Unicode sequence and lets you copy its NFC and NFD forms." = "Táknskoðarinn sýnir upprunalegu Unicode-röðina og gerir þér kleift að afrita NFC- og NFD-form hennar.";
 "Glyph Inspector" = "Staftáknaskoðari";
 "Glyph hits" = "Samsvaranir staftákna";
 "Go to Start" = "Upphaf";
@@ -475,6 +484,7 @@
 "Horizontal cell padding (pt)" = "Lárétt bil innan stafreits (pt)";
 "Hyperlink" = "Tengill";
 "Improved" = "Endurbætur";
+"In cell" = "Í reit";
 "In-app installation is available in signed releases. This build opens downloads in your browser." = "Uppsetning innan forritsins er í boði í undirrituðum útgáfum. Þessi smíð opnar niðurhal í vafranum.";
 "Include window chrome" = "Hafa ramma og stýringar glugga með";
 "Includes the entire recording and all raw output, even hidden text and secrets. Trimming and masking do not apply." = "Inniheldur alla upptökuna og allt óunnið úttak, líka falinn texta og leyndarmál. Stytting og hylming eiga ekki við.";
@@ -485,6 +495,7 @@
 "Index" = "Vísir";
 "Ink  x %.2f  y %.2f  w %.2f  h %.2f" = "Blek  x %.2f  y %.2f  b %.2f  h %.2f";
 "Ink / paper  " = "Blek / pappír  ";
+"Ink" = "Blek";
 "Inline bitmap images use display-scaled dimensions when fitting the terminal width, preventing oversized images on Retina displays." = "Við aðlögun innfelldra bitamynda að breidd útstöðvarinnar er tekið tillit til skjástækkunar svo myndir verði ekki of stórar á Retina-skjám.";
 "Input goes to every live pane in this tab. Turn off Shell → Broadcast Input to Tab to stop." = "Innsláttur fer í alla virka reiti þessa flipa. Slökktu á Skel → Senda inntak á alla reiti flipans til að stöðva þetta.";
 "Input is still being sent to this session. Try detaching again shortly." = "Enn er verið að senda innslátt í setuna. Reyndu aftur að aftengja hana eftir smástund.";
@@ -597,6 +608,7 @@
 "Minimize" = "Minnka";
 "Minor improvements and bug fixes." = "Minniháttar endurbætur og villuleiðréttingar.";
 "Mode" = "Hamur";
+"More details" = "Nánari upplýsingar";
 "More efficient Metal snapshots and text preparation, with output scheduling matched to the display refresh rate." = "Skilvirkari Metal-skyndimyndir og textaundirbúningur. Úttak fylgir endurnýjunartíðni skjásins.";
 "More efficient screen updates avoid redundant work within a batch while preserving terminal contents, scrollback and command replies." = "Skilvirkari skjáuppfærslur forðast tvíverknað í hverri lotu og varðveita skjáefni, úttakssögu og svör við skipunum.";
 "Moth could not lock its session recovery folder." = "Moth gat ekki læst möppunni fyrir endurheimt seta.";

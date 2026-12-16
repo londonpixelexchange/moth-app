@@ -22,6 +22,7 @@
 "A saved tab can contain up to nine panes." = "저장된 탭에는 패널을 최대 9개까지 포함할 수 있습니다.";
 "A subtle accompaniment to your typing." = "타이핑에 은은한 소리를 더합니다.";
 "A theme supplies starting colours. Font, cursor and background settings can be customised in this window. Choosing a theme resets custom theme colours." = "테마는 초기 색상을 제공합니다. 이 윈도우에서 서체, 커서 및 배경 설정을 사용자화할 수 있습니다. 테마를 선택하면 사용자 설정 테마 색상이 재설정됩니다.";
+"Advance" = "전진 폭";
 "ANSI colours must contain 16 six-digit colours (normal 0–7, then bright 8–15), or [] for defaults." = "ANSI 색상에는 6자리 색상 16개(일반 0–7, 밝은 색상 8–15)를 순서대로 입력하십시오. 기본값을 사용하려면 []를 입력하십시오.";
 "ANSI faint colour" = "ANSI 흐린 색상";
 "ANSI palette" = "ANSI 팔레트";
@@ -72,6 +73,7 @@
 "Apply typography to {0}?" = "{0}에 타이포그래피를 적용하시겠습니까?";
 "Arpeggiating" = "아르페지오";
 "Ascending" = "상행";
+"Ascent / descent" = "상승 / 하강";
 "Atlas" = "아틀라스";
 "Audio could not start: {0}" = "오디오를 시작할 수 없습니다: {0}";
 "Audio renderer did not produce samples." = "오디오 렌더러가 샘플을 생성하지 못했습니다.";
@@ -94,6 +96,7 @@
 "Baseline  {0} pt from bottom" = "기준선  하단에서 {0} pt";
 "Baseline movement is limited by the available vertical space. Increase vertical padding for more travel." = "기준선의 이동 범위는 사용 가능한 세로 공간에 따라 제한됩니다. 이동 범위를 늘리려면 세로 여백을 늘리십시오.";
 "Baseline offset (pt)" = "기준선 오프셋(pt)";
+"Baseline" = "기준선";
 "Batched terminal input, compact cell storage, reusable scrollback rows and bounded text-rendering caches." = "터미널 입력 일괄 처리, 효율적인 셀 저장, 스크롤 기록 행 재사용 및 텍스트 렌더링 캐시 크기 제한을 지원합니다.";
 "Bell" = "벨";
 "Bell mode: off, visual, sound, or both. Style: border, flash, or window-border; intensity 0–1; thickness 1–12 points. Use a macOS sound name, a bundled Moth sound, or an absolute audio file path, volume 0–1, duration 0.08–1 seconds, and an optional six-digit colour." = "벨 모드: off, visual, sound 또는 both. 스타일: border, flash 또는 window-border. 강도: 0–1. 두께: 1–12포인트. macOS 사운드 이름, Moth 내장 사운드 또는 오디오 파일의 절대 경로를 사용하십시오. 음량은 0–1, 재생 시간은 0.08–1초이며, 선택적으로 6자리 색상을 지정할 수 있습니다.";
@@ -126,6 +129,9 @@
 "Build identifiers show the source commit." = "빌드 식별자에 소스 커밋이 표시됩니다.";
 "Build {0}" = "빌드 {0}";
 "Bundled fonts" = "내장 서체";
+"Cell" = "셀";
+"Composed" = "조합형";
+"Copy text" = "텍스트 복사";
 "CPU draw" = "CPU 그리기";
 "CSI entry" = "CSI 진입";
 "CSI ignore" = "CSI 무시";
@@ -306,6 +312,7 @@
 "DCS parameters" = "DCS 매개변수";
 "DCS passthrough" = "DCS 통과";
 "DCS · Device control string" = "DCS · 기기 제어 문자열";
+"Decomposed" = "분해형";
 "Decrease Font Size" = "서체 크기 줄이기";
 "Default" = "기본값";
 "Default profile" = "기본 프로파일";
@@ -410,6 +417,7 @@
 "Faint" = "흐리게";
 "Faint Italic" = "흐린 이탤릭체";
 "Fallback fonts" = "대체 서체";
+"Fallback" = "대체 글꼴";
 "Faster command output processing, including coloured text, multilingual text and full-screen editor updates." = "색상 텍스트, 다국어 텍스트 및 전체 화면 편집기 업데이트를 비롯한 명령어 출력 처리가 빨라졌습니다.";
 "Faster plain, ANSI-coloured and Unicode output through batched parsing, compact scrollback storage and fewer allocations." = "일괄 구문 분석과 효율적인 스크롤 기록 저장을 도입하고 메모리 할당 횟수를 줄여 일반 텍스트, ANSI 색상 텍스트 및 유니코드 출력이 빨라졌습니다.";
 "Faster rendering of truecolor block animations, with bounded colour caches during long sessions." = "트루 컬러 블록 애니메이션의 렌더링 속도가 빨라졌으며 장시간 세션에서는 색상 캐시 크기가 제한됩니다.";
@@ -452,6 +460,7 @@
 "Glass opacity" = "유리 불투명도";
 "Glass style" = "유리 스타일";
 "Global shortcut" = "전역 단축키";
+"Glyph Inspector shows the original Unicode sequence and lets you copy its NFC and NFD forms." = "글리프 검사기에서 원래 유니코드 시퀀스를 확인하고 NFC 및 NFD 형식을 복사할 수 있습니다.";
 "Glyph Inspector" = "글리프 검사기";
 "Glyph hits" = "글리프 적중 횟수";
 "Go to Start" = "처음으로";
@@ -475,6 +484,7 @@
 "Horizontal cell padding (pt)" = "셀 가로 여백(pt)";
 "Hyperlink" = "하이퍼링크";
 "Improved" = "개선 사항";
+"In cell" = "셀에 있음";
 "In-app installation is available in signed releases. This build opens downloads in your browser." = "서명된 릴리스에서는 앱 내 설치를 사용할 수 있습니다. 이 빌드에서는 브라우저에서 다운로드 페이지가 열립니다.";
 "Include window chrome" = "윈도우 인터페이스 포함";
 "Includes the entire recording and all raw output, even hidden text and secrets. Trimming and masking do not apply." = "숨겨진 텍스트 및 기밀 정보를 포함하여 전체 기록과 모든 원시 출력이 포함됩니다. 다듬기와 마스킹은 적용되지 않습니다.";
@@ -485,6 +495,7 @@
 "Index" = "인덱스";
 "Ink  x %.2f  y %.2f  w %.2f  h %.2f" = "잉크  x %.2f  y %.2f  너비 %.2f  높이 %.2f";
 "Ink / paper  " = "잉크 / 용지  ";
+"Ink" = "잉크";
 "Inline bitmap images use display-scaled dimensions when fitting the terminal width, preventing oversized images on Retina displays." = "인라인 비트맵 이미지를 터미널 너비에 맞출 때 디스플레이 배율을 반영한 크기를 사용하여 Retina 디스플레이에서 이미지가 지나치게 크게 표시되지 않습니다.";
 "Input goes to every live pane in this tab. Turn off Shell → Broadcast Input to Tab to stop." = "입력이 이 탭에서 실행 중인 모든 패널로 전송됩니다. 중단하려면 셸 → 탭에 입력 일괄 전송을 끄십시오.";
 "Input is still being sent to this session. Try detaching again shortly." = "이 세션에 아직 입력을 전송하고 있습니다. 잠시 후 다시 분리해 보십시오.";
@@ -597,6 +608,7 @@
 "Minimize" = "최소화";
 "Minor improvements and bug fixes." = "사소한 개선 및 버그 수정이 이루어졌습니다.";
 "Mode" = "모드";
+"More details" = "자세히 보기";
 "More efficient Metal snapshots and text preparation, with output scheduling matched to the display refresh rate." = "Metal 스냅샷과 텍스트 준비의 효율성이 향상되었으며 디스플레이 재생률에 맞춰 출력 시점을 조절합니다.";
 "More efficient screen updates avoid redundant work within a batch while preserving terminal contents, scrollback and command replies." = "화면 업데이트의 효율성을 높여 일괄 처리 중 중복 작업을 방지하면서 터미널 내용, 스크롤 기록 및 명령어 응답을 유지합니다.";
 "Moth could not lock its session recovery folder." = "Moth가 세션 복구 폴더를 잠글 수 없습니다.";

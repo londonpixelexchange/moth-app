@@ -22,6 +22,7 @@
 "A saved tab can contain up to nine panes." = "Un pannello salvato può contenere fino a nove riquadri.";
 "A subtle accompaniment to your typing." = "Un accompagnamento discreto mentre scrivi.";
 "A theme supplies starting colours. Font, cursor and background settings can be customised in this window. Choosing a theme resets custom theme colours." = "Il tema fornisce i colori iniziali. In questa finestra puoi personalizzare il font, il cursore e lo sfondo. Scegliendo un tema si azzerano le personalizzazioni dei colori del tema.";
+"Advance" = "Avanzamento";
 "ANSI colours must contain 16 six-digit colours (normal 0–7, then bright 8–15), or [] for defaults." = "Specifica 16 colori ANSI di sei cifre (normali 0–7, poi brillanti 8–15) oppure [] per i colori predefiniti.";
 "ANSI faint colour" = "Colore del testo ANSI attenuato";
 "ANSI palette" = "Tavolozza ANSI";
@@ -72,6 +73,7 @@
 "Apply typography to {0}?" = "Vuoi applicare le impostazioni tipografiche a “{0}”?";
 "Arpeggiating" = "Arpeggiato";
 "Ascending" = "Ascendente";
+"Ascent / descent" = "Ascendente / discendente";
 "Atlas" = "Atlante";
 "Audio could not start: {0}" = "Impossibile avviare l’audio: {0}";
 "Audio renderer did not produce samples." = "Il motore di rendering audio non ha prodotto campioni.";
@@ -94,6 +96,7 @@
 "Baseline  {0} pt from bottom" = "Linea di base  {0} pt dal basso";
 "Baseline movement is limited by the available vertical space. Increase vertical padding for more travel." = "Lo spazio verticale disponibile limita lo spostamento della linea di base. Aumenta il margine interno verticale per consentire uno spostamento maggiore.";
 "Baseline offset (pt)" = "Scostamento della linea di base (pt)";
+"Baseline" = "Linea di base";
 "Batched terminal input, compact cell storage, reusable scrollback rows and bounded text-rendering caches." = "Input del terminale in blocchi, archiviazione compatta delle celle, righe della cronologia riutilizzabili e cache di rendering del testo di dimensioni limitate.";
 "Bell" = "Campanella";
 "Bell mode: off, visual, sound, or both. Style: border, flash, or window-border; intensity 0–1; thickness 1–12 points. Use a macOS sound name, a bundled Moth sound, or an absolute audio file path, volume 0–1, duration 0.08–1 seconds, and an optional six-digit colour." = "Modalità campanella: off, visual, sound o both. Stile: border, flash o window-border. Intensità 0–1 e spessore 1–12 punti. Usa il nome di un suono di macOS, un suono incluso in Moth o il percorso assoluto di un file audio, un volume 0–1, una durata 0.08–1 secondi e, facoltativamente, un colore di sei cifre.";
@@ -126,6 +129,9 @@
 "Build identifiers show the source commit." = "Gli identificativi delle build mostrano il commit di origine.";
 "Build {0}" = "Build {0}";
 "Bundled fonts" = "Font inclusi";
+"Cell" = "Cella";
+"Composed" = "Composta";
+"Copy text" = "Copia testo";
 "CPU draw" = "Disegno CPU";
 "CSI entry" = "Ingresso CSI";
 "CSI ignore" = "Ignora CSI";
@@ -306,6 +312,7 @@
 "DCS parameters" = "Parametri DCS";
 "DCS passthrough" = "Inoltro diretto DCS";
 "DCS · Device control string" = "DCS · Stringa di controllo del dispositivo";
+"Decomposed" = "Scomposta";
 "Decrease Font Size" = "Riduci dimensione del testo";
 "Default" = "Di default";
 "Default profile" = "Profilo di default";
@@ -410,6 +417,7 @@
 "Faint" = "Attenuato";
 "Faint Italic" = "Corsivo attenuato";
 "Fallback fonts" = "Font sostitutivi";
+"Fallback" = "Font sostitutivo";
 "Faster command output processing, including coloured text, multilingual text and full-screen editor updates." = "Elaborazione più rapida dell’output dei comandi, inclusi il testo colorato, il testo multilingue e gli aggiornamenti degli editor a schermo intero.";
 "Faster plain, ANSI-coloured and Unicode output through batched parsing, compact scrollback storage and fewer allocations." = "Output più rapido per testo semplice, colori ANSI e Unicode grazie all’analisi in blocchi, all’archiviazione compatta della cronologia e a un minor numero di allocazioni.";
 "Faster rendering of truecolor block animations, with bounded colour caches during long sessions." = "Rendering più rapido delle animazioni di blocchi a colori a 24 bit, con cache dei colori di dimensioni limitate nelle sessioni lunghe.";
@@ -452,6 +460,7 @@
 "Glass opacity" = "Opacità del vetro";
 "Glass style" = "Stile del vetro";
 "Global shortcut" = "Abbreviazione globale";
+"Glyph Inspector shows the original Unicode sequence and lets you copy its NFC and NFD forms." = "L’ispettore dei glifi mostra la sequenza Unicode originale e consente di copiarne le forme NFC e NFD.";
 "Glyph Inspector" = "Inspector dei glifi";
 "Glyph hits" = "Glifi in cache";
 "Go to Start" = "Inizio";
@@ -475,6 +484,7 @@
 "Horizontal cell padding (pt)" = "Margine interno orizzontale delle celle (pt)";
 "Hyperlink" = "Collegamento ipertestuale";
 "Improved" = "Miglioramenti";
+"In cell" = "Nella cella";
 "In-app installation is available in signed releases. This build opens downloads in your browser." = "L’installazione dall’app è disponibile nelle versioni firmate. Questa build apre i download nel browser.";
 "Include window chrome" = "Includi cornice e controlli della finestra";
 "Includes the entire recording and all raw output, even hidden text and secrets. Trimming and masking do not apply." = "Include l’intera registrazione e tutto l’output non elaborato, compresi il testo nascosto e i dati riservati. Il ritaglio e l’oscuramento non si applicano.";
@@ -485,6 +495,7 @@
 "Index" = "Indice";
 "Ink  x %.2f  y %.2f  w %.2f  h %.2f" = "Inchiostro  x %.2f  y %.2f  larg. %.2f  alt. %.2f";
 "Ink / paper  " = "Inchiostro / carta  ";
+"Ink" = "Inchiostro";
 "Inline bitmap images use display-scaled dimensions when fitting the terminal width, preventing oversized images on Retina displays." = "Le immagini bitmap in linea tengono conto della scala dello schermo quando si adattano alla larghezza del terminale, evitando immagini troppo grandi sugli schermi Retina.";
 "Input goes to every live pane in this tab. Turn off Shell → Broadcast Input to Tab to stop." = "L’input viene inviato a tutti i riquadri attivi di questo pannello. Per interrompere l’invio, disattiva Shell → Invia l’input a tutti i riquadri del pannello.";
 "Input is still being sent to this session. Try detaching again shortly." = "L’invio di dati a questa sessione è ancora in corso. Riprova a scollegarla tra poco.";
@@ -597,6 +608,7 @@
 "Minimize" = "Contrai";
 "Minor improvements and bug fixes." = "Piccoli miglioramenti e correzioni di errori.";
 "Mode" = "Modo";
+"More details" = "Altri dettagli";
 "More efficient Metal snapshots and text preparation, with output scheduling matched to the display refresh rate." = "Istantanee Metal e preparazione del testo più efficienti, con output sincronizzato con la frequenza di aggiornamento dello schermo.";
 "More efficient screen updates avoid redundant work within a batch while preserving terminal contents, scrollback and command replies." = "Gli aggiornamenti dello schermo più efficienti evitano operazioni ridondanti nello stesso blocco, preservando il contenuto del terminale, la cronologia e le risposte ai comandi.";
 "Moth could not lock its session recovery folder." = "Moth non è riuscito a bloccare la cartella di recupero delle sessioni.";

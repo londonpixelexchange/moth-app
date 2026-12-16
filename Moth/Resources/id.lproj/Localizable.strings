@@ -22,6 +22,7 @@
 "A saved tab can contain up to nine panes." = "Tab yang disimpan dapat memuat hingga sembilan panel.";
 "A subtle accompaniment to your typing." = "Bunyi lembut yang mengiringi Anda saat mengetik.";
 "A theme supplies starting colours. Font, cursor and background settings can be customised in this window. Choosing a theme resets custom theme colours." = "Tema menyediakan warna awal. Anda dapat menyesuaikan pengaturan font, kursor, dan latar belakang di jendela ini. Memilih tema akan mengatur ulang warna tema khusus.";
+"Advance" = "Jarak maju";
 "ANSI colours must contain 16 six-digit colours (normal 0–7, then bright 8–15), or [] for defaults." = "Warna ANSI harus berisi 16 warna enam digit (normal 0–7, lalu cerah 8–15), atau [] untuk menggunakan nilai default.";
 "ANSI faint colour" = "Warna redup ANSI";
 "ANSI palette" = "Palet ANSI";
@@ -72,6 +73,7 @@
 "Apply typography to {0}?" = "Terapkan tipografi ke {0}?";
 "Arpeggiating" = "Arpeggio";
 "Ascending" = "Naik";
+"Ascent / descent" = "Naik / turun";
 "Atlas" = "Atlas";
 "Audio could not start: {0}" = "Audio tidak dapat dimulai: {0}";
 "Audio renderer did not produce samples." = "Perender audio tidak menghasilkan sampel.";
@@ -94,6 +96,7 @@
 "Baseline  {0} pt from bottom" = "Garis dasar  {0} pt dari bawah";
 "Baseline movement is limited by the available vertical space. Increase vertical padding for more travel." = "Gerakan garis dasar dibatasi oleh ruang vertikal yang tersedia. Tambah ruang tepi vertikal untuk memperluas rentang gerak.";
 "Baseline offset (pt)" = "Offset garis dasar (pt)";
+"Baseline" = "Garis dasar";
 "Batched terminal input, compact cell storage, reusable scrollback rows and bounded text-rendering caches." = "Pemrosesan masukan terminal secara berkelompok, penyimpanan sel yang ringkas, baris riwayat gulir yang dapat digunakan kembali, dan cache perenderan teks dengan ukuran terbatas.";
 "Bell" = "Bel";
 "Bell mode: off, visual, sound, or both. Style: border, flash, or window-border; intensity 0–1; thickness 1–12 points. Use a macOS sound name, a bundled Moth sound, or an absolute audio file path, volume 0–1, duration 0.08–1 seconds, and an optional six-digit colour." = "Mode bel: off, visual, sound, atau both. Gaya: border, flash, atau window-border. Intensitas 0–1 dan ketebalan 1–12 poin. Gunakan nama suara macOS, suara bawaan Moth, atau jalur absolut file audio, dengan volume 0–1, durasi 0.08–1 detik, serta warna enam digit jika diinginkan.";
@@ -126,6 +129,9 @@
 "Build identifiers show the source commit." = "Pengenal build menampilkan commit sumber.";
 "Build {0}" = "Build {0}";
 "Bundled fonts" = "Font bawaan";
+"Cell" = "Sel";
+"Composed" = "Tersusun";
+"Copy text" = "Salin teks";
 "CPU draw" = "Waktu gambar CPU";
 "CSI entry" = "Awal CSI";
 "CSI ignore" = "Abaikan CSI";
@@ -306,6 +312,7 @@
 "DCS parameters" = "Parameter DCS";
 "DCS passthrough" = "Penerusan DCS";
 "DCS · Device control string" = "DCS · String kontrol perangkat";
+"Decomposed" = "Terurai";
 "Decrease Font Size" = "Perkecil Ukuran Font";
 "Default" = "Default";
 "Default profile" = "Profil default";
@@ -410,6 +417,7 @@
 "Faint" = "Redup";
 "Faint Italic" = "Redup Miring";
 "Fallback fonts" = "Font pengganti";
+"Fallback" = "Font cadangan";
 "Faster command output processing, including coloured text, multilingual text and full-screen editor updates." = "Pemrosesan keluaran perintah lebih cepat, termasuk teks berwarna, teks multibahasa, dan pembaruan editor layar penuh.";
 "Faster plain, ANSI-coloured and Unicode output through batched parsing, compact scrollback storage and fewer allocations." = "Keluaran teks biasa, teks berwarna ANSI, dan Unicode lebih cepat berkat penguraian secara berkelompok, penyimpanan riwayat gulir yang ringkas, dan pengurangan alokasi memori.";
 "Faster rendering of truecolor block animations, with bounded colour caches during long sessions." = "Perenderan animasi blok warna sejati lebih cepat, dengan ukuran cache warna yang dibatasi selama sesi panjang.";
@@ -452,6 +460,7 @@
 "Glass opacity" = "Opasitas kaca";
 "Glass style" = "Gaya kaca";
 "Global shortcut" = "Pintasan global";
+"Glyph Inspector shows the original Unicode sequence and lets you copy its NFC and NFD forms." = "Pemeriksa glif menampilkan urutan Unicode asli dan memungkinkan Anda menyalin bentuk NFC dan NFD.";
 "Glyph Inspector" = "Inspektur Glif";
 "Glyph hits" = "Hit glif";
 "Go to Start" = "Awal";
@@ -475,6 +484,7 @@
 "Horizontal cell padding (pt)" = "Jarak dalam horizontal sel (pt)";
 "Hyperlink" = "Hyperlink";
 "Improved" = "Ditingkatkan";
+"In cell" = "Dalam sel";
 "In-app installation is available in signed releases. This build opens downloads in your browser." = "Instalasi dalam app tersedia di rilis yang ditandatangani. Build ini membuka halaman unduhan di browser Anda.";
 "Include window chrome" = "Sertakan antarmuka jendela";
 "Includes the entire recording and all raw output, even hidden text and secrets. Trimming and masking do not apply." = "Menyertakan seluruh rekaman dan semua keluaran mentah, bahkan teks tersembunyi dan informasi rahasia. Pemangkasan dan penyamaran tidak diterapkan.";
@@ -485,6 +495,7 @@
 "Index" = "Indeks";
 "Ink  x %.2f  y %.2f  w %.2f  h %.2f" = "Tinta  x %.2f  y %.2f  lebar %.2f  tinggi %.2f";
 "Ink / paper  " = "Tinta / kertas  ";
+"Ink" = "Tinta";
 "Inline bitmap images use display-scaled dimensions when fitting the terminal width, preventing oversized images on Retina displays." = "Gambar bitmap sebaris menggunakan dimensi yang disesuaikan dengan skala layar saat menyesuaikan lebar terminal agar gambar tidak terlalu besar di layar Retina.";
 "Input goes to every live pane in this tab. Turn off Shell → Broadcast Input to Tab to stop." = "Masukan dikirim ke setiap panel yang masih berjalan di tab ini. Untuk berhenti, nonaktifkan Shell → Siarkan Masukan ke Tab.";
 "Input is still being sent to this session. Try detaching again shortly." = "Masukan masih dikirim ke sesi ini. Coba lepaskan kembali sesaat lagi.";
@@ -597,6 +608,7 @@
 "Minimize" = "Minimalkan";
 "Minor improvements and bug fixes." = "Peningkatan kecil dan perbaikan bug.";
 "Mode" = "Modus";
+"More details" = "Detail lainnya";
 "More efficient Metal snapshots and text preparation, with output scheduling matched to the display refresh rate." = "Pengambilan snapshot Metal dan penyiapan teks lebih efisien, dengan penjadwalan keluaran yang disesuaikan dengan laju penyegaran layar.";
 "More efficient screen updates avoid redundant work within a batch while preserving terminal contents, scrollback and command replies." = "Pembaruan layar yang lebih efisien menghindari pengulangan kerja dalam satu kelompok pemrosesan sambil mempertahankan konten terminal, riwayat gulir, dan respons perintah.";
 "Moth could not lock its session recovery folder." = "Moth tidak dapat mengunci folder pemulihan sesinya.";

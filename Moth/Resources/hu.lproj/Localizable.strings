@@ -22,6 +22,7 @@
 "A saved tab can contain up to nine panes." = "Egy mentett lapon legfeljebb kilenc panel lehet.";
 "A subtle accompaniment to your typing." = "Finom hangkíséret gépelés közben.";
 "A theme supplies starting colours. Font, cursor and background settings can be customised in this window. Choosing a theme resets custom theme colours." = "A téma adja a kiinduló színeket. Ebben az ablakban testre szabhatod a betűtípust, a kurzort és a hátteret. Téma választásakor a téma egyéni színbeállításai alaphelyzetbe állnak.";
+"Advance" = "Lépésköz";
 "ANSI colours must contain 16 six-digit colours (normal 0–7, then bright 8–15), or [] for defaults." = "Adj meg 16 hatjegyű ANSI-színkódot (először a normál 0–7, majd az élénk 8–15 színeket), vagy az alapértékekhez írd be: [].";
 "ANSI faint colour" = "Halvány ANSI-szín";
 "ANSI palette" = "ANSI-paletta";
@@ -72,6 +73,7 @@
 "Apply typography to {0}?" = "Alkalmazod a tipográfiai beállításokat erre: {0}?";
 "Arpeggiating" = "Akkordfelbontás";
 "Ascending" = "Emelkedő";
+"Ascent / descent" = "Felnyúlás / lenyúlás";
 "Atlas" = "Atlasz";
 "Audio could not start: {0}" = "A hang lejátszása nem indult el: {0}";
 "Audio renderer did not produce samples." = "A hangfeldolgozó nem állított elő mintákat.";
@@ -94,6 +96,7 @@
 "Baseline  {0} pt from bottom" = "Alapvonal  {0} pont az alsó széltől";
 "Baseline movement is limited by the available vertical space. Increase vertical padding for more travel." = "Az alapvonal eltolását a rendelkezésre álló függőleges hely korlátozza. Nagyobb eltoláshoz növeld a függőleges belső margót.";
 "Baseline offset (pt)" = "Alapvonal eltolása (pont)";
+"Baseline" = "Alapvonal";
 "Batched terminal input, compact cell storage, reusable scrollback rows and bounded text-rendering caches." = "Kötegelt terminálbevitel, tömör cellatárolás, újrafelhasználható előzménysorok és korlátozott méretű szövegmegjelenítési gyorsítótárak.";
 "Bell" = "Csengő";
 "Bell mode: off, visual, sound, or both. Style: border, flash, or window-border; intensity 0–1; thickness 1–12 points. Use a macOS sound name, a bundled Moth sound, or an absolute audio file path, volume 0–1, duration 0.08–1 seconds, and an optional six-digit colour." = "Csengőmód: off, visual, sound vagy both. Stílus: border, flash vagy window-border. Erősség: 0–1, vastagság: 1–12 pont. Adj meg macOS-hangnevet, mellékelt Moth-hangot vagy hangfájlhoz vezető abszolút elérési utat, 0–1 közötti hangerőt, 0.08–1 másodperces időtartamot és igény szerint egy hatjegyű színkódot.";
@@ -126,6 +129,9 @@
 "Build identifiers show the source commit." = "A buildazonosítók megmutatják a forrásként használt commitot.";
 "Build {0}" = "Build: {0}";
 "Bundled fonts" = "Mellékelt betűtípusok";
+"Cell" = "Cella";
+"Composed" = "Összetett";
+"Copy text" = "Szöveg másolása";
 "CPU draw" = "CPU-rajzolás";
 "CSI entry" = "CSI kezdete";
 "CSI ignore" = "CSI figyelmen kívül hagyása";
@@ -306,6 +312,7 @@
 "DCS parameters" = "DCS-paraméterek";
 "DCS passthrough" = "DCS továbbítása";
 "DCS · Device control string" = "DCS · Eszközvezérlő karakterlánc";
+"Decomposed" = "Felbontott";
 "Decrease Font Size" = "Betűméret csökkentése";
 "Default" = "Alapértelmezett";
 "Default profile" = "Alapértelmezett profil";
@@ -410,6 +417,7 @@
 "Faint" = "Halvány";
 "Faint Italic" = "Halvány dőlt";
 "Fallback fonts" = "Helyettesítő betűtípusok";
+"Fallback" = "Helyettesítő betűtípus";
 "Faster command output processing, including coloured text, multilingual text and full-screen editor updates." = "Gyorsabb a parancsok kimenetének feldolgozása, beleértve a színes és többnyelvű szöveget, valamint a teljes képernyős szerkesztők frissítéseit is.";
 "Faster plain, ANSI-coloured and Unicode output through batched parsing, compact scrollback storage and fewer allocations." = "A kötegelt elemzés, a kimeneti előzmények tömör tárolása és a kevesebb memóriafoglalás gyorsítja az egyszerű, az ANSI-színezésű és a Unicode-szöveg kiírását.";
 "Faster rendering of truecolor block animations, with bounded colour caches during long sessions." = "Gyorsabban jelennek meg a teljes színmélységű blokkanimációk, és hosszú munkamenetekben is korlátozott marad a színgyorsítótárak mérete.";
@@ -452,6 +460,7 @@
 "Glass opacity" = "Üveg fedettsége";
 "Glass style" = "Üvegstílus";
 "Global shortcut" = "Globális billentyűparancs";
+"Glyph Inspector shows the original Unicode sequence and lets you copy its NFC and NFD forms." = "A karakterjel-vizsgáló megjeleníti az eredeti Unicode-sorozatot, és lehetővé teszi az NFC és NFD alak másolását.";
 "Glyph Inspector" = "Karakterjel-vizsgáló";
 "Glyph hits" = "Karakterjel-találatok";
 "Go to Start" = "Kezdet";
@@ -475,6 +484,7 @@
 "Horizontal cell padding (pt)" = "Cellák vízszintes belső margója (pont)";
 "Hyperlink" = "Hiperhivatkozás";
 "Improved" = "Fejlesztések";
+"In cell" = "A cellában";
 "In-app installation is available in signed releases. This build opens downloads in your browser." = "Az alkalmazáson belüli telepítés az aláírt kiadásokban érhető el. Ez a build a böngészőben nyitja meg a letöltési oldalt.";
 "Include window chrome" = "Ablakkeret és vezérlők belefoglalása";
 "Includes the entire recording and all raw output, even hidden text and secrets. Trimming and masking do not apply." = "A teljes felvételt és az összes nyers kimenetet tartalmazza, a rejtett szöveget és a bizalmas adatokat is beleértve. A vágás és a kitakarás nem érvényesül.";
@@ -485,6 +495,7 @@
 "Index" = "Index";
 "Ink  x %.2f  y %.2f  w %.2f  h %.2f" = "Tinta  x %.2f  y %.2f  sz %.2f  m %.2f";
 "Ink / paper  " = "Tinta / papír  ";
+"Ink" = "Tinta";
 "Inline bitmap images use display-scaled dimensions when fitting the terminal width, preventing oversized images on Retina displays." = "A beágyazott bitképek a kijelző méretezését figyelembe véve igazodnak a terminál szélességéhez, így Retina kijelzőn sem lesznek túl nagyok.";
 "Input goes to every live pane in this tab. Turn off Shell → Broadcast Input to Tab to stop." = "A bevitel a lap minden futó paneljére eljut. A leállításhoz kapcsold ki a Parancsértelmező → Bevitel küldése a lap összes paneljére beállítást.";
 "Input is still being sent to this session. Try detaching again shortly." = "Még folyamatban van a bevitel küldése ebbe a munkamenetbe. Próbáld meg kicsit később újra leválasztani.";
@@ -597,6 +608,7 @@
 "Minimize" = "Kis méret";
 "Minor improvements and bug fixes." = "Kisebb fejlesztések és hibajavítások.";
 "Mode" = "Mód";
+"More details" = "További részletek";
 "More efficient Metal snapshots and text preparation, with output scheduling matched to the display refresh rate." = "Hatékonyabb Metal-pillanatképek és szöveg-előkészítés. A kimenet ütemezése a kijelző frissítési gyakoriságához igazodik.";
 "More efficient screen updates avoid redundant work within a batch while preserving terminal contents, scrollback and command replies." = "A hatékonyabb képernyőfrissítés elkerüli a kötegen belüli felesleges műveleteket, miközben megőrzi a terminál tartalmát, a kimeneti előzményeket és a parancsokra adott válaszokat.";
 "Moth could not lock its session recovery folder." = "A Moth nem tudta zárolni a munkamenetek helyreállítására szolgáló mappát.";

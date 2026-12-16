@@ -22,6 +22,7 @@
 "A saved tab can contain up to nine panes." = "يمكن أن تضم علامة تبويب محفوظة ما يصل إلى تسعة أجزاء.";
 "A subtle accompaniment to your typing." = "أصوات خفيفة ترافق كتابتك.";
 "A theme supplies starting colours. Font, cursor and background settings can be customised in this window. Choosing a theme resets custom theme colours." = "توفر السمة ألوانًا أولية. يمكنك تخصيص إعدادات الخط والمؤشر والخلفية في هذه النافذة. يؤدي اختيار سمة إلى إعادة تعيين ألوان السمة المخصصة.";
+"Advance" = "التقدم";
 "ANSI colours must contain 16 six-digit colours (normal 0–7, then bright 8–15), or [] for defaults." = "يجب أن تتضمن ألوان ANSI عدد 16 لونًا من ست خانات لكل منها (العادية 0–7 ثم الساطعة 8–15)، أو [] للقيم الافتراضية.";
 "ANSI faint colour" = "لون ANSI الخافت";
 "ANSI palette" = "لوحة ألوان ANSI";
@@ -72,6 +73,7 @@
 "Apply typography to {0}?" = "هل تريد تطبيق إعدادات الخط على {0}؟";
 "Arpeggiating" = "تآلف متعاقب";
 "Ascending" = "تصاعدي";
+"Ascent / descent" = "الصعود / النزول";
 "Atlas" = "أطلس";
 "Audio could not start: {0}" = "تعذّر بدء تشغيل الصوت: {0}";
 "Audio renderer did not produce samples." = "لم ينتج عارض الصوت أي عينات.";
@@ -94,6 +96,7 @@
 "Baseline  {0} pt from bottom" = "خط الأساس  {0} نقطة من الأسفل";
 "Baseline movement is limited by the available vertical space. Increase vertical padding for more travel." = "تتقيّد حركة خط الأساس بالمساحة الرأسية المتاحة. زِد المساحة الداخلية الرأسية لتوسيع نطاق الحركة.";
 "Baseline offset (pt)" = "إزاحة خط الأساس (بالنقاط)";
+"Baseline" = "خط الأساس";
 "Batched terminal input, compact cell storage, reusable scrollback rows and bounded text-rendering caches." = "تجميع إدخال الوحدة الطرفية في دفعات وتخزين مضغوط للخلايا وصفوف سجل تمرير قابلة لإعادة الاستخدام وذاكرات تخزين مؤقت محدودة لعرض النص.";
 "Bell" = "جرس";
 "Bell mode: off, visual, sound, or both. Style: border, flash, or window-border; intensity 0–1; thickness 1–12 points. Use a macOS sound name, a bundled Moth sound, or an absolute audio file path, volume 0–1, duration 0.08–1 seconds, and an optional six-digit colour." = "نمط الجرس: off أو visual أو sound أو both. الشكل: border أو flash أو window-border. الشدة 0–1 والسُمك 1–12 نقطة. استخدم اسم صوت macOS أو صوتًا مرفقًا مع Moth أو مسارًا مطلقًا لملف صوتي، ومستوى صوت 0–1 ومدة 0.08–1 ثانية ولونًا اختياريًا من ست خانات.";
@@ -126,6 +129,9 @@
 "Build identifiers show the source commit." = "تعرض معرّفات البنية إيداع الشيفرة المصدرية.";
 "Build {0}" = "البنية {0}";
 "Bundled fonts" = "الخطوط المرفقة";
+"Cell" = "خلية";
+"Composed" = "مركّب";
+"Copy text" = "نسخ النص";
 "CPU draw" = "رسم المعالج";
 "CSI entry" = "بدء CSI";
 "CSI ignore" = "تجاهل CSI";
@@ -306,6 +312,7 @@
 "DCS parameters" = "معاملات DCS";
 "DCS passthrough" = "تمرير DCS";
 "DCS · Device control string" = "DCS · سلسلة التحكم في الجهاز";
+"Decomposed" = "مفكّك";
 "Decrease Font Size" = "تصغير حجم الخط";
 "Default" = "افتراضي";
 "Default profile" = "ملف التعريف الافتراضي";
@@ -410,6 +417,7 @@
 "Faint" = "خافت";
 "Faint Italic" = "مائل خافت";
 "Fallback fonts" = "الخطوط البديلة";
+"Fallback" = "خط بديل";
 "Faster command output processing, including coloured text, multilingual text and full-screen editor updates." = "معالجة أسرع لإخراج الأوامر، بما في ذلك النص الملون والنص متعدد اللغات وتحديثات المحرر بملء الشاشة.";
 "Faster plain, ANSI-coloured and Unicode output through batched parsing, compact scrollback storage and fewer allocations." = "إخراج أسرع للنص العادي والملون بتنسيق ANSI ونص Unicode بفضل التحليل على دفعات والتخزين المضغوط لسجل التمرير وتقليل عمليات تخصيص الذاكرة.";
 "Faster rendering of truecolor block animations, with bounded colour caches during long sessions." = "عرض أسرع لحركة الكتل بالألوان الحقيقية مع ذاكرات تخزين مؤقت محدودة للألوان في الجلسات الطويلة.";
@@ -452,6 +460,7 @@
 "Glass opacity" = "عتامة الزجاج";
 "Glass style" = "نمط الزجاج";
 "Global shortcut" = "اختصار عام";
+"Glyph Inspector shows the original Unicode sequence and lets you copy its NFC and NFD forms." = "يعرض فاحص المحارف تسلسل Unicode الأصلي ويتيح نسخ صيغتي NFC وNFD.";
 "Glyph Inspector" = "فاحص الرموز الرسومية";
 "Glyph hits" = "إصابات الرموز الرسومية";
 "Go to Start" = "البداية";
@@ -475,6 +484,7 @@
 "Horizontal cell padding (pt)" = "المساحة الداخلية الأفقية للخلية (بالنقاط)";
 "Hyperlink" = "رابط تشعبي";
 "Improved" = "التحسينات";
+"In cell" = "في الخلية";
 "In-app installation is available in signed releases. This build opens downloads in your browser." = "يتوفر التثبيت من داخل التطبيق في الإصدارات الموقّعة. تفتح هذه البنية التنزيلات في متصفحك.";
 "Include window chrome" = "تضمين إطار النافذة وعناصر التحكم";
 "Includes the entire recording and all raw output, even hidden text and secrets. Trimming and masking do not apply." = "يشمل التسجيل بأكمله وكل الإخراج الخام، بما في ذلك النص المخفي والأسرار. لا يسري القص أو الإخفاء بالأقنعة.";
@@ -485,6 +495,7 @@
 "Index" = "الفهرس";
 "Ink  x %.2f  y %.2f  w %.2f  h %.2f" = "الحبر  x %.2f  y %.2f  العرض %.2f  الارتفاع %.2f";
 "Ink / paper  " = "الحبر / الورق  ";
+"Ink" = "الحبر";
 "Inline bitmap images use display-scaled dimensions when fitting the terminal width, preventing oversized images on Retina displays." = "تستخدم الصور النقطية المضمّنة أبعادًا تتناسب مع مقياس شاشة العرض عند ملاءمتها لعرض الوحدة الطرفية، ما يمنع ظهور الصور بحجم مفرط على شاشات Retina.";
 "Input goes to every live pane in this tab. Turn off Shell → Broadcast Input to Tab to stop." = "يُرسل الإدخال إلى كل جزء قيد التشغيل في علامة التبويب هذه. أوقف Shell → بث الإدخال إلى علامة التبويب لإيقاف البث.";
 "Input is still being sent to this session. Try detaching again shortly." = "لا يزال الإدخال يُرسل إلى هذه الجلسة. حاول فصلها مجددًا بعد قليل.";
@@ -597,6 +608,7 @@
 "Minimize" = "تصغير";
 "Minor improvements and bug fixes." = "تحسينات طفيفة وإصلاحات للأخطاء.";
 "Mode" = "المقام";
+"More details" = "تفاصيل إضافية";
 "More efficient Metal snapshots and text preparation, with output scheduling matched to the display refresh rate." = "تحسين كفاءة لقطات Metal وإعداد النص مع جدولة الإخراج بما يتوافق مع معدل تحديث شاشة العرض.";
 "More efficient screen updates avoid redundant work within a batch while preserving terminal contents, scrollback and command replies." = "تتجنب تحديثات الشاشة الأكثر كفاءة العمل المتكرر داخل الدفعة الواحدة مع الحفاظ على محتويات الوحدة الطرفية وسجل التمرير وردود الأوامر.";
 "Moth could not lock its session recovery folder." = "تعذّر على Moth قفل مجلد استرداد الجلسات.";

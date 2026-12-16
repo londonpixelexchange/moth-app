@@ -22,6 +22,7 @@
 "A saved tab can contain up to nine panes." = "每个已储存分页最多可以有九个窗格。";
 "A subtle accompaniment to your typing." = "打字时轻轻伴住你嘅声音。";
 "A theme supplies starting colours. Font, cursor and background settings can be customised in this window. Choosing a theme resets custom theme colours." = "主题会提供初始颜色。你可以喺呢个视窗自订字体、游标同背景设定。拣选主题会重设自订嘅主题颜色。";
+"Advance" = "步进宽度";
 "ANSI colours must contain 16 six-digit colours (normal 0–7, then bright 8–15), or [] for defaults." = "ANSI 颜色要有 16 个六位数色码（先系一般色 0–7，再系亮色 8–15），或者用 [] 表示预设值。";
 "ANSI faint colour" = "ANSI 淡色";
 "ANSI palette" = "ANSI 色盘";
@@ -72,6 +73,7 @@
 "Apply typography to {0}?" = "要唔要将排版套用到 {0}？";
 "Arpeggiating" = "琶音";
 "Ascending" = "上行";
+"Ascent / descent" = "上升 / 下降";
 "Atlas" = "图集";
 "Audio could not start: {0}" = "无法启动音讯：{0}";
 "Audio renderer did not produce samples." = "音讯绘制器冇产生取样。";
@@ -94,6 +96,7 @@
 "Baseline  {0} pt from bottom" = "基线  距离底部 {0} 点";
 "Baseline movement is limited by the available vertical space. Increase vertical padding for more travel." = "基线移动范围受可用垂直空间限制。增加垂直留白就可以郁得更远。";
 "Baseline offset (pt)" = "基线偏移（点）";
+"Baseline" = "基线";
 "Batched terminal input, compact cell storage, reusable scrollback rows and bounded text-rendering caches." = "批次处理终端机输入、精简字符格储存、重复使用回卷记录行，并限制文字绘制快取大小。";
 "Bell" = "响铃";
 "Bell mode: off, visual, sound, or both. Style: border, flash, or window-border; intensity 0–1; thickness 1–12 points. Use a macOS sound name, a bundled Moth sound, or an absolute audio file path, volume 0–1, duration 0.08–1 seconds, and an optional six-digit colour." = "响铃模式：off、visual、sound 或者 both。样式：border、flash 或者 window-border。强度 0–1，粗细 1–12 点。用 macOS 声音名称、Moth 内置声音或者音讯档案绝对路径，音量 0–1，长度 0.08–1 秒，亦可以指定六位数色码。";
@@ -126,6 +129,9 @@
 "Build identifiers show the source commit." = "建置识别码会显示源码提交版本。";
 "Build {0}" = "建置版本 {0}";
 "Bundled fonts" = "随附字体";
+"Cell" = "单元格";
+"Composed" = "组合形式";
+"Copy text" = "复制文本";
 "CPU draw" = "CPU 绘制";
 "CSI entry" = "CSI 进入";
 "CSI ignore" = "CSI 忽略";
@@ -306,6 +312,7 @@
 "DCS parameters" = "DCS 参数";
 "DCS passthrough" = "DCS 直通";
 "DCS · Device control string" = "DCS · 装置控制字串";
+"Decomposed" = "分解形式";
 "Decrease Font Size" = "缩细字体";
 "Default" = "预设";
 "Default profile" = "预设描述档";
@@ -410,6 +417,7 @@
 "Faint" = "淡色";
 "Faint Italic" = "淡色斜体";
 "Fallback fonts" = "后备字体";
+"Fallback" = "后备字体";
 "Faster command output processing, including coloured text, multilingual text and full-screen editor updates." = "加快处理指令输出，包括彩色文字、多语言文字同全萤幕编辑器更新。";
 "Faster plain, ANSI-coloured and Unicode output through batched parsing, compact scrollback storage and fewer allocations." = "批次解析、精简回卷记录储存同减少记忆体分配，可以加快纯文字、ANSI 彩色文字同 Unicode 输出。";
 "Faster rendering of truecolor block animations, with bounded colour caches during long sessions." = "加快真彩色方块动画绘制，长时间执行嘅工作阶段亦会限制颜色快取大小。";
@@ -452,6 +460,7 @@
 "Glass opacity" = "玻璃不透明度";
 "Glass style" = "玻璃样式";
 "Global shortcut" = "全域快捷键";
+"Glyph Inspector shows the original Unicode sequence and lets you copy its NFC and NFD forms." = "字形检查器显示原始 Unicode 序列，并可复制其 NFC 和 NFD 形式。";
 "Glyph Inspector" = "字形检查器";
 "Glyph hits" = "字形命中次数";
 "Go to Start" = "开头";
@@ -475,6 +484,7 @@
 "Horizontal cell padding (pt)" = "字符格水平留白（点）";
 "Hyperlink" = "超连结";
 "Improved" = "改善";
+"In cell" = "单元格内";
 "In-app installation is available in signed releases. This build opens downloads in your browser." = "已签署版本支援喺 App 入面安装。呢个建置版本会用浏览器开启下载页面。";
 "Include window chrome" = "包括视窗框架";
 "Includes the entire recording and all raw output, even hidden text and secrets. Trimming and masking do not apply." = "包括完整录制内容同所有原始输出，连隐藏文字同机密资料都包括在内。裁剪同遮盖都唔会生效。";
@@ -485,6 +495,7 @@
 "Index" = "索引";
 "Ink  x %.2f  y %.2f  w %.2f  h %.2f" = "墨迹  x %.2f  y %.2f  宽 %.2f  高 %.2f";
 "Ink / paper  " = "墨色／纸色  ";
+"Ink" = "墨迹";
 "Inline bitmap images use display-scaled dimensions when fitting the terminal width, preventing oversized images on Retina displays." = "调整行内点阵图去配合终端机宽度时，会按显示器缩放比例计算尺寸，避免图片喺 Retina 显示器上面过大。";
 "Input goes to every live pane in this tab. Turn off Shell → Broadcast Input to Tab to stop." = "输入会送到呢个分页入面所有执行紧嘅窗格。要停止，请停用「Shell」→「广播输入到分页」。";
 "Input is still being sent to this session. Try detaching again shortly." = "仲传送紧输入去呢个工作阶段。请等一阵再试分离。";
@@ -597,6 +608,7 @@
 "Minimize" = "缩到最小";
 "Minor improvements and bug fixes." = "小幅改善同错误修正。";
 "Mode" = "模式";
+"More details" = "更多详细信息";
 "More efficient Metal snapshots and text preparation, with output scheduling matched to the display refresh rate." = "提升 Metal 快照同文字准备效率，按显示器更新率安排输出。";
 "More efficient screen updates avoid redundant work within a batch while preserving terminal contents, scrollback and command replies." = "更新画面时减少同一批次入面嘅重复处理，同时保留终端机内容、回卷记录同指令回应。";
 "Moth could not lock its session recovery folder." = "Moth 锁唔到工作阶段恢复资料夹。";

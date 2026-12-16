@@ -22,6 +22,7 @@
 "A saved tab can contain up to nine panes." = "Tallennetussa välilehdessä voi olla enintään yhdeksän osiota.";
 "A subtle accompaniment to your typing." = "Hienovarainen säestys kirjoittamiselle.";
 "A theme supplies starting colours. Font, cursor and background settings can be customised in this window. Choosing a theme resets custom theme colours." = "Teema määrittää alkuvärit. Voit muokata fontin, kohdistimen ja taustan asetuksia tässä ikkunassa. Teeman valitseminen nollaa muokatut teemavärit.";
+"Advance" = "Siirtymä";
 "ANSI colours must contain 16 six-digit colours (normal 0–7, then bright 8–15), or [] for defaults." = "Anna ANSI-väreiksi 16 kuusinumeroista väriarvoa (ensin normaalit 0–7 ja sitten kirkkaat 8–15) tai käytä oletusarvoja antamalla [].";
 "ANSI faint colour" = "Himmeän ANSI-tekstin väri";
 "ANSI palette" = "ANSI-paletti";
@@ -72,6 +73,7 @@
 "Apply typography to {0}?" = "Käytetäänkö typografiaa kohteessa {0}?";
 "Arpeggiating" = "Murtosointu";
 "Ascending" = "Nouseva";
+"Ascent / descent" = "Ylä- / alapidennys";
 "Atlas" = "Atlas";
 "Audio could not start: {0}" = "Äänentoistoa ei voitu käynnistää: {0}";
 "Audio renderer did not produce samples." = "Äänimoottori ei tuottanut näytteitä.";
@@ -94,6 +96,7 @@
 "Baseline  {0} pt from bottom" = "Peruslinja  {0} pt alareunasta";
 "Baseline movement is limited by the available vertical space. Increase vertical padding for more travel." = "Käytettävissä oleva pystysuuntainen tila rajoittaa peruslinjan liikettä. Lisää pystysuuntaista sisäreunusta, jos haluat enemmän liikkumavaraa.";
 "Baseline offset (pt)" = "Peruslinjan siirto (pt)";
+"Baseline" = "Peruslinja";
 "Batched terminal input, compact cell storage, reusable scrollback rows and bounded text-rendering caches." = "Päätesyötteen käsittely erissä, solujen tiivis tallennus, uudelleenkäytettävät vierityshistorian rivit ja kooltaan rajatut tekstinpiirron välimuistit.";
 "Bell" = "Merkkiääni";
 "Bell mode: off, visual, sound, or both. Style: border, flash, or window-border; intensity 0–1; thickness 1–12 points. Use a macOS sound name, a bundled Moth sound, or an absolute audio file path, volume 0–1, duration 0.08–1 seconds, and an optional six-digit colour." = "Merkkiäänen tila: off, visual, sound tai both. Tyyli: border, flash tai window-border. Voimakkuus: 0–1. Paksuus: 1–12 pistettä. Käytä macOS-äänen nimeä, Mothin mukana toimitettua ääntä tai äänitiedoston absoluuttista polkua, äänenvoimakkuutta 0–1, kestoa 0.08–1 sekuntia ja halutessasi kuusinumeroista väriarvoa.";
@@ -126,6 +129,9 @@
 "Build identifiers show the source commit." = "Koontiversioiden tunnisteet näyttävät lähdekoodin commitin.";
 "Build {0}" = "Koontiversio {0}";
 "Bundled fonts" = "Mukana toimitetut fontit";
+"Cell" = "Solu";
+"Composed" = "Koottu";
+"Copy text" = "Kopioi teksti";
 "CPU draw" = "Piirtoaika suorittimella";
 "CSI entry" = "CSI-alku";
 "CSI ignore" = "CSI:n ohitus";
@@ -306,6 +312,7 @@
 "DCS parameters" = "DCS-parametrit";
 "DCS passthrough" = "DCS-läpivienti";
 "DCS · Device control string" = "DCS · Laitteen ohjausmerkkijono";
+"Decomposed" = "Hajotettu";
 "Decrease Font Size" = "Pienennä fonttikokoa";
 "Default" = "Oletus";
 "Default profile" = "Oletusprofiili";
@@ -410,6 +417,7 @@
 "Faint" = "Himmeä";
 "Faint Italic" = "Himmeä kursiivi";
 "Fallback fonts" = "Varafontit";
+"Fallback" = "Varafontti";
 "Faster command output processing, including coloured text, multilingual text and full-screen editor updates." = "Komentotulosteen käsittely on nopeampaa myös värillisen ja monikielisen tekstin sekä koko näytön editorien päivitysten osalta.";
 "Faster plain, ANSI-coloured and Unicode output through batched parsing, compact scrollback storage and fewer allocations." = "Tavallisen tekstin, ANSI-väritekstin ja Unicode-tulosteen käsittely on nopeampaa erissä tehtävän jäsennyksen, vierityshistorian tiiviin tallennuksen ja vähäisempien muistivarausten ansiosta.";
 "Faster rendering of truecolor block animations, with bounded colour caches during long sessions." = "Täysväristen lohkoanimaatioiden piirto on nopeampaa ja värivälimuistien koko on rajattu pitkien istuntojen aikana.";
@@ -452,6 +460,7 @@
 "Glass opacity" = "Lasin peittävyys";
 "Glass style" = "Lasityyli";
 "Global shortcut" = "Yleinen näppäinoikotie";
+"Glyph Inspector shows the original Unicode sequence and lets you copy its NFC and NFD forms." = "Glyyfitarkastin näyttää alkuperäisen Unicode-sarjan ja antaa kopioida sen NFC- ja NFD-muodot.";
 "Glyph Inspector" = "Glyyfi-inspektori";
 "Glyph hits" = "Glyyfiosumat";
 "Go to Start" = "Alku";
@@ -475,6 +484,7 @@
 "Horizontal cell padding (pt)" = "Solun vaakasuuntainen sisäreunus (pt)";
 "Hyperlink" = "Hyperlinkki";
 "Improved" = "Parannettu";
+"In cell" = "Solussa";
 "In-app installation is available in signed releases. This build opens downloads in your browser." = "Apin sisäinen asennus on käytettävissä allekirjoitetuissa julkaisuissa. Tämä koontiversio avaa lataukset selaimessa.";
 "Include window chrome" = "Sisällytä ikkunan kehys ja säätimet";
 "Includes the entire recording and all raw output, even hidden text and secrets. Trimming and masking do not apply." = "Sisältää koko tallenteen ja kaiken käsittelemättömän tulosteen, myös piilotetun tekstin ja salaiset tiedot. Rajausta ja peittämistä ei käytetä.";
@@ -485,6 +495,7 @@
 "Index" = "Indeksi";
 "Ink  x %.2f  y %.2f  w %.2f  h %.2f" = "Muste  x %.2f  y %.2f  l %.2f  k %.2f";
 "Ink / paper  " = "Muste / paperi  ";
+"Ink" = "Muste";
 "Inline bitmap images use display-scaled dimensions when fitting the terminal width, preventing oversized images on Retina displays." = "Kun tekstiin upotettuja bittikarttakuvia sovitetaan päätteen leveyteen, mitat skaalataan näytön mukaan. Näin kuvat eivät näy liian suurina Retina-näytöillä.";
 "Input goes to every live pane in this tab. Turn off Shell → Broadcast Input to Tab to stop." = "Syöte lähetetään tämän välilehden kaikkiin käynnissä oleviin osioihin. Lopeta poistamalla valinta kohdasta Komentotulkki → Lähetä syöte välilehden kaikkiin osioihin.";
 "Input is still being sent to this session. Try detaching again shortly." = "Tähän istuntoon lähetetään vielä syötettä. Yritä irrottaa istunto hetken kuluttua uudelleen.";
@@ -597,6 +608,7 @@
 "Minimize" = "Pienennä";
 "Minor improvements and bug fixes." = "Pieniä parannuksia ja virheenkorjauksia.";
 "Mode" = "Tila";
+"More details" = "Lisätietoja";
 "More efficient Metal snapshots and text preparation, with output scheduling matched to the display refresh rate." = "Tehokkaammat Metal-tilannekuvat ja tekstin valmistelu sekä näytön virkistystaajuuteen sovitettu tulosteen ajoitus.";
 "More efficient screen updates avoid redundant work within a batch while preserving terminal contents, scrollback and command replies." = "Tehokkaammat näytön päivitykset välttävät tarpeetonta työtä erän sisällä ja säilyttävät päätteen sisällön, vierityshistorian ja komentojen vastaukset.";
 "Moth could not lock its session recovery folder." = "Moth ei voinut lukita istuntojen palautuskansiota.";

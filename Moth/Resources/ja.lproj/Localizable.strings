@@ -22,6 +22,7 @@
 "A saved tab can contain up to nine panes." = "保存するタブには最大 9 個のペインを含められます。";
 "A subtle accompaniment to your typing." = "入力にさりげなく音を添えます。";
 "A theme supplies starting colours. Font, cursor and background settings can be customised in this window. Choosing a theme resets custom theme colours." = "テーマで初期の配色が決まります。フォント、カーソル、背景はこのウインドウで変更できます。テーマを選ぶとカスタムのテーマカラーがリセットされます。";
+"Advance" = "送り幅";
 "ANSI colours must contain 16 six-digit colours (normal 0–7, then bright 8–15), or [] for defaults." = "ANSI カラーは 6 桁の色を 16 個（通常色 0–7、続いて明色 8–15）指定するか、デフォルトの場合は [] にしてください。";
 "ANSI faint colour" = "ANSI 淡色テキストの色";
 "ANSI palette" = "ANSI パレット";
@@ -72,6 +73,7 @@
 "Apply typography to {0}?" = "「{0}」に組版設定を適用しますか？";
 "Arpeggiating" = "アルペジオ";
 "Ascending" = "上昇";
+"Ascent / descent" = "アセント / ディセント";
 "Atlas" = "アトラス";
 "Audio could not start: {0}" = "オーディオを開始できませんでした：{0}";
 "Audio renderer did not produce samples." = "オーディオレンダラーがサンプルを生成しませんでした。";
@@ -94,6 +96,7 @@
 "Baseline  {0} pt from bottom" = "ベースライン  下端から {0} pt";
 "Baseline movement is limited by the available vertical space. Increase vertical padding for more travel." = "ベースラインの移動範囲は縦方向の空きに制限されます。縦の余白を広げると移動できる範囲が増えます。";
 "Baseline offset (pt)" = "ベースラインのオフセット（pt）";
+"Baseline" = "ベースライン";
 "Batched terminal input, compact cell storage, reusable scrollback rows and bounded text-rendering caches." = "ターミナル入力の一括処理、セルのコンパクトな保存、履歴行の再利用、テキスト描画キャッシュの上限制御に対応しました。";
 "Bell" = "ベル";
 "Bell mode: off, visual, sound, or both. Style: border, flash, or window-border; intensity 0–1; thickness 1–12 points. Use a macOS sound name, a bundled Moth sound, or an absolute audio file path, volume 0–1, duration 0.08–1 seconds, and an optional six-digit colour." = "ベルのモードは off、visual、sound、both、スタイルは border、flash、window-border、強さは 0–1、太さは 1–12 ポイントです。macOS のサウンド名、Moth 付属のサウンド、またはオーディオファイルの絶対パスを選び、音量 0–1、長さ 0.08–1 秒、任意で 6 桁の色を指定してください。";
@@ -126,6 +129,9 @@
 "Build identifiers show the source commit." = "ビルド識別子にソースのコミットを表示します。";
 "Build {0}" = "ビルド {0}";
 "Bundled fonts" = "付属フォント";
+"Cell" = "セル";
+"Composed" = "合成形";
+"Copy text" = "テキストをコピー";
 "CPU draw" = "CPU 描画";
 "CSI entry" = "CSI 開始";
 "CSI ignore" = "CSI 無視";
@@ -306,6 +312,7 @@
 "DCS parameters" = "DCS パラメータ";
 "DCS passthrough" = "DCS パススルー";
 "DCS · Device control string" = "DCS · デバイス制御文字列";
+"Decomposed" = "分解形";
 "Decrease Font Size" = "フォントを小さく";
 "Default" = "デフォルト";
 "Default profile" = "デフォルトプロファイル";
@@ -410,6 +417,7 @@
 "Faint" = "薄字";
 "Faint Italic" = "薄いイタリック";
 "Fallback fonts" = "代替フォント";
+"Fallback" = "代替フォント";
 "Faster command output processing, including coloured text, multilingual text and full-screen editor updates." = "色付きテキスト、多言語テキスト、全画面エディタの更新を含むコマンド出力の処理を高速化しました。";
 "Faster plain, ANSI-coloured and Unicode output through batched parsing, compact scrollback storage and fewer allocations." = "一括解析、コンパクトな履歴保存、メモリ確保回数の削減により、プレーンテキスト、ANSI カラー、Unicode の出力を高速化しました。";
 "Faster rendering of truecolor block animations, with bounded colour caches during long sessions." = "トゥルーカラーのブロックアニメーションの描画を高速化し、長時間のセッションでもカラーキャッシュのサイズが一定の範囲に収まるようにしました。";
@@ -452,6 +460,7 @@
 "Glass opacity" = "ガラスの不透明度";
 "Glass style" = "ガラスのスタイル";
 "Global shortcut" = "グローバルショートカット";
+"Glyph Inspector shows the original Unicode sequence and lets you copy its NFC and NFD forms." = "グリフインスペクタで元の Unicode シーケンスを確認し、NFC 形式と NFD 形式をコピーできます。";
 "Glyph Inspector" = "グリフインスペクタ";
 "Glyph hits" = "グリフのヒット数";
 "Go to Start" = "先頭";
@@ -475,6 +484,7 @@
 "Horizontal cell padding (pt)" = "セル内の横方向の余白（pt）";
 "Hyperlink" = "ハイパーリンク";
 "Improved" = "改善";
+"In cell" = "セル内";
 "In-app installation is available in signed releases. This build opens downloads in your browser." = "署名済みリリースではアプリ内でインストールできます。このビルドではブラウザでダウンロードを開きます。";
 "Include window chrome" = "ウインドウ枠とコントロールを含める";
 "Includes the entire recording and all raw output, even hidden text and secrets. Trimming and masking do not apply." = "記録全体と、非表示のテキストや機密情報を含むすべての生の出力が含まれます。トリミングやマスクは適用されません。";
@@ -485,6 +495,7 @@
 "Index" = "インデックス";
 "Ink  x %.2f  y %.2f  w %.2f  h %.2f" = "インク  x %.2f  y %.2f  幅 %.2f  高さ %.2f";
 "Ink / paper  " = "インク / 用紙  ";
+"Ink" = "字形範囲";
 "Inline bitmap images use display-scaled dimensions when fitting the terminal width, preventing oversized images on Retina displays." = "埋め込みビットマップ画像をターミナルの幅に合わせる際にディスプレイの倍率を考慮し、Retina ディスプレイで画像が大きくなりすぎる問題を修正しました。";
 "Input goes to every live pane in this tab. Turn off Shell → Broadcast Input to Tab to stop." = "このタブの実行中の全ペインに入力が送信されます。停止するには「シェル」→「タブ内の全ペインに入力を送信」をオフにします。";
 "Input is still being sent to this session. Try detaching again shortly." = "このセッションへの入力を送信中です。少し待ってからもう一度切り離してください。";
@@ -597,6 +608,7 @@
 "Minimize" = "しまう";
 "Minor improvements and bug fixes." = "軽微な改善と不具合の修正を行いました。";
 "Mode" = "モード";
+"More details" = "詳細";
 "More efficient Metal snapshots and text preparation, with output scheduling matched to the display refresh rate." = "Metal のスナップショットとテキストの準備を効率化し、出力タイミングをディスプレイのリフレッシュレートに合わせました。";
 "More efficient screen updates avoid redundant work within a batch while preserving terminal contents, scrollback and command replies." = "一括処理内の重複作業を減らし、画面の内容、スクロールバック、コマンドへの応答を保ちながら画面更新を効率化しました。";
 "Moth could not lock its session recovery folder." = "Moth はセッション復元フォルダをロックできませんでした。";

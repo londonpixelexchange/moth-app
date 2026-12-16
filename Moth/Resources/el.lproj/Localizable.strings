@@ -22,6 +22,7 @@
 "A saved tab can contain up to nine panes." = "Μια αποθηκευμένη καρτέλα μπορεί να περιέχει έως εννέα τμήματα.";
 "A subtle accompaniment to your typing." = "Διακριτική συνοδεία στην πληκτρολόγηση.";
 "A theme supplies starting colours. Font, cursor and background settings can be customised in this window. Choosing a theme resets custom theme colours." = "Το θέμα καθορίζει τα αρχικά χρώματα. Σε αυτό το παράθυρο μπορείτε να προσαρμόσετε τις ρυθμίσεις γραμματοσειράς, δρομέα και φόντου. Η επιλογή θέματος επαναφέρει τα προσαρμοσμένα χρώματα του θέματος στις προεπιλογές.";
+"Advance" = "Προώθηση";
 "ANSI colours must contain 16 six-digit colours (normal 0–7, then bright 8–15), or [] for defaults." = "Τα χρώματα ANSI πρέπει να περιλαμβάνουν 16 εξαψήφιους κωδικούς χρωμάτων (κανονικά 0–7 και μετά φωτεινά 8–15) ή [] για τις προεπιλογές.";
 "ANSI faint colour" = "Χρώμα αχνού κειμένου ANSI";
 "ANSI palette" = "Παλέτα ANSI";
@@ -72,6 +73,7 @@
 "Apply typography to {0}?" = "Να εφαρμοστεί η τυπογραφία στο «{0}»;";
 "Arpeggiating" = "Αρπισμός";
 "Ascending" = "Ανοδικά";
+"Ascent / descent" = "Άνω / κάτω προέκταση";
 "Atlas" = "Άτλαντας";
 "Audio could not start: {0}" = "Δεν ήταν δυνατή η εκκίνηση του ήχου: {0}";
 "Audio renderer did not produce samples." = "Ο μηχανισμός απόδοσης ήχου δεν παρήγαγε δείγματα.";
@@ -94,6 +96,7 @@
 "Baseline  {0} pt from bottom" = "Γραμμή βάσης  {0} στιγμές από κάτω";
 "Baseline movement is limited by the available vertical space. Increase vertical padding for more travel." = "Η μετατόπιση της γραμμής βάσης περιορίζεται από τον διαθέσιμο κατακόρυφο χώρο. Αυξήστε το κατακόρυφο εσωτερικό περιθώριο για μεγαλύτερη μετατόπιση.";
 "Baseline offset (pt)" = "Μετατόπιση γραμμής βάσης (στιγμές)";
+"Baseline" = "Γραμμή βάσης";
 "Batched terminal input, compact cell storage, reusable scrollback rows and bounded text-rendering caches." = "Ομαδοποιημένη είσοδος τερματικού, συμπαγής αποθήκευση κελιών, επαναχρησιμοποιήσιμες γραμμές ιστορικού κύλισης και κρυφές μνήμες περιορισμένου μεγέθους για την απόδοση κειμένου.";
 "Bell" = "Κουδούνι";
 "Bell mode: off, visual, sound, or both. Style: border, flash, or window-border; intensity 0–1; thickness 1–12 points. Use a macOS sound name, a bundled Moth sound, or an absolute audio file path, volume 0–1, duration 0.08–1 seconds, and an optional six-digit colour." = "Λειτουργία κουδουνιού: off, visual, sound ή both. Στιλ: border, flash ή window-border. Ένταση: 0–1. Πάχος: 1–12 στιγμές. Χρησιμοποιήστε όνομα ήχου macOS, ήχο που συνοδεύει το Moth ή απόλυτη διαδρομή αρχείου ήχου, ένταση ήχου 0–1, διάρκεια 0.08–1 δευτερόλεπτα και προαιρετικά έναν εξαψήφιο κωδικό χρώματος.";
@@ -126,6 +129,9 @@
 "Build identifiers show the source commit." = "Τα αναγνωριστικά δομής δείχνουν το commit του πηγαίου κώδικα.";
 "Build {0}" = "Δομή {0}";
 "Bundled fonts" = "Συνοδευτικές γραμματοσειρές";
+"Cell" = "Κελί";
+"Composed" = "Σύνθετη";
+"Copy text" = "Αντιγραφή κειμένου";
 "CPU draw" = "Σχεδίαση CPU";
 "CSI entry" = "Έναρξη CSI";
 "CSI ignore" = "Αγνόηση CSI";
@@ -306,6 +312,7 @@
 "DCS parameters" = "Παράμετροι DCS";
 "DCS passthrough" = "Διέλευση DCS";
 "DCS · Device control string" = "DCS · Συμβολοσειρά ελέγχου συσκευής";
+"Decomposed" = "Αναλυμένη";
 "Decrease Font Size" = "Μείωση μεγέθους γραμματοσειράς";
 "Default" = "Προεπιλογή";
 "Default profile" = "Προεπιλεγμένο προφίλ";
@@ -410,6 +417,7 @@
 "Faint" = "Αχνά";
 "Faint Italic" = "Αχνά πλάγια";
 "Fallback fonts" = "Εφεδρικές γραμματοσειρές";
+"Fallback" = "Εφεδρική γραμματοσειρά";
 "Faster command output processing, including coloured text, multilingual text and full-screen editor updates." = "Ταχύτερη επεξεργασία της εξόδου εντολών, συμπεριλαμβανομένου έγχρωμου και πολύγλωσσου κειμένου και ενημερώσεων προγραμμάτων επεξεργασίας πλήρους οθόνης.";
 "Faster plain, ANSI-coloured and Unicode output through batched parsing, compact scrollback storage and fewer allocations." = "Ταχύτερη απλή έξοδος, έγχρωμη έξοδος ANSI και έξοδος Unicode χάρη στην ομαδοποιημένη ανάλυση, τη συμπαγή αποθήκευση ιστορικού κύλισης και τις λιγότερες δεσμεύσεις μνήμης.";
 "Faster rendering of truecolor block animations, with bounded colour caches during long sessions." = "Ταχύτερη απόδοση κινούμενων μπλοκ σε πραγματικό χρώμα, με κρυφές μνήμες χρωμάτων περιορισμένου μεγέθους στις μεγάλες συνεδρίες.";
@@ -452,6 +460,7 @@
 "Glass opacity" = "Αδιαφάνεια γυαλιού";
 "Glass style" = "Στιλ γυαλιού";
 "Global shortcut" = "Καθολική συντόμευση";
+"Glyph Inspector shows the original Unicode sequence and lets you copy its NFC and NFD forms." = "Η επιθεώρηση γλυφών εμφανίζει την αρχική ακολουθία Unicode και επιτρέπει την αντιγραφή των μορφών NFC και NFD.";
 "Glyph Inspector" = "Επιθεωρητής γλυφών";
 "Glyph hits" = "Επιτυχείς αναζητήσεις γλυφών";
 "Go to Start" = "Αρχή";
@@ -475,6 +484,7 @@
 "Horizontal cell padding (pt)" = "Οριζόντιο εσωτερικό περιθώριο κελιού (στιγμές)";
 "Hyperlink" = "Υπερσύνδεσμος";
 "Improved" = "Βελτιώσεις";
+"In cell" = "Στο κελί";
 "In-app installation is available in signed releases. This build opens downloads in your browser." = "Η εγκατάσταση μέσα από την εφαρμογή είναι διαθέσιμη σε υπογεγραμμένες εκδόσεις. Αυτή η δομή ανοίγει τις λήψεις στο πρόγραμμα περιήγησής σας.";
 "Include window chrome" = "Συμπερίληψη πλαισίου και χειριστηρίων παραθύρου";
 "Includes the entire recording and all raw output, even hidden text and secrets. Trimming and masking do not apply." = "Περιλαμβάνει ολόκληρη την εγγραφή και όλη την ανεπεξέργαστη έξοδο, ακόμη και κρυφό κείμενο και απόρρητα στοιχεία. Η περικοπή και η κάλυψη δεν εφαρμόζονται.";
@@ -485,6 +495,7 @@
 "Index" = "Δείκτης";
 "Ink  x %.2f  y %.2f  w %.2f  h %.2f" = "Μελάνη  x %.2f  y %.2f  π %.2f  υ %.2f";
 "Ink / paper  " = "Μελάνη / χαρτί  ";
+"Ink" = "Μελάνι";
 "Inline bitmap images use display-scaled dimensions when fitting the terminal width, preventing oversized images on Retina displays." = "Οι ενσωματωμένες εικόνες bitmap χρησιμοποιούν διαστάσεις προσαρμοσμένες στην κλίμακα της οθόνης κατά την προσαρμογή στο πλάτος του τερματικού, ώστε να μην εμφανίζονται υπερβολικά μεγάλες σε οθόνες Retina.";
 "Input goes to every live pane in this tab. Turn off Shell → Broadcast Input to Tab to stop." = "Η είσοδος αποστέλλεται σε όλα τα τμήματα αυτής της καρτέλας που λειτουργούν. Για διακοπή, απενεργοποιήστε την επιλογή Κέλυφος → Μετάδοση εισόδου στην καρτέλα.";
 "Input is still being sent to this session. Try detaching again shortly." = "Εξακολουθεί να αποστέλλεται είσοδος σε αυτή τη συνεδρία. Δοκιμάστε να την αποσυνδέσετε ξανά σε λίγο.";
@@ -597,6 +608,7 @@
 "Minimize" = "Ελαχιστοποίηση";
 "Minor improvements and bug fixes." = "Μικρές βελτιώσεις και διορθώσεις σφαλμάτων.";
 "Mode" = "Τρόπος";
+"More details" = "Περισσότερες λεπτομέρειες";
 "More efficient Metal snapshots and text preparation, with output scheduling matched to the display refresh rate." = "Αποδοτικότερη λήψη στιγμιοτύπων Metal και προετοιμασία κειμένου, με χρονισμό της εξόδου προσαρμοσμένο στον ρυθμό ανανέωσης της οθόνης.";
 "More efficient screen updates avoid redundant work within a batch while preserving terminal contents, scrollback and command replies." = "Αποδοτικότερες ενημερώσεις οθόνης αποφεύγουν την περιττή εργασία σε κάθε παρτίδα, διατηρώντας τα περιεχόμενα τερματικού, το ιστορικό κύλισης και τις απαντήσεις εντολών.";
 "Moth could not lock its session recovery folder." = "Το Moth δεν μπόρεσε να κλειδώσει τον φάκελο ανάκτησης συνεδριών.";

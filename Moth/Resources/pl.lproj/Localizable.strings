@@ -22,6 +22,7 @@
 "A saved tab can contain up to nine panes." = "Zachowana karta może zawierać do dziewięciu paneli.";
 "A subtle accompaniment to your typing." = "Delikatne dźwięki towarzyszące pisaniu.";
 "A theme supplies starting colours. Font, cursor and background settings can be customised in this window. Choosing a theme resets custom theme colours." = "Motyw określa początkowe kolory. W tym oknie możesz dostosować czcionkę, kursor i tło. Wybranie motywu resetuje własne kolory motywu.";
+"Advance" = "Posuw";
 "ANSI colours must contain 16 six-digit colours (normal 0–7, then bright 8–15), or [] for defaults." = "Kolory ANSI muszą zawierać 16 sześciocyfrowych wartości (najpierw zwykłe 0–7, potem jasne 8–15). Aby użyć domyślnych, wpisz [].";
 "ANSI faint colour" = "Kolor przyciemnionego tekstu ANSI";
 "ANSI palette" = "Paleta ANSI";
@@ -72,6 +73,7 @@
 "Apply typography to {0}?" = "Zastosować ustawienia typograficzne do {0}?";
 "Arpeggiating" = "Arpeggio";
 "Ascending" = "W górę";
+"Ascent / descent" = "Wydłużenia górne / dolne";
 "Atlas" = "Atlas";
 "Audio could not start: {0}" = "Nie udało się uruchomić dźwięku: {0}";
 "Audio renderer did not produce samples." = "Moduł renderowania dźwięku nie wygenerował próbek.";
@@ -94,6 +96,7 @@
 "Baseline  {0} pt from bottom" = "Linia bazowa  {0} pkt od dołu";
 "Baseline movement is limited by the available vertical space. Increase vertical padding for more travel." = "Ruch linii bazowej jest ograniczony przez dostępne miejsce w pionie. Zwiększ pionowe marginesy wewnętrzne, aby poszerzyć zakres ruchu.";
 "Baseline offset (pt)" = "Przesunięcie linii bazowej (pkt)";
+"Baseline" = "Linia bazowa";
 "Batched terminal input, compact cell storage, reusable scrollback rows and bounded text-rendering caches." = "Przetwarzanie danych wejściowych terminala partiami, zwarty zapis komórek, wielokrotne używanie wierszy historii przewijania i ograniczone pamięci podręczne renderowania tekstu.";
 "Bell" = "Dzwonek";
 "Bell mode: off, visual, sound, or both. Style: border, flash, or window-border; intensity 0–1; thickness 1–12 points. Use a macOS sound name, a bundled Moth sound, or an absolute audio file path, volume 0–1, duration 0.08–1 seconds, and an optional six-digit colour." = "Tryb dzwonka: off, visual, sound lub both. Styl: border, flash lub window-border. Intensywność 0–1, grubość 1–12 pkt. Podaj nazwę dźwięku macOS, dźwięk dołączony do Moth lub bezwzględną ścieżkę do pliku audio, głośność 0–1, czas trwania 0.08–1 s i opcjonalnie sześciocyfrowy kolor.";
@@ -126,6 +129,9 @@
 "Build identifiers show the source commit." = "Identyfikatory kompilacji wskazują commit źródłowy.";
 "Build {0}" = "Kompilacja {0}";
 "Bundled fonts" = "Dołączone czcionki";
+"Cell" = "Komórka";
+"Composed" = "Złożona";
+"Copy text" = "Kopiuj tekst";
 "CPU draw" = "Rysowanie przez CPU";
 "CSI entry" = "Początek CSI";
 "CSI ignore" = "Ignorowanie CSI";
@@ -306,6 +312,7 @@
 "DCS parameters" = "Parametry DCS";
 "DCS passthrough" = "Przekazywanie DCS";
 "DCS · Device control string" = "DCS · Ciąg sterujący urządzenia";
+"Decomposed" = "Rozłożona";
 "Decrease Font Size" = "Zmniejsz czcionkę";
 "Default" = "Domyślny";
 "Default profile" = "Profil domyślny";
@@ -410,6 +417,7 @@
 "Faint" = "Przyciemniony";
 "Faint Italic" = "Przyciemniona kursywa";
 "Fallback fonts" = "Czcionki zastępcze";
+"Fallback" = "Font zastępczy";
 "Faster command output processing, including coloured text, multilingual text and full-screen editor updates." = "Szybsze przetwarzanie danych wyjściowych poleceń, w tym kolorowego tekstu, tekstu wielojęzycznego i aktualizacji edytorów pełnoekranowych.";
 "Faster plain, ANSI-coloured and Unicode output through batched parsing, compact scrollback storage and fewer allocations." = "Szybsze wyświetlanie zwykłego tekstu, tekstu z kolorami ANSI i tekstu Unicode dzięki analizie partiami, zwartemu zapisowi historii przewijania i rzadszemu przydzielaniu pamięci.";
 "Faster rendering of truecolor block animations, with bounded colour caches during long sessions." = "Szybsze renderowanie animacji blokowych w pełnym kolorze i ograniczona wielkość pamięci podręcznych kolorów podczas długich sesji.";
@@ -452,6 +460,7 @@
 "Glass opacity" = "Krycie szkła";
 "Glass style" = "Styl szkła";
 "Global shortcut" = "Globalny skrót klawiszowy";
+"Glyph Inspector shows the original Unicode sequence and lets you copy its NFC and NFD forms." = "Inspektor glifów pokazuje oryginalną sekwencję Unicode i pozwala kopiować jej formy NFC i NFD.";
 "Glyph Inspector" = "Inspektor glifów";
 "Glyph hits" = "Trafienia glifów";
 "Go to Start" = "Początek";
@@ -475,6 +484,7 @@
 "Horizontal cell padding (pt)" = "Poziomy margines wewnętrzny komórki (pkt)";
 "Hyperlink" = "Hiperłącze";
 "Improved" = "Ulepszono";
+"In cell" = "W komórce";
 "In-app installation is available in signed releases. This build opens downloads in your browser." = "Instalowanie z poziomu aplikacji jest dostępne w podpisanych wydaniach. Ta kompilacja otwiera stronę pobierania w przeglądarce.";
 "Include window chrome" = "Uwzględnij ramkę i elementy sterujące okna";
 "Includes the entire recording and all raw output, even hidden text and secrets. Trimming and masking do not apply." = "Obejmuje całe nagranie i wszystkie nieprzetworzone dane wyjściowe, nawet ukryty tekst i poufne informacje. Przycinanie i maskowanie nie mają zastosowania.";
@@ -485,6 +495,7 @@
 "Index" = "Indeks";
 "Ink  x %.2f  y %.2f  w %.2f  h %.2f" = "Rysunek  x %.2f  y %.2f  szer. %.2f  wys. %.2f";
 "Ink / paper  " = "Atrament / papier  ";
+"Ink" = "Obrys";
 "Inline bitmap images use display-scaled dimensions when fitting the terminal width, preventing oversized images on Retina displays." = "Podczas dopasowywania osadzonych obrazów bitmapowych do szerokości terminala uwzględniana jest skala ekranu. Dzięki temu obrazy na wyświetlaczach Retina nie są zbyt duże.";
 "Input goes to every live pane in this tab. Turn off Shell → Broadcast Input to Tab to stop." = "Dane wejściowe trafiają do każdego działającego panelu na tej karcie. Aby to zatrzymać, wyłącz Powłoka → Rozsyłaj dane wejściowe na kartę.";
 "Input is still being sent to this session. Try detaching again shortly." = "Do tej sesji nadal są wysyłane dane wejściowe. Za chwilę spróbuj ponownie ją odłączyć.";
@@ -597,6 +608,7 @@
 "Minimize" = "Minimalizuj";
 "Minor improvements and bug fixes." = "Drobne ulepszenia i poprawki błędów.";
 "Mode" = "Tryb";
+"More details" = "Więcej szczegółów";
 "More efficient Metal snapshots and text preparation, with output scheduling matched to the display refresh rate." = "Wydajniejsze tworzenie migawek Metal i przygotowywanie tekstu oraz harmonogram wyświetlania danych dostosowany do częstotliwości odświeżania ekranu.";
 "More efficient screen updates avoid redundant work within a batch while preserving terminal contents, scrollback and command replies." = "Wydajniejsze odświeżanie ekranu eliminuje powtarzanie pracy w obrębie partii danych, zachowując zawartość terminala, historię przewijania i odpowiedzi na polecenia.";
 "Moth could not lock its session recovery folder." = "Moth nie może zablokować folderu odzyskiwania sesji.";

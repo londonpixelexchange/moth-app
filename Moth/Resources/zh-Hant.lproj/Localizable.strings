@@ -22,6 +22,7 @@
 "A saved tab can contain up to nine panes." = "已儲存的標籤頁最多可包含九個窗格。";
 "A subtle accompaniment to your typing." = "鍵入時輕柔的伴奏。";
 "A theme supplies starting colours. Font, cursor and background settings can be customised in this window. Choosing a theme resets custom theme colours." = "主題提供初始顏色。你可以在此視窗中自訂字體、游標和背景設定。選取主題會重置自訂的主題顏色。";
+"Advance" = "前進寬度";
 "ANSI colours must contain 16 six-digit colours (normal 0–7, then bright 8–15), or [] for defaults." = "ANSI 顏色須包含 16 個六位顏色值（先是一般色 0–7，然後是亮色 8–15），或填寫 [] 以使用預設值。";
 "ANSI faint colour" = "ANSI 暗淡文字顏色";
 "ANSI palette" = "ANSI 調色盤";
@@ -72,6 +73,7 @@
 "Apply typography to {0}?" = "將排版設定套用至{0}？";
 "Arpeggiating" = "琶音";
 "Ascending" = "上行";
+"Ascent / descent" = "上升 / 下降";
 "Atlas" = "圖集";
 "Audio could not start: {0}" = "無法啟動音訊：{0}";
 "Audio renderer did not produce samples." = "音訊算繪器未產生取樣。";
@@ -94,6 +96,7 @@
 "Baseline  {0} pt from bottom" = "基線  距底部 {0} 磅";
 "Baseline movement is limited by the available vertical space. Increase vertical padding for more travel." = "基線移動範圍受可用垂直空間限制。增大垂直內距可擴大移動範圍。";
 "Baseline offset (pt)" = "基線偏移量（磅）";
+"Baseline" = "基線";
 "Batched terminal input, compact cell storage, reusable scrollback rows and bounded text-rendering caches." = "批次處理終端機輸入，緊湊儲存字元格，重複使用回捲記錄中的行，並限制文字算繪快取的大小。";
 "Bell" = "響鈴";
 "Bell mode: off, visual, sound, or both. Style: border, flash, or window-border; intensity 0–1; thickness 1–12 points. Use a macOS sound name, a bundled Moth sound, or an absolute audio file path, volume 0–1, duration 0.08–1 seconds, and an optional six-digit colour." = "響鈴模式：off、visual、sound 或 both。樣式：border、flash 或 window-border。強度 0–1，粗細 1–12 磅。請使用 macOS 聲音名稱、Moth 隨附聲音或音訊檔案的絕對路徑，音量為 0–1，時長為 0.08–1 秒，還可指定六位顏色值。";
@@ -126,6 +129,9 @@
 "Build identifiers show the source commit." = "建置識別碼會顯示原始碼提交。";
 "Build {0}" = "建置版本 {0}";
 "Bundled fonts" = "隨附字體";
+"Cell" = "儲存格";
+"Composed" = "組合形式";
+"Copy text" = "複製文字";
 "CPU draw" = "CPU 繪製";
 "CSI entry" = "CSI 入口";
 "CSI ignore" = "CSI 忽略";
@@ -306,6 +312,7 @@
 "DCS parameters" = "DCS 參數";
 "DCS passthrough" = "DCS 直通";
 "DCS · Device control string" = "DCS · 裝置控制字串";
+"Decomposed" = "分解形式";
 "Decrease Font Size" = "減小字體";
 "Default" = "預設";
 "Default profile" = "預設描述檔";
@@ -410,6 +417,7 @@
 "Faint" = "暗淡";
 "Faint Italic" = "暗淡斜體";
 "Fallback fonts" = "後備字體";
+"Fallback" = "替代字體";
 "Faster command output processing, including coloured text, multilingual text and full-screen editor updates." = "更快地處理指令輸出，包括彩色文字、多語言文字和全螢幕編輯器的更新。";
 "Faster plain, ANSI-coloured and Unicode output through batched parsing, compact scrollback storage and fewer allocations." = "透過批次解析、緊湊儲存回捲記錄和減少記憶體配置，加快了純文字、ANSI 彩色文字和 Unicode 輸出。";
 "Faster rendering of truecolor block animations, with bounded colour caches during long sessions." = "加快了真彩色方塊動畫的算繪，並限制了長時間工作階段中的顏色快取大小。";
@@ -452,6 +460,7 @@
 "Glass opacity" = "玻璃不透明度";
 "Glass style" = "玻璃樣式";
 "Global shortcut" = "全域快速鍵";
+"Glyph Inspector shows the original Unicode sequence and lets you copy its NFC and NFD forms." = "字形檢查器會顯示原始 Unicode 序列，並可拷貝其 NFC 和 NFD 形式。";
 "Glyph Inspector" = "字形檢查器";
 "Glyph hits" = "字形命中次數";
 "Go to Start" = "開頭";
@@ -475,6 +484,7 @@
 "Horizontal cell padding (pt)" = "字元格水平內距（點）";
 "Hyperlink" = "超連結";
 "Improved" = "改進";
+"In cell" = "儲存格內";
 "In-app installation is available in signed releases. This build opens downloads in your browser." = "已簽名的發行版支援在 App 內安裝。此建置版本會在瀏覽器中打開下載頁面。";
 "Include window chrome" = "包含視窗框架和控制元件";
 "Includes the entire recording and all raw output, even hidden text and secrets. Trimming and masking do not apply." = "包含完整的錄製內容和所有原始輸出，包括隱藏文字和機密資訊。裁剪和遮蓋不會生效。";
@@ -485,6 +495,7 @@
 "Index" = "索引";
 "Ink  x %.2f  y %.2f  w %.2f  h %.2f" = "著墨區  x %.2f  y %.2f  寬 %.2f  高 %.2f";
 "Ink / paper  " = "墨色/紙色  ";
+"Ink" = "墨跡";
 "Inline bitmap images use display-scaled dimensions when fitting the terminal width, preventing oversized images on Retina displays." = "內嵌點陣圖適應終端機寬度時會按顯示器縮放比例計算尺寸，避免影像在 Retina 顯示器上過大。";
 "Input goes to every live pane in this tab. Turn off Shell → Broadcast Input to Tab to stop." = "輸入會傳送到此標籤頁中所有執行中的窗格。關閉「Shell」→「向標籤頁廣播輸入」即可停止。";
 "Input is still being sent to this session. Try detaching again shortly." = "仍在向此工作階段傳送輸入。請稍後再嘗試分離。";
@@ -597,6 +608,7 @@
 "Minimize" = "縮到最小";
 "Minor improvements and bug fixes." = "小幅改進和錯誤修正。";
 "Mode" = "模式";
+"More details" = "更多詳細資訊";
 "More efficient Metal snapshots and text preparation, with output scheduling matched to the display refresh rate." = "提高了 Metal 快照和文字準備的效率，並根據顯示器重新整理率排程輸出。";
 "More efficient screen updates avoid redundant work within a batch while preserving terminal contents, scrollback and command replies." = "提高了螢幕更新效率，避免在同一批次中重複處理，同時保留終端機內容、回捲記錄和指令回應。";
 "Moth could not lock its session recovery folder." = "Moth 無法鎖定工作階段恢復檔案夾。";

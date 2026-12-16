@@ -470,7 +470,20 @@ open class Terminal {
     var reverseWraparound: Bool = false
     weak var tdel: TerminalDelegate?
     private var curAttr: Attribute = CharData.defaultAttr
-    private var charToIndexMap: [Character:Int32] = [:]
+    // Character equality folds canonically equivalent sequences. A cell must
+    // retain the exact scalars supplied by the terminal, even across cache hits.
+    private struct GraphemeKey: Hashable {
+        let character: Character
+
+        static func == (lhs: Self, rhs: Self) -> Bool {
+            lhs.character.utf8.elementsEqual(rhs.character.utf8)
+        }
+
+        func hash(into hasher: inout Hasher) {
+            for byte in character.utf8 { hasher.combine(byte) }
+        }
+    }
+    private var charToIndexMap: [GraphemeKey:Int32] = [:]
     private var indexToCharMap: [Int32: Character] = [:]
     private var lastCharIndex: Int32 = Int32(CharData.maxRune + 1)
     var gLevel: UInt8 = 0
@@ -1861,11 +1874,12 @@ open class Terminal {
         if char.utf16.count == 1 {
             return Int32(char.utf16.first!)
         }
-        if let existingIdx = charToIndexMap [char] {
+        let key = GraphemeKey(character: char)
+        if let existingIdx = charToIndexMap [key] {
             return existingIdx
         }
         let newIndex = lastCharIndex
-        charToIndexMap [char] = newIndex
+        charToIndexMap [key] = newIndex
         indexToCharMap [newIndex] = char
         lastCharIndex = lastCharIndex + 1
         return newIndex

@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.36.0
+
+### Added
+
+- Glyph Inspector shows the magnified glyph beside its Unicode code points and font metrics. Toggle the guides to examine the cell, baseline, ascent, descent, ink bounds and advance.
+- Compare and copy the composed (NFC) and decomposed (NFD) forms of a character. The inspector marks the sequence stored in the cell and includes both forms in the JSON export.
+
+### Fixed
+
+- Terminal cells preserve the original order of combining marks even when an equivalent sequence appeared earlier.
+
 ## 0.35.1
 
 ### Fixed

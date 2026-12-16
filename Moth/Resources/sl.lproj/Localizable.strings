@@ -22,6 +22,7 @@
 "A saved tab can contain up to nine panes." = "Shranjeni zavihek lahko vsebuje največ devet podoken.";
 "A subtle accompaniment to your typing." = "Nežna spremljava tipkanja.";
 "A theme supplies starting colours. Font, cursor and background settings can be customised in this window. Choosing a theme resets custom theme colours." = "Tema določa začetne barve. V tem oknu lahko prilagodite nastavitve pisave, kazalke in ozadja. Z izbiro teme ponastavite prilagojene barve teme.";
+"Advance" = "Pomik";
 "ANSI colours must contain 16 six-digit colours (normal 0–7, then bright 8–15), or [] for defaults." = "Za barve ANSI navedite 16 šestmestnih barvnih vrednosti (najprej običajne 0–7, nato svetle 8–15) ali [] za privzete vrednosti.";
 "ANSI faint colour" = "Barva medlega besedila ANSI";
 "ANSI palette" = "Paleta ANSI";
@@ -72,6 +73,7 @@
 "Apply typography to {0}?" = "Želite uporabiti tipografijo za »{0}«?";
 "Arpeggiating" = "Arpeggio";
 "Ascending" = "Naraščajoče";
+"Ascent / descent" = "Zgornji / spodnji del";
 "Atlas" = "Atlas";
 "Audio could not start: {0}" = "Zvoka ni bilo mogoče zagnati: {0}";
 "Audio renderer did not produce samples." = "Izrisovalnik zvoka ni ustvaril vzorcev.";
@@ -94,6 +96,7 @@
 "Baseline  {0} pt from bottom" = "Osnovnica  {0} pt od spodnjega roba";
 "Baseline movement is limited by the available vertical space. Increase vertical padding for more travel." = "Pomik osnovnice omejuje razpoložljivi navpični prostor. Za večji pomik povečajte navpični notranji odmik.";
 "Baseline offset (pt)" = "Odmik osnovnice (točke)";
+"Baseline" = "Osnovnica";
 "Batched terminal input, compact cell storage, reusable scrollback rows and bounded text-rendering caches." = "Paketna obdelava vnosa v terminal, strnjeno shranjevanje celic, ponovna uporaba vrstic zgodovine pomikanja in omejeni predpomnilniki za izris besedila.";
 "Bell" = "Zvonec";
 "Bell mode: off, visual, sound, or both. Style: border, flash, or window-border; intensity 0–1; thickness 1–12 points. Use a macOS sound name, a bundled Moth sound, or an absolute audio file path, volume 0–1, duration 0.08–1 seconds, and an optional six-digit colour." = "Način zvonca: off, visual, sound ali both. Slog: border, flash ali window-border. Intenzivnost: 0–1. Debelina: 1–12 točk. Uporabite ime zvoka sistema macOS, zvok, priložen aplikaciji Moth, ali absolutno pot do zvočne datoteke, glasnost 0–1, trajanje 0.08–1 sekunde in po želji šestmestno barvno vrednost.";
@@ -126,6 +129,9 @@
 "Build identifiers show the source commit." = "Identifikatorji graditev prikazujejo izvorno potrditev sprememb.";
 "Build {0}" = "Graditev {0}";
 "Bundled fonts" = "Priložene pisave";
+"Cell" = "Celica";
+"Composed" = "Sestavljena";
+"Copy text" = "Kopiraj besedilo";
 "CPU draw" = "Izris na procesorju";
 "CSI entry" = "Začetek CSI";
 "CSI ignore" = "Prezrtje CSI";
@@ -306,6 +312,7 @@
 "DCS parameters" = "Parametri DCS";
 "DCS passthrough" = "Posredovanje DCS";
 "DCS · Device control string" = "DCS · Krmilni niz naprave";
+"Decomposed" = "Razstavljena";
 "Decrease Font Size" = "Zmanjšaj velikost pisave";
 "Default" = "Privzeto";
 "Default profile" = "Privzeti profil";
@@ -410,6 +417,7 @@
 "Faint" = "Medlo";
 "Faint Italic" = "Medlo ležeče";
 "Fallback fonts" = "Nadomestne pisave";
+"Fallback" = "Nadomestna pisava";
 "Faster command output processing, including coloured text, multilingual text and full-screen editor updates." = "Hitrejša obdelava izhoda ukazov, tudi barvnega in večjezičnega besedila ter posodobitev celozaslonskih urejevalnikov.";
 "Faster plain, ANSI-coloured and Unicode output through batched parsing, compact scrollback storage and fewer allocations." = "Hitrejši navadni izhod, izhod v barvah ANSI in izhod Unicode zaradi paketnega razčlenjevanja, strnjenega shranjevanja zgodovine pomikanja in manj dodelitev pomnilnika.";
 "Faster rendering of truecolor block animations, with bounded colour caches during long sessions." = "Hitrejši izris animacij blokov v polnih barvah z omejenimi barvnimi predpomnilniki med dolgimi sejami.";
@@ -452,6 +460,7 @@
 "Glass opacity" = "Neprosojnost stekla";
 "Glass style" = "Slog stekla";
 "Global shortcut" = "Sistemska bližnjica";
+"Glyph Inspector shows the original Unicode sequence and lets you copy its NFC and NFD forms." = "Pregledovalnik glifov prikaže izvirno zaporedje Unicode in omogoča kopiranje oblik NFC in NFD.";
 "Glyph Inspector" = "Pregledovalnik glifov";
 "Glyph hits" = "Zadetki glifov";
 "Go to Start" = "Začetek";
@@ -475,6 +484,7 @@
 "Horizontal cell padding (pt)" = "Vodoravni notranji odmik celice (točke)";
 "Hyperlink" = "Hiperpovezava";
 "Improved" = "Izboljšano";
+"In cell" = "V celici";
 "In-app installation is available in signed releases. This build opens downloads in your browser." = "Namestitev znotraj aplikacije je na voljo v podpisanih izdajah. Ta gradnja odpre prenose v brskalniku.";
 "Include window chrome" = "Vključi okvir in kontrolnike okna";
 "Includes the entire recording and all raw output, even hidden text and secrets. Trimming and masking do not apply." = "Vključuje celoten posnetek in ves neobdelani izhod, tudi skrito besedilo in zaupne podatke. Obrezovanje in zakrivanje se ne upoštevata.";
@@ -485,6 +495,7 @@
 "Index" = "Indeks";
 "Ink  x %.2f  y %.2f  w %.2f  h %.2f" = "Črnilo  x %.2f  y %.2f  š %.2f  v %.2f";
 "Ink / paper  " = "Črnilo / papir  ";
+"Ink" = "Črnilo";
 "Inline bitmap images use display-scaled dimensions when fitting the terminal width, preventing oversized images on Retina displays." = "Vdelane bitne slike pri prilagajanju širini terminala upoštevajo merilo zaslona, zato na zaslonih Retina niso prevelike.";
 "Input goes to every live pane in this tab. Turn off Shell → Broadcast Input to Tab to stop." = "Vnos se pošilja vsem delujočim podoknom na tem zavihku. Za ustavitev izklopite Lupina → Oddajaj vnos vsem podoknom zavihka.";
 "Input is still being sent to this session. Try detaching again shortly." = "V to sejo se še vedno pošilja vnos. Kmalu znova poskusite odklopiti sejo.";
@@ -597,6 +608,7 @@
 "Minimize" = "Pomanjšaj";
 "Minor improvements and bug fixes." = "Manjše izboljšave in popravki napak.";
 "Mode" = "Način";
+"More details" = "Več podrobnosti";
 "More efficient Metal snapshots and text preparation, with output scheduling matched to the display refresh rate." = "Učinkovitejši posnetki stanja Metal in priprava besedila s časovnim razporejanjem izhoda, usklajenim s hitrostjo osveževanja zaslona.";
 "More efficient screen updates avoid redundant work within a batch while preserving terminal contents, scrollback and command replies." = "Učinkovitejše posodobitve zaslona preprečujejo odvečno delo v posameznem paketu, pri tem pa ohranijo vsebino terminala, zgodovino pomikanja in odgovore na ukaze.";
 "Moth could not lock its session recovery folder." = "Moth ni mogel zakleniti mape za obnovitev sej.";
