@@ -135,7 +135,7 @@
 "CPU draw" = "Piirtoaika suorittimella";
 "CSI entry" = "CSI-alku";
 "CSI ignore" = "CSI:n ohitus";
-"CSI intermediate" = "CSI-välimerkit";
+"CSI intermediate" = "CSI-välitavut";
 "CSI parameters" = "CSI-parametrit";
 "Cancel" = "Kumoa";
 "Cancelling or failing to save recovery state leaves sessions connected. Updates default to Cancel when a running pane cannot be preserved." = "Jos kumoat palautustilan tallennuksen tai tallennus epäonnistuu, istuntojen yhteydet säilyvät. Jos käynnissä olevaa osiota ei voi säilyttää, päivityksen oletusvalinta on Kumoa.";
@@ -1202,5 +1202,5 @@
 "Clearing scrollback now resets the scrollbar immediately." = "Vierityspalkki palautuu heti alkutilaan, kun tyhjennät vierityshistorian.";
 "Changing the scrollback limit no longer moves selections to unrelated text." = "Vierityshistorian enimmäispituuden muuttaminen ei enää siirrä valintaa toiseen tekstiin.";
 "Saved scrollback preserves emoji and spacing." = "Emojit ja välilyönnit säilyvät tallennetussa vierityshistoriassa.";
-"The pointer becomes an arrow when apps request mouse events. Hold Shift and drag to select text in Moth." = "Osoitin vaihtuu, kun ohjelma pyytää hiiritapahtumia. Valitse tekstiä Mothissa vetämällä vaihtonäppäin painettuna.";
+"The pointer becomes an arrow when apps request mouse events. Hold Shift and drag to select text in Moth." = "Hiiren osoitin muuttuu nuoleksi, kun sovellus pyytää hiiritapahtumia. Valitse tekstiä Mothissa vetämällä vaihtonäppäin painettuna.";
 "Programs can change colours, pointer shapes and text size, and add icons and buttons to notifications (OSC 21, 22, 66 and 99)." = "Ohjelmat voivat muuttaa värejä, osoittimen muotoa ja tekstin kokoa sekä lisätä ilmoituksiin kuvakkeita ja painikkeita (OSC 21, 22, 66 ja 99).";

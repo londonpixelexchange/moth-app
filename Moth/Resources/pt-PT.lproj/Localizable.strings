@@ -495,7 +495,7 @@
 "Index" = "Índice";
 "Ink  x %.2f  y %.2f  w %.2f  h %.2f" = "Tinta  x %.2f  y %.2f  larg. %.2f  alt. %.2f";
 "Ink / paper  " = "Tinta / papel  ";
-"Ink" = "Tinta";
+"Ink" = "Limites do glifo";
 "Inline bitmap images use display-scaled dimensions when fitting the terminal width, preventing oversized images on Retina displays." = "Ao ajustar as imagens de mapa de bits incorporadas à largura do terminal, são usadas dimensões à escala do ecrã, evitando imagens demasiado grandes nos ecrãs Retina.";
 "Input goes to every live pane in this tab. Turn off Shell → Broadcast Input to Tab to stop." = "A entrada é enviada para todos os painéis em execução deste separador. Para parar, desative Shell → Transmitir entrada para o separador.";
 "Input is still being sent to this session. Try detaching again shortly." = "Ainda estão a ser enviados dados para esta sessão. Volte a tentar desanexá-la dentro de instantes.";
@@ -1198,9 +1198,9 @@
 "Scrolling and Unicode output use less processing time, and session recovery uses less memory." = "A deslocação e a saída Unicode exigem menos tempo de processamento e a recuperação de sessões usa menos memória.";
 "Desktop notifications now work in background tabs and in panes hidden behind a maximised pane. Clicking a notification opens the sending pane." = "As notificações de secretária funcionam agora nos separadores em segundo plano e nos painéis ocultos por um painel maximizado. Clicar numa notificação abre o painel de origem.";
 "Bell in background tab" = "Campainha num separador em segundo plano";
-"The window border now follows the window edges as you resize it." = "O contorno da janela ajusta-se agora sem atraso ao redimensioná-la.";
+"The window border now follows the window edges as you resize it." = "O contorno da janela acompanha agora as extremidades da janela ao redimensioná-la.";
 "Clearing scrollback now resets the scrollbar immediately." = "Ao limpar o histórico de deslocamento, a barra de deslocamento volta de imediato à posição inicial.";
 "Changing the scrollback limit no longer moves selections to unrelated text." = "Alterar o limite do histórico de deslocamento já não move a seleção para outro texto.";
 "Saved scrollback preserves emoji and spacing." = "O histórico guardado mantém os emojis e os espaços.";
-"The pointer becomes an arrow when apps request mouse events. Hold Shift and drag to select text in Moth." = "O ponteiro muda quando uma aplicação solicita eventos do rato. Arraste com Shift premido para selecionar texto no Moth.";
+"The pointer becomes an arrow when apps request mouse events. Hold Shift and drag to select text in Moth." = "O ponteiro passa a ser uma seta quando uma aplicação solicita eventos do rato. Arraste com Shift premido para selecionar texto no Moth.";
 "Programs can change colours, pointer shapes and text size, and add icons and buttons to notifications (OSC 21, 22, 66 and 99)." = "Os programas podem alterar as cores, a forma do ponteiro e o tamanho do texto e adicionar ícones e botões às notificações (OSC 21, 22, 66 e 99).";

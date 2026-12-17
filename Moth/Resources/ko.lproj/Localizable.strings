@@ -73,7 +73,7 @@
 "Apply typography to {0}?" = "{0}에 타이포그래피를 적용하시겠습니까?";
 "Arpeggiating" = "아르페지오";
 "Ascending" = "상행";
-"Ascent / descent" = "상승 / 하강";
+"Ascent / descent" = "어센트 / 디센트";
 "Atlas" = "아틀라스";
 "Audio could not start: {0}" = "오디오를 시작할 수 없습니다: {0}";
 "Audio renderer did not produce samples." = "오디오 렌더러가 샘플을 생성하지 못했습니다.";
@@ -495,7 +495,7 @@
 "Index" = "인덱스";
 "Ink  x %.2f  y %.2f  w %.2f  h %.2f" = "잉크  x %.2f  y %.2f  너비 %.2f  높이 %.2f";
 "Ink / paper  " = "잉크 / 용지  ";
-"Ink" = "잉크";
+"Ink" = "글리프 경계";
 "Inline bitmap images use display-scaled dimensions when fitting the terminal width, preventing oversized images on Retina displays." = "인라인 비트맵 이미지를 터미널 너비에 맞출 때 디스플레이 배율을 반영한 크기를 사용하여 Retina 디스플레이에서 이미지가 지나치게 크게 표시되지 않습니다.";
 "Input goes to every live pane in this tab. Turn off Shell → Broadcast Input to Tab to stop." = "입력이 이 탭에서 실행 중인 모든 패널로 전송됩니다. 중단하려면 셸 → 탭에 입력 일괄 전송을 끄십시오.";
 "Input is still being sent to this session. Try detaching again shortly." = "이 세션에 아직 입력을 전송하고 있습니다. 잠시 후 다시 분리해 보십시오.";
@@ -1117,7 +1117,7 @@
 "Up to nine split panes per tab." = "탭당 최대 9개의 분할 패널을 사용할 수 있습니다.";
 "Updates" = "업데이트";
 "Use Option as Meta" = "Option을 Meta로 사용";
-"Use Save Report to save a copy, then attach it to an email to support@getmoth.dev." = "‘리포트 저장’을 사용하여 복사본을 저장한 다음 support@getmoth.dev에 보낼 이메일에 첨부하십시오.";
+"Use Save Report to save a copy, then attach it to an email to support@getmoth.dev." = "‘보고서 저장’을 사용하여 복사본을 저장한 다음 support@getmoth.dev에 보낼 이메일에 첨부하십시오.";
 "Use Theme Accent" = "테마 강조 색상 사용";
 "Use Theme Text Colour" = "테마 텍스트 색상 사용";
 "Use a non-empty audio clip up to 10 seconds long, with at most eight channels." = "비어 있지 않은 오디오 클립을 사용하십시오. 길이는 최대 10초이며 채널은 최대 8개입니다.";
@@ -1198,9 +1198,9 @@
 "Scrolling and Unicode output use less processing time, and session recovery uses less memory." = "스크롤 및 Unicode 출력 처리 시간이 단축되고 세션 복구에 필요한 메모리가 줄었습니다.";
 "Desktop notifications now work in background tabs and in panes hidden behind a maximised pane. Clicking a notification opens the sending pane." = "이제 백그라운드 탭과 최대화된 패널 뒤에 가려진 패널에서도 데스크탑 알림이 작동합니다. 알림을 클릭하면 알림을 보낸 패널이 열립니다.";
 "Bell in background tab" = "백그라운드 탭에서 벨 울림";
-"The window border now follows the window edges as you resize it." = "이제 윈도우 크기를 조절할 때 테두리가 지연 없이 따라옵니다.";
+"The window border now follows the window edges as you resize it." = "이제 윈도우 크기를 조절할 때 테두리가 윈도우 가장자리를 따라갑니다.";
 "Clearing scrollback now resets the scrollbar immediately." = "스크롤백을 지우면 스크롤 막대가 즉시 초기화됩니다.";
 "Changing the scrollback limit no longer moves selections to unrelated text." = "스크롤백 한도를 변경해도 선택 영역이 다른 텍스트로 이동하지 않습니다.";
 "Saved scrollback preserves emoji and spacing." = "스크롤백을 저장할 때 이모티콘과 공백이 유지됩니다.";
-"The pointer becomes an arrow when apps request mouse events. Hold Shift and drag to select text in Moth." = "앱이 마우스 이벤트를 요청하면 포인터가 바뀝니다. Shift를 누른 채 드래그하면 Moth에서 텍스트를 선택할 수 있습니다.";
+"The pointer becomes an arrow when apps request mouse events. Hold Shift and drag to select text in Moth." = "앱이 마우스 이벤트를 요청하면 마우스 포인터가 화살표로 바뀝니다. Shift를 누른 채 드래그하면 Moth에서 텍스트를 선택할 수 있습니다.";
 "Programs can change colours, pointer shapes and text size, and add icons and buttons to notifications (OSC 21, 22, 66 and 99)." = "프로그램에서 색상, 포인터 모양, 텍스트 크기를 변경하고 알림에 아이콘과 버튼을 추가할 수 있습니다(OSC 21, 22, 66, 99).";

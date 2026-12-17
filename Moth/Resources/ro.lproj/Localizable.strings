@@ -30,7 +30,7 @@
 "APC · Application command" = "APC · Comandă a aplicației";
 "About Moth" = "Despre Moth";
 "Accent colour" = "Culoare de accent";
-"Acknowledgements" = "Recunoașteri";
+"Acknowledgements" = "Mulțumiri";
 "Add Bookmark" = "Adaugă marcaj";
 "Add a colour (up to six)" = "Adaugă o culoare (maximum șase)";
 "Add animation colour" = "Adaugă o culoare la animație";
@@ -495,7 +495,7 @@
 "Index" = "Index";
 "Ink  x %.2f  y %.2f  w %.2f  h %.2f" = "Cerneală  x %.2f  y %.2f  lăț. %.2f  înălț. %.2f";
 "Ink / paper  " = "Cerneală / hârtie  ";
-"Ink" = "Cerneală";
+"Ink" = "Limitele glifei";
 "Inline bitmap images use display-scaled dimensions when fitting the terminal width, preventing oversized images on Retina displays." = "Imaginile bitmap încorporate folosesc dimensiuni adaptate la scara afișajului când sunt ajustate la lățimea terminalului, pentru a evita afișarea lor la dimensiuni excesive pe ecranele Retina.";
 "Input goes to every live pane in this tab. Turn off Shell → Broadcast Input to Tab to stop." = "Datele de intrare se trimit tuturor panourilor în execuție din această filă. Pentru a opri difuzarea, dezactivați Shell → Difuzează datele de intrare în toată fila.";
 "Input is still being sent to this session. Try detaching again shortly." = "Încă se trimit date către această sesiune. Încercați din nou să o detașați în scurt timp.";
@@ -1198,9 +1198,9 @@
 "Scrolling and Unicode output use less processing time, and session recovery uses less memory." = "Derularea și afișarea textului Unicode necesită mai puțin timp de procesare, iar recuperarea sesiunilor utilizează mai puțină memorie.";
 "Desktop notifications now work in background tabs and in panes hidden behind a maximised pane. Clicking a notification opens the sending pane." = "Notificările de pe desktop funcționează acum în filele din fundal și în panourile ascunse în spatele unui panou maximizat. Un clic pe notificare deschide panoul care a trimis-o.";
 "Bell in background tab" = "Sonerie într-o filă din fundal";
-"The window border now follows the window edges as you resize it." = "Conturul ferestrei se ajustează acum fără întârziere când o redimensionați.";
+"The window border now follows the window edges as you resize it." = "Conturul ferestrei urmărește acum marginile ferestrei când o redimensionați.";
 "Clearing scrollback now resets the scrollbar immediately." = "Bara de derulare revine imediat la poziția inițială când ștergeți istoricul derulării.";
 "Changing the scrollback limit no longer moves selections to unrelated text." = "Modificarea limitei istoricului derulării nu mai mută selecția pe alt text.";
 "Saved scrollback preserves emoji and spacing." = "Istoricul salvat păstrează emojiurile și spațiile.";
-"The pointer becomes an arrow when apps request mouse events. Hold Shift and drag to select text in Moth." = "Indicatorul se schimbă când o aplicație solicită evenimente de la maus. Trageți cu tasta Shift apăsată pentru a selecta text în Moth.";
+"The pointer becomes an arrow when apps request mouse events. Hold Shift and drag to select text in Moth." = "Indicatorul devine o săgeată când o aplicație solicită evenimente de la maus. Trageți cu tasta Shift apăsată pentru a selecta text în Moth.";
 "Programs can change colours, pointer shapes and text size, and add icons and buttons to notifications (OSC 21, 22, 66 and 99)." = "Programele pot schimba culorile, forma indicatorului și dimensiunea textului și pot adăuga pictograme și butoane la notificări (OSC 21, 22, 66 și 99).";

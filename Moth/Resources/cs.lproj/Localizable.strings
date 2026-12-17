@@ -1070,7 +1070,7 @@
 "This session is already attached." = "Tato relace už je připojena.";
 "This session is already detached." = "Tato relace už je odpojena.";
 "This session is no longer available. Its helper may have ended, or the Mac may have restarted." = "Tato relace už není dostupná. Její pomocný proces mohl skončit nebo mohl být Mac restartován.";
-"This session kept running. Its oldest output exceeded the 64 MB recovery buffer. Full-screen programs may need to redraw (Ctrl+L)." = "Relace zůstala spuštěná. Nejstarší výstup se už nevešel do 64MB vyrovnávací paměti pro obnovení. Programy v režimu celé obrazovky může být nutné překreslit (Ctrl+L).";
+"This session kept running. Its oldest output exceeded the 64 MB recovery buffer. Full-screen programs may need to redraw (Ctrl+L)." = "Relace zůstala spuštěná. Nejstarší výstup se už nevešel do 64MB vyrovnávací paměti pro obnovení, a proto byl zahozen. Programy v režimu celé obrazovky může být nutné překreslit (Ctrl+L).";
 "This text cannot be represented in {0}. Choose UTF-8 to send it." = "Tento text nelze vyjádřit v kódování {0}. Chcete-li ho odeslat, zvolte UTF-8.";
 "This update requires a newer macOS version" = "Tato aktualizace vyžaduje novější verzi macOS";
 "Time Travel" = "Time Travel";
@@ -1198,9 +1198,9 @@
 "Scrolling and Unicode output use less processing time, and session recovery uses less memory." = "Posouvání a výpis textu v Unicode vyžadují méně času procesoru a obnovení relace využívá méně paměti.";
 "Desktop notifications now work in background tabs and in panes hidden behind a maximised pane. Clicking a notification opens the sending pane." = "Oznámení na plochu teď fungují i na kartách na pozadí a v podoknech skrytých za maximalizovaným podoknem. Kliknutím na oznámení otevřete podokno, ze kterého bylo odesláno.";
 "Bell in background tab" = "Zvonek na kartě na pozadí";
-"The window border now follows the window edges as you resize it." = "Při změně velikosti okna se jeho rámeček nyní přizpůsobuje bez zpoždění.";
+"The window border now follows the window edges as you resize it." = "Rámeček okna nyní při změně velikosti sleduje okraje okna.";
 "Clearing scrollback now resets the scrollbar immediately." = "Po vymazání historie výstupu se posuvník ihned vrátí do výchozí polohy.";
 "Changing the scrollback limit no longer moves selections to unrelated text." = "Změna limitu historie výstupu už nepřesune výběr na jiný text.";
 "Saved scrollback preserves emoji and spacing." = "Uložená historie výstupu zachovává emoji a mezery.";
-"The pointer becomes an arrow when apps request mouse events. Hold Shift and drag to select text in Moth." = "Ukazatel reaguje na hlášení událostí myši. Tažením se Shiftem vyberete text v Moth.";
+"The pointer becomes an arrow when apps request mouse events. Hold Shift and drag to select text in Moth." = "Když aplikace požádá o události myši, ukazatel se změní na šipku. Tažením se Shiftem vyberete text v Moth.";
 "Programs can change colours, pointer shapes and text size, and add icons and buttons to notifications (OSC 21, 22, 66 and 99)." = "Programy mohou měnit barvy, tvar ukazatele a velikost textu a přidávat do oznámení ikony a tlačítka (OSC 21, 22, 66 a 99).";

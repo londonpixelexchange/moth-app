@@ -928,7 +928,7 @@
 "Settings sections" = "Sections des réglages";
 "Settings…" = "Réglages…";
 "Shape" = "Forme";
-"Shape hits" = "Segments en cache";
+"Shape hits" = "Succès du cache de mise en forme";
 "Shape your terminal’s type, spacing and OpenType details." = "Personnalisez la typographie, l’espacement et les options OpenType du terminal.";
 "Shape, movement and colour for your insertion point." = "Forme, mouvement et couleur du point d’insertion.";
 "Shaping & styles" = "Mise en forme et styles";
@@ -1202,5 +1202,5 @@
 "Clearing scrollback now resets the scrollbar immediately." = "La barre de défilement se réinitialise dès que vous effacez l’historique de défilement.";
 "Changing the scrollback limit no longer moves selections to unrelated text." = "Modifier la limite de l’historique de défilement ne déplace plus la sélection vers un autre texte.";
 "Saved scrollback preserves emoji and spacing." = "L’historique enregistré conserve les émojis et les espaces.";
-"The pointer becomes an arrow when apps request mouse events. Hold Shift and drag to select text in Moth." = "Le pointeur change quand une app demande les événements de la souris. Faites glisser la souris en maintenant Maj pour sélectionner du texte dans Moth.";
+"The pointer becomes an arrow when apps request mouse events. Hold Shift and drag to select text in Moth." = "Le pointeur devient une flèche quand une application demande les événements de la souris. Faites glisser la souris en maintenant Maj pour sélectionner du texte dans Moth.";
 "Programs can change colours, pointer shapes and text size, and add icons and buttons to notifications (OSC 21, 22, 66 and 99)." = "Les programmes peuvent modifier les couleurs, la forme du pointeur et la taille du texte et ajouter des icônes et des boutons aux notifications (OSC 21, 22, 66 et 99).";

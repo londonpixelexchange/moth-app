@@ -495,7 +495,7 @@
 "Index" = "Indeks";
 "Ink  x %.2f  y %.2f  w %.2f  h %.2f" = "Dakwat  x %.2f  y %.2f  l %.2f  t %.2f";
 "Ink / paper  " = "Dakwat / kertas  ";
-"Ink" = "Dakwat";
+"Ink" = "Batas glif";
 "Inline bitmap images use display-scaled dimensions when fitting the terminal width, preventing oversized images on Retina displays." = "Imej peta bit sebaris menggunakan dimensi mengikut skala paparan apabila disesuaikan dengan lebar terminal untuk mengelakkan imej terlampau besar pada paparan Retina.";
 "Input goes to every live pane in this tab. Turn off Shell → Broadcast Input to Tab to stop." = "Input dihantar ke setiap anak tetingkap yang sedang berjalan dalam tab ini. Nyahaktifkan Shell → Siarkan Input ke Tab untuk menghentikan siaran.";
 "Input is still being sent to this session. Try detaching again shortly." = "Input masih dihantar ke sesi ini. Cuba tanggalkan sesi semula sebentar lagi.";
@@ -574,7 +574,7 @@
 "Look Up & Manuals" = "Rujuk dan Manual";
 "Look up word definitions in the native macOS popover by selecting text and pressing Control+Command+D, choosing Look Up from the terminal context menu, or using the Look Up trackpad gesture." = "Rujuk definisi perkataan dalam tetingkap timbul asli macOS dengan memilih teks dan menekan Control+Command+D, memilih Rujuk daripada menu konteks terminal atau menggunakan gerak isyarat Rujuk pada pad jejak.";
 "Loop SVG, GIF or HTML" = "Gelungkan SVG, GIF atau HTML";
-"Lower background opacity to reveal the glass. Dynamic background Strength stays independent of opacity with Liquid Glass. Glass opacity blends the glass effect with the desktop; text stays opaque. Liquid Glass requires macOS 26 or later and uses frosting on older systems. Reduce Transparency makes the background opaque." = "Kurangkan kelegapan latar belakang untuk melihat kaca. Dengan Liquid Glass, Kekuatan Dynamic Background tidak bergantung pada kelegapan. Kelegapan kaca mengadunkan kesan kaca dengan desktop dan teks kekal legap. Liquid Glass memerlukan macOS 26 atau lebih baharu. Sistem yang lebih lama menggunakan kaca kabur. Kurangkan Kelutsinaran menjadikan latar belakang legap.";
+"Lower background opacity to reveal the glass. Dynamic background Strength stays independent of opacity with Liquid Glass. Glass opacity blends the glass effect with the desktop; text stays opaque. Liquid Glass requires macOS 26 or later and uses frosting on older systems. Reduce Transparency makes the background opaque." = "Kurangkan kelegapan latar belakang untuk melihat kaca. Dengan Liquid Glass, Kekuatan Dynamic Background tidak bergantung pada kelegapan. Kelegapan kaca mengadunkan kesan kaca dengan desktop dan teks kekal legap. Liquid Glass memerlukan macOS 26 atau lebih baharu. Sistem yang lebih lama menggunakan kaca kabur. Kurangkan Ketelusan menjadikan latar belakang legap.";
 "Lower session transport overhead with a dedicated broker and ordered direct input, preserving persistent sessions and recovery." = "Proses perantara khusus dan input langsung mengikut turutan mengurangkan penggunaan sumber untuk pemindahan data sesi sambil mengekalkan sesi berterusan dan pemulihan.";
 "Lowercase" = "Huruf kecil";
 "METAL" = "METAL";
@@ -762,7 +762,7 @@
 "Profiles need a name (up to 80 characters), valid ID and supported version." = "Profil memerlukan nama (sehingga 80 aksara), ID yang sah dan versi yang disokong.";
 "Programming" = "Pengaturcaraan";
 "Programs exempt from confirmation" = "Program yang dikecualikan daripada pengesahan";
-"Prompt" = "Prom";
+"Prompt" = "Gesaan";
 "Prompt · grey    Command · blue    Failed · red    Find · yellow" = "Gesaan · kelabu    Perintah · biru    Gagal · merah    Cari · kuning";
 "Proportional numbers" = "Angka berkadaran";
 "Protanopia" = "Protanopia";
@@ -1074,7 +1074,7 @@
 "This text cannot be represented in {0}. Choose UTF-8 to send it." = "Teks ini tidak boleh diwakili dalam {0}. Pilih UTF-8 untuk menghantarnya.";
 "This update requires a newer macOS version" = "Kemas kini ini memerlukan versi macOS yang lebih baharu";
 "Time Travel" = "Time Travel";
-"Time Travel records one pane on demand. Review output while the shell runs, mark commands and failures, redact sensitive text and export selected clips." = "Time Travel merakam satu anak tetingkap atas permintaan. Semak output semasa shell berjalan, tandakan perintah dan kegagalan, lindungi teks sensitif dan eksport klip yang dipilih.";
+"Time Travel records one pane on demand. Review output while the shell runs, mark commands and failures, redact sensitive text and export selected clips." = "Time Travel merakam satu anak tetingkap atas permintaan. Semak output semasa shell berjalan, tandakan perintah dan kegagalan, sembunyikan teks sensitif dan eksport klip yang dipilih.";
 "Time Travel · Diagnostic Recording" = "Time Travel · Rakaman Diagnostik";
 "Time Travel — Recorded History" = "Time Travel — Sejarah yang Dirakam";
 "Timing" = "Pemasaan";
@@ -1198,9 +1198,9 @@
 "Scrolling and Unicode output use less processing time, and session recovery uses less memory." = "Skrol dan output Unicode menggunakan kurang masa pemprosesan, manakala pemulihan sesi menggunakan kurang memori.";
 "Desktop notifications now work in background tabs and in panes hidden behind a maximised pane. Clicking a notification opens the sending pane." = "Pemberitahuan desktop kini berfungsi dalam tab latar belakang dan anak tetingkap yang tersembunyi di belakang anak tetingkap yang dimaksimumkan. Mengklik pemberitahuan membuka anak tetingkap yang menghantarnya.";
 "Bell in background tab" = "Loceng dalam tab latar belakang";
-"The window border now follows the window edges as you resize it." = "Sempadan tetingkap kini terus menyesuaikan diri apabila anda mengubah saiz tetingkap.";
+"The window border now follows the window edges as you resize it." = "Sempadan tetingkap kini mengikut tepi tetingkap apabila anda mengubah saiz tetingkap.";
 "Clearing scrollback now resets the scrollbar immediately." = "Bar skrol kembali ke kedudukan asal sebaik sahaja sejarah skrol dikosongkan.";
 "Changing the scrollback limit no longer moves selections to unrelated text." = "Perubahan had sejarah skrol tidak lagi mengalihkan pilihan ke teks lain.";
 "Saved scrollback preserves emoji and spacing." = "Sejarah skrol yang disimpan mengekalkan emoji dan ruang.";
-"The pointer becomes an arrow when apps request mouse events. Hold Shift and drag to select text in Moth." = "Penuding berubah apabila aplikasi meminta peristiwa tetikus. Tekan Shift dan seret untuk memilih teks dalam Moth.";
+"The pointer becomes an arrow when apps request mouse events. Hold Shift and drag to select text in Moth." = "Penuding bertukar menjadi anak panah apabila aplikasi meminta peristiwa tetikus. Tekan dan tahan Shift sambil menyeret untuk memilih teks dalam Moth.";
 "Programs can change colours, pointer shapes and text size, and add icons and buttons to notifications (OSC 21, 22, 66 and 99)." = "Program boleh menukar warna, bentuk penuding dan saiz teks serta menambah ikon dan butang pada pemberitahuan (OSC 21, 22, 66 dan 99).";

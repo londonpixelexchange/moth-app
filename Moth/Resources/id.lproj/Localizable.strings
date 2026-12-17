@@ -1202,5 +1202,5 @@
 "Clearing scrollback now resets the scrollbar immediately." = "Bilah gulir langsung kembali ke posisi awal saat riwayat gulir dihapus.";
 "Changing the scrollback limit no longer moves selections to unrelated text." = "Mengubah batas riwayat gulir tidak lagi memindahkan pilihan ke teks lain.";
 "Saved scrollback preserves emoji and spacing." = "Riwayat gulir yang disimpan mempertahankan emoji dan spasi.";
-"The pointer becomes an arrow when apps request mouse events. Hold Shift and drag to select text in Moth." = "Penunjuk berubah saat aplikasi meminta peristiwa tetikus. Tahan Shift dan seret untuk memilih teks di Moth.";
+"The pointer becomes an arrow when apps request mouse events. Hold Shift and drag to select text in Moth." = "Penunjuk berubah menjadi panah saat aplikasi meminta peristiwa mouse. Tahan Shift dan seret untuk memilih teks di Moth.";
 "Programs can change colours, pointer shapes and text size, and add icons and buttons to notifications (OSC 21, 22, 66 and 99)." = "Program dapat mengubah warna, bentuk penunjuk, dan ukuran teks serta menambahkan ikon dan tombol ke pemberitahuan (OSC 21, 22, 66, dan 99).";

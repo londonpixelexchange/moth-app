@@ -332,7 +332,7 @@
 "Detach Session" = "Desconectar sesión";
 "Detach shells and jobs explicitly from the Shell menu or CLI, keep them running across ordinary app quits, and reattach in a new window." = "Desconecta expresamente intérpretes y tareas desde el menú Shell o la CLI, mantenlos en ejecución al salir de la app de forma normal y vuelve a conectarlos en una ventana nueva.";
 "Detached Sessions" = "Sesiones desconectadas";
-"Deuteranopia" = "Deuteranopia";
+"Deuteranopia" = "Deuteranopía";
 "Device" = "Dispositivo";
 "Device attributes" = "Atributos del dispositivo";
 "Device status query" = "Consulta de estado del dispositivo";
@@ -472,7 +472,7 @@
 "Ground" = "Estado inicial";
 "HTML player" = "Reproductor HTML";
 "Half opacity" = "Mitad de opacidad";
-"Held letters follow the macOS accent-menu preference by default. Enable Always repeat held keys in Settings → Shell to repeat letters in Moth without changing other apps. Co-authored with Finn Roach." = "De forma predeterminada, mantener presionada una letra respeta la preferencia del menú de acentos de macOS. Activa Repetir siempre las teclas mantenidas pulsadas en Moth en Configuración → Shell para repetir letras en Moth sin cambiar otras apps. En colaboración con Finn Roach.";
+"Held letters follow the macOS accent-menu preference by default. Enable Always repeat held keys in Settings → Shell to repeat letters in Moth without changing other apps. Co-authored with Finn Roach." = "De forma predeterminada, mantener presionada una letra respeta la preferencia del menú de acentos de macOS. Activa Repetir siempre las teclas mantenidas presionadas en Moth en Configuración → Shell para repetir letras en Moth sin cambiar otras apps. En colaboración con Finn Roach.";
 "Held letters repeat by default instead of invoking macOS press-and-hold accent selection." = "De forma predeterminada, mantener presionada una letra la repite en lugar de abrir el menú de acentos de macOS.";
 "Help" = "Ayuda";
 "Hexadecimal bytes before character decoding." = "Bytes hexadecimales antes de decodificar los caracteres.";
@@ -657,8 +657,8 @@
 "New tab" = "Nueva pestaña";
 "New window" = "Nueva ventana";
 "New windows" = "Ventanas nuevas";
-"New windows receive keyboard focus immediately and accept typing while the shell starts." = "Las ventanas nuevas reciben de inmediato el foco del teclado y permiten escribir mientras se inicia la shell.";
-"New windows start here, or in your home directory when empty. New tabs and splits can use the active shell’s current directory instead." = "Las ventanas nuevas se abren aquí o, si dejas el campo vacío, en tu carpeta de inicio. Las pestañas y divisiones nuevas también pueden usar el directorio actual de la shell activa.";
+"New windows receive keyboard focus immediately and accept typing while the shell starts." = "Las ventanas nuevas reciben de inmediato el foco del teclado y permiten escribir mientras se inicia el shell.";
+"New windows start here, or in your home directory when empty. New tabs and splits can use the active shell’s current directory instead." = "Las ventanas nuevas se abren aquí o, si dejas el campo vacío, en tu carpeta de inicio. Las pestañas y divisiones nuevas pueden usar, en su lugar, el directorio actual del shell activo.";
 "Next" = "Siguiente";
 "Next " = "Siguiente ";
 "Next Pane" = "Panel siguiente";
@@ -712,7 +712,7 @@
 "Optional" = "Opcional";
 "Optional Metal GPU rendering with cached glyph atlases and asynchronous text preparation. Choose the renderer in Settings." = "Renderizado opcional con la GPU mediante Metal, con atlas de glifos en caché y preparación asíncrona del texto. Elige el motor de renderizado en Configuración.";
 "Optional, e.g. 1, 4-6" = "Opcional, p. ej., 1, 4-6";
-"Options come from the chosen font. Font Default leaves a feature unchanged; Off and On override it. Some features change character widths; Moth keeps its fixed grid." = "Las opciones dependen del tipo de letra elegido. “Según la fuente” deja la función sin cambios. “Desactivado” y “Activado” imponen tu elección. Algunas funciones cambian la anchura de los caracteres. Moth mantiene la cuadrícula fija.";
+"Options come from the chosen font. Font Default leaves a feature unchanged; Off and On override it. Some features change character widths; Moth keeps its fixed grid." = "Las opciones dependen del tipo de letra elegido. “Según el tipo de letra” deja la función sin cambios. “Desactivado” y “Activado” imponen tu elección. Algunas funciones cambian el ancho de los caracteres. Moth mantiene la cuadrícula fija.";
 "Ordinals" = "Ordinales";
 "Origin" = "Origen";
 "Original" = "Original";
@@ -1088,7 +1088,7 @@
 "Toggle: {0}. Change it in Shortcuts. Shortcuts and pasted text stay silent." = "Activar o desactivar: {0}. Puedes cambiarlo en Atajos de teclado. Los atajos y el texto pegado no emiten sonidos.";
 "Track shell commands and exit status in new sessions" = "Registrar los comandos del shell y su estado de salida en las sesiones nuevas";
 "Traditional Chinese" = "Chino tradicional";
-"Tritanopia" = "Tritanopia";
+"Tritanopia" = "Tritanopía";
 "Try Sequence" = "Probar secuencia";
 "Try Sound" = "Probar sonido";
 "Turkish" = "Turco";
@@ -1118,7 +1118,7 @@
 "Updates" = "Actualizaciones";
 "Use Option as Meta" = "Usar Opción como Meta";
 "Use Save Report to save a copy, then attach it to an email to support@getmoth.dev." = "Usa “Guardar informe” para guardar una copia y adjúntala a un correo dirigido a support@getmoth.dev.";
-"Use Theme Accent" = "Usar el color de contraste del tema";
+"Use Theme Accent" = "Usar el color de acentuación del tema";
 "Use Theme Text Colour" = "Usar el color de texto del tema";
 "Use a non-empty audio clip up to 10 seconds long, with at most eight channels." = "Usa un clip de audio no vacío de hasta 10 segundos con un máximo de ocho canales.";
 "Use at most 256 finite font coordinates keyed by font name and axis tag." = "Usa un máximo de 256 coordenadas de tipo de letra con valores finitos, identificadas por el nombre del tipo de letra y la etiqueta del eje.";
@@ -1202,5 +1202,5 @@
 "Clearing scrollback now resets the scrollbar immediately." = "Al borrar el historial de desplazamiento, la barra de desplazamiento se restablece de inmediato.";
 "Changing the scrollback limit no longer moves selections to unrelated text." = "Cambiar el límite del historial de desplazamiento ya no mueve la selección a otro texto.";
 "Saved scrollback preserves emoji and spacing." = "El historial guardado conserva los emojis y los espacios.";
-"The pointer becomes an arrow when apps request mouse events. Hold Shift and drag to select text in Moth." = "El puntero cambia cuando una aplicación solicita eventos del mouse. Arrastra con Shift para seleccionar texto en Moth.";
+"The pointer becomes an arrow when apps request mouse events. Hold Shift and drag to select text in Moth." = "El puntero se convierte en flecha cuando una aplicación solicita eventos del mouse. Arrastra con Shift para seleccionar texto en Moth.";
 "Programs can change colours, pointer shapes and text size, and add icons and buttons to notifications (OSC 21, 22, 66 and 99)." = "Los programas pueden cambiar los colores, la forma del puntero y el tamaño del texto y añadir íconos y botones a las notificaciones (OSC 21, 22, 66 y 99).";

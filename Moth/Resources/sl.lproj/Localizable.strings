@@ -303,7 +303,7 @@
 "Custom font" = "Pisava po meri";
 "Custom sound files" = "Zvočne datoteke po meri";
 "Custom theme colours" = "Barve teme po meri";
-"Cyan" = "Cijan";
+"Cyan" = "Cian";
 "Cycle (seconds)" = "Cikel (sekunde)";
 "Cyrillic" = "Cirilica";
 "DCS entry" = "Začetek DCS";
@@ -495,7 +495,7 @@
 "Index" = "Indeks";
 "Ink  x %.2f  y %.2f  w %.2f  h %.2f" = "Črnilo  x %.2f  y %.2f  š %.2f  v %.2f";
 "Ink / paper  " = "Črnilo / papir  ";
-"Ink" = "Črnilo";
+"Ink" = "Meje glifa";
 "Inline bitmap images use display-scaled dimensions when fitting the terminal width, preventing oversized images on Retina displays." = "Vdelane bitne slike pri prilagajanju širini terminala upoštevajo merilo zaslona, zato na zaslonih Retina niso prevelike.";
 "Input goes to every live pane in this tab. Turn off Shell → Broadcast Input to Tab to stop." = "Vnos se pošilja vsem delujočim podoknom na tem zavihku. Za ustavitev izklopite Lupina → Oddajaj vnos vsem podoknom zavihka.";
 "Input is still being sent to this session. Try detaching again shortly." = "V to sejo se še vedno pošilja vnos. Kmalu znova poskusite odklopiti sejo.";
@@ -1198,9 +1198,9 @@
 "Scrolling and Unicode output use less processing time, and session recovery uses less memory." = "Pomikanje in izhod Unicode potrebujeta manj časa za obdelavo, obnovitev sej pa porabi manj pomnilnika.";
 "Desktop notifications now work in background tabs and in panes hidden behind a maximised pane. Clicking a notification opens the sending pane." = "Obvestila na namizju zdaj delujejo v zavihkih v ozadju in podoknih, skritih za podoknom, povečanim do največje velikosti. S klikom obvestila odprete podokno, ki ga je poslalo.";
 "Bell in background tab" = "Zvonec v zavihku v ozadju";
-"The window border now follows the window edges as you resize it." = "Okvir okna se zdaj pri spreminjanju velikosti okna prilagaja brez zamika.";
+"The window border now follows the window edges as you resize it." = "Okvir okna zdaj pri spreminjanju velikosti sledi robovom okna.";
 "Clearing scrollback now resets the scrollbar immediately." = "Drsni trak se ob brisanju zgodovine pomikanja takoj vrne v začetni položaj.";
 "Changing the scrollback limit no longer moves selections to unrelated text." = "Sprememba omejitve zgodovine pomikanja ne premakne več izbire na drugo besedilo.";
 "Saved scrollback preserves emoji and spacing." = "Shranjena zgodovina pomikanja ohrani čustvene simbole in presledke.";
-"The pointer becomes an arrow when apps request mouse events. Hold Shift and drag to select text in Moth." = "Kazalec se spremeni, ko aplikacija zahteva dogodke miške. Za izbiro besedila v Mothu povlecite s pritisnjeno tipko Shift.";
+"The pointer becomes an arrow when apps request mouse events. Hold Shift and drag to select text in Moth." = "Ko aplikacija zahteva dogodke miške, se kazalec miške spremeni v puščico. Za izbiro besedila v Mothu povlecite s pritisnjeno tipko Shift.";
 "Programs can change colours, pointer shapes and text size, and add icons and buttons to notifications (OSC 21, 22, 66 and 99)." = "Programi lahko spremenijo barve, obliko kazalca in velikost besedila ter obvestilom dodajo ikone in gumbe (OSC 21, 22, 66 in 99).";

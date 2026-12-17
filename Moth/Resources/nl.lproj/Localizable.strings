@@ -172,7 +172,7 @@
 "Choose Files…" = "Kies bestanden…";
 "Choose Font…" = "Kies lettertype…";
 "Choose Liquid Glass on macOS 26 or later, with separate intensity and tint controls, opaque text, and a frosted fallback on earlier macOS versions." = "Kies Liquid Glass in macOS 26 of nieuwer. Je kunt de intensiteit en tint afzonderlijk instellen en de tekst blijft ondoorzichtig. In eerdere macOS-versies wordt matglas gebruikt.";
-"Choose Off, Word definition, or Manual page for force-click and Look Up gestures in Settings → Look Up & Manuals. Command-click manual lookup can also be switched off." = "Kies in ‘Instellingen’ → ‘Zoek op en handleidingen’ de optie ‘Uit’, ‘Woorddefinitie’ of ‘Handleidingpagina’ voor klikken met extra druk en ‘Zoek op’-gebaren. Je kunt ook het opzoeken van handleidingen door te klikken met Command ingedrukt uitschakelen.";
+"Choose Off, Word definition, or Manual page for force-click and Look Up gestures in Settings → Look Up & Manuals. Command-click manual lookup can also be switched off." = "Kies in ‘Instellingen’ → ‘Opzoeken en handleidingen’ de optie ‘Uit’, ‘Woorddefinitie’ of ‘Handleidingpagina’ voor hard klikken en ‘Zoek op’-gebaren. Je kunt ook het opzoeken van handleidingen door te klikken met Command ingedrukt uitschakelen.";
 "Choose Picture…" = "Kies afbeelding…";
 "Choose Shell…" = "Kies shell…";
 "Choose Sound File…" = "Kies geluidsbestand…";
@@ -363,7 +363,7 @@
 "Drips" = "Druppels";
 "Drop-down height must be 0.2–1, with a Command shortcut." = "De hoogte van de uitklapbare terminal moet 0.2–1 zijn. Gebruik een toetscombinatie met Command.";
 "Drop-down terminal" = "Uitklapbare terminal";
-"Dropping a text clipping into a terminal inserts its text contents, preserving Unicode, whitespace and line breaks." = "Als je een tekstfragment in een terminal sleept, wordt de tekst ingevoegd met behoud van Unicode, witruimte en regeleinden.";
+"Dropping a text clipping into a terminal inserts its text contents, preserving Unicode, whitespace and line breaks." = "Als je een tekstknipsel in een terminal sleept, wordt de tekst ingevoegd met behoud van Unicode, witruimte en regeleinden.";
 "Duplicate environment variable: {0}" = "Dubbele omgevingsvariabele: {0}";
 "Duration" = "Duur";
 "Duration (seconds)" = "Duur (seconden)";
@@ -495,7 +495,7 @@
 "Index" = "Index";
 "Ink  x %.2f  y %.2f  w %.2f  h %.2f" = "Inkt  x %.2f  y %.2f  b %.2f  h %.2f";
 "Ink / paper  " = "Inkt / papier  ";
-"Ink" = "Inkt";
+"Ink" = "Glyphgrenzen";
 "Inline bitmap images use display-scaled dimensions when fitting the terminal width, preventing oversized images on Retina displays." = "Bij het aanpassen van ingesloten bitmapafbeeldingen aan de terminalbreedte wordt nu rekening gehouden met de schermschaal. Hierdoor worden afbeeldingen op Retina-beeldschermen niet te groot weergegeven.";
 "Input goes to every live pane in this tab. Turn off Shell → Broadcast Input to Tab to stop." = "Invoer gaat naar elk paneel met een actieve sessie in dit tabblad. Schakel ‘Shell’ → ‘Zend invoer uit naar tabblad’ uit om te stoppen.";
 "Input is still being sent to this session. Try detaching again shortly." = "Er wordt nog invoer naar deze sessie gestuurd. Probeer de sessie over enkele ogenblikken opnieuw los te koppelen.";
@@ -811,7 +811,7 @@
 "Rename Macro" = "Wijzig naam van macro";
 "Rename Profile" = "Wijzig naam van profiel";
 "Rename…" = "Wijzig naam…";
-"Render custom vector glyphs directly in the terminal with Glyph Protocol support for monochrome OpenType outlines." = "Geef eigen vectorglyphs rechtstreeks in de terminal weer met ondersteuning van Glyph Protocol voor monochrome OpenType-contouren.";
+"Render custom vector glyphs directly in the terminal with Glyph Protocol support for monochrome OpenType outlines." = "Geef eigen vectorgliefen rechtstreeks in de terminal weer met ondersteuning van Glyph Protocol voor monochrome OpenType-contouren.";
 "Render terminal output with Metal" = "Geef terminaluitvoer weer met Metal";
 "Renderer HUD" = "Renderer-HUD";
 "Replace Local Shader…" = "Vervang lokale shader…";
@@ -1171,7 +1171,7 @@
 "Wrap" = "Regelomloop";
 "Write a Metal fragment for the active pane" = "Schrijf een Metal-fragment voor het actieve paneel";
 "Write or load a custom shader in View → Metal Effects." = "Schrijf of laad een aangepaste shader via ‘Weergave’ → ‘Metal-effecten’.";
-"Wumpus Mono Pro 1.030 includes a variable face. Set axes for each ANSI style, inspect glyphs, save typography presets and create font proof sheets." = "Wumpus Mono Pro 1.030 bevat een variabele lettertypevariant. Stel de assen voor elke ANSI-stijl in, bekijk glyphs, bewaar typografische voorinstellingen en maak proefbladen van lettertypen.";
+"Wumpus Mono Pro 1.030 includes a variable face. Set axes for each ANSI style, inspect glyphs, save typography presets and create font proof sheets." = "Wumpus Mono Pro 1.030 bevat een variabele lettertypevariant. Stel de assen voor elke ANSI-stijl in, bekijk gliefen, bewaar typografische voorinstellingen en maak proefbladen van lettertypen.";
 "Wumpus Mono Pro with bold and italic styles, plus font and OpenType controls." = "Wumpus Mono Pro met vette en cursieve stijlen, plus instellingen voor lettertypen en OpenType.";
 "Yellow" = "Geel";
 "You can now run moth --help from your terminal.\n\nIf you use a custom PATH, make sure it includes /usr/local/bin." = "Je kunt nu moth --help uitvoeren in je terminal.\n\nAls je een eigen PATH gebruikt, zorg dan dat /usr/local/bin erin staat.";
@@ -1189,7 +1189,7 @@
 "↑ ↓  Navigate     ↩  Show" = "↑ ↓  Navigeer     ↩  Toon";
 "● Broadcasting input to {0} panes" = "● Invoer wordt uitgezonden naar {0} panelen";
 "● Recording macro · Stop from the Macros menu" = "● Macro wordt opgenomen · Stop via het menu ‘Macro’s’";
-"Drag selected terminal text into Finder to create a text clipping." = "Sleep geselecteerde terminaltekst naar de Finder om een tekstfragment aan te maken.";
+"Drag selected terminal text into Finder to create a text clipping." = "Sleep geselecteerde terminaltekst naar de Finder om een tekstknipsel aan te maken.";
 "Holding Command over a tab no longer changes the pointer to a text cursor." = "Als je Command ingedrukt houdt boven een tabblad, verandert de aanwijzer niet meer in een tekstcursor.";
 "Moth uses less memory for scrollback and redraws less often when the cursor moves or logs scroll." = "Moth gebruikt minder geheugen voor de scrolgeschiedenis en tekent het scherm minder vaak opnieuw als de cursor beweegt of logbestanden voorbijscrollen.";
 "Selected text now uses native macOS drag previews." = "Geselecteerde tekst gebruikt nu de standaardvoorvertoningen van macOS bij het slepen.";
@@ -1198,9 +1198,9 @@
 "Scrolling and Unicode output use less processing time, and session recovery uses less memory." = "Scrollen en Unicode-uitvoer kosten minder verwerkingstijd en sessieherstel gebruikt minder geheugen.";
 "Desktop notifications now work in background tabs and in panes hidden behind a maximised pane. Clicking a notification opens the sending pane." = "Bureaubladmeldingen werken nu op achtergrondtabbladen en in panelen die verborgen zijn achter een gemaximaliseerd paneel. Klik op een melding om het paneel te openen dat de melding heeft verstuurd.";
 "Bell in background tab" = "Bel op achtergrondtabblad";
-"The window border now follows the window edges as you resize it." = "De vensterrand beweegt nu zonder vertraging mee als je het venster groter of kleiner maakt.";
+"The window border now follows the window edges as you resize it." = "De vensterrand volgt nu de randen van het venster als je het venster groter of kleiner maakt.";
 "Clearing scrollback now resets the scrollbar immediately." = "De schuifbalk wordt meteen teruggezet als je de scrolgeschiedenis wist.";
 "Changing the scrollback limit no longer moves selections to unrelated text." = "Als je de limiet voor de scrolgeschiedenis wijzigt, verschuift de selectie niet meer naar andere tekst.";
 "Saved scrollback preserves emoji and spacing." = "Emoji en spaties blijven behouden in de opgeslagen scrolgeschiedenis.";
-"The pointer becomes an arrow when apps request mouse events. Hold Shift and drag to select text in Moth." = "De aanwijzer verandert wanneer een app om muisgebeurtenissen vraagt. Sleep met Shift ingedrukt om tekst in Moth te selecteren.";
+"The pointer becomes an arrow when apps request mouse events. Hold Shift and drag to select text in Moth." = "De aanwijzer wordt een pijl wanneer een app om muisgebeurtenissen vraagt. Sleep met Shift ingedrukt om tekst in Moth te selecteren.";
 "Programs can change colours, pointer shapes and text size, and add icons and buttons to notifications (OSC 21, 22, 66 and 99)." = "Programma’s kunnen kleuren, aanwijzervorm en tekstgrootte wijzigen en pictogrammen en knoppen toevoegen aan meldingen (OSC 21, 22, 66 en 99).";

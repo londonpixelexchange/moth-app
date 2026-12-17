@@ -529,7 +529,7 @@
 "Join supported sequences such as ->, != and === while preserving terminal cells. The chosen font must supply the ligatures." = "在保留終端機字元格的同時合併 ->、!= 和 === 等受支援的序列。所選字體必須提供相應的連字。";
 "Jump to Start" = "跳到開頭";
 "Keep Sessions & Relaunch" = "保留工作階段並重新啟動";
-"Keep local history from full-screen sessions such as mosh" = "保留 mosh 等全螢幕工作階段的本地歷史記錄";
+"Keep local history from full-screen sessions such as mosh" = "保留 mosh 等全螢幕工作階段的本機歷史記錄";
 "Keep manuals in a popover or open them in a separate, resizable reference window." = "在彈出式視窗中檢視手冊，或在單獨的可調整大小的參考視窗中打開。";
 "Keep new sessions available for detaching and recovery" = "允許分離和恢復新工作階段";
 "Keep this pane’s shell and jobs running. Available for sessions created with session persistence enabled in Advanced settings." = "讓此窗格的 Shell 和作業繼續執行。僅適用於建立時已在「進階」設定中啟用工作階段持續保存的工作階段。";
@@ -590,7 +590,7 @@
 "Manual lookup timed out. Try another command." = "查詢手冊逾時。請嘗試其他指令。";
 "Manual page" = "手冊頁";
 "Manual: " = "手冊： ";
-"Manuals come from this Mac, including when the terminal is connected to another machine. Select a command or a reference such as printf(3), then use Open Manual Page in the context menu or Control+Command+M (the default shortcut). Change that shortcut in Shortcuts. Search within a manual with Command+F; follow SEE ALSO links to related pages." = "即使終端機連線到另一臺機器，手冊也來自這臺 Mac。選擇指令或 printf(3) 之類的引用，然後從快速鍵選單中選取「打開手冊頁」，或按 Control+Command+M（預設快速鍵）。可在「快速鍵」中更改該快速鍵。按 Command+F 可在手冊中搜尋，按一下 SEE ALSO 中的連結可前往相關頁面。";
+"Manuals come from this Mac, including when the terminal is connected to another machine. Select a command or a reference such as printf(3), then use Open Manual Page in the context menu or Control+Command+M (the default shortcut). Change that shortcut in Shortcuts. Search within a manual with Command+F; follow SEE ALSO links to related pages." = "即使終端機連線到另一臺機器，手冊也來自這臺 Mac。選擇指令或 printf(3) 之類的引用，然後從快速選單中選取「打開手冊頁」，或按 Control+Command+M（預設快速鍵）。可在「快速鍵」中更改該快速鍵。按 Command+F 可在手冊中搜尋，按一下 SEE ALSO 中的連結可前往相關頁面。";
 "Margins" = "邊距";
 "Marimba" = "馬林巴";
 "Markers" = "標記";
@@ -618,7 +618,7 @@
 "Moth is up to date" = "Moth 已是最新版本";
 "Moth is up to date." = "Moth 已是最新版本。";
 "Moth quit unexpectedly" = "Moth 意外結束";
-"Moth will install the update and relaunch. Keep Sessions preserves your windows, tabs, splits and running programs. End Sessions closes them before relaunching." = "Moth 將安裝更新並重新啟動。「保留工作階段」會保留視窗、標籤頁、窗格分割版面配置和正在執行的程式。「結束所有相關工作階段」會在重新啟動前將其關閉。";
+"Moth will install the update and relaunch. Keep Sessions preserves your windows, tabs, splits and running programs. End Sessions closes them before relaunching." = "Moth 將安裝更新並重新啟動。「保留工作階段」會保留視窗、標籤頁、窗格分割版面配置和正在執行的程式。「結束工作階段」會在重新啟動前將其關閉。";
 "Moth now supports 45 locales across 34 languages, including Arabic." = "Moth 現已支援包含阿拉伯文在內的 34 種語言，共 45 個地區設定。";
 "Moth now supports 14 languages. The Find bar, Settings sidebar and command history adapt to longer labels." = "Moth 現支援 14 種語言。「尋找」欄、「設定」邊欄和指令歷史記錄可適應較長的標籤。";
 "Moth {0} is available." = "Moth {0} 現已可用。";
@@ -1170,7 +1170,7 @@
 "Word definition" = "詞語定義";
 "Wrap" = "自動換行";
 "Write a Metal fragment for the active pane" = "為使用中的窗格撰寫 Metal 片段函式";
-"Write or load a custom shader in View → Metal Effects." = "在「顯示」→「Metal 效果」中編寫或載入自訂著色器。";
+"Write or load a custom shader in View → Metal Effects." = "在「顯示方式」→「Metal 效果」中編寫或載入自訂著色器。";
 "Wumpus Mono Pro 1.030 includes a variable face. Set axes for each ANSI style, inspect glyphs, save typography presets and create font proof sheets." = "Wumpus Mono Pro 1.030 包含可變字體。你可以為每種 ANSI 樣式設定軸、檢查字形、儲存排版預設並建立字體校樣表。";
 "Wumpus Mono Pro with bold and italic styles, plus font and OpenType controls." = "Wumpus Mono Pro 提供粗體和斜體樣式，並支援字體和 OpenType 設定。";
 "Yellow" = "黃色";
@@ -1202,5 +1202,5 @@
 "Clearing scrollback now resets the scrollbar immediately." = "清除捲動記錄後，捲軸會立即重設。";
 "Changing the scrollback limit no longer moves selections to unrelated text." = "更改捲動記錄上限時，選取範圍不會再移到其他文字。";
 "Saved scrollback preserves emoji and spacing." = "儲存捲動記錄時會保留表情符號和空格。";
-"The pointer becomes an arrow when apps request mouse events. Hold Shift and drag to select text in Moth." = "當 App 要求接收滑鼠事件時，指標會隨之改變。按住 Shift 拖移即可在 Moth 中選取文字。";
+"The pointer becomes an arrow when apps request mouse events. Hold Shift and drag to select text in Moth." = "當 App 要求接收滑鼠事件時，I 字形指標會變成箭頭。按住 Shift 拖移即可在 Moth 中選取文字。";
 "Programs can change colours, pointer shapes and text size, and add icons and buttons to notifications (OSC 21, 22, 66 and 99)." = "程式可更改顏色、指標形狀和文字大小，並在通知中加入圖像和按鈕（OSC 21、22、66 和 99）。";

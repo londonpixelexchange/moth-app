@@ -16,7 +16,7 @@
 "A diagnostic report is available for review. Sharing it with Moth Support is optional." = "Há um relatório de diagnóstico disponível para revisão. O compartilhamento com o Suporte do Moth é opcional.";
 "A dynamic background or picture overrides the chosen theme’s background. Your text colours stay the same." = "Um fundo dinâmico ou uma imagem substitui o fundo do tema escolhido. As cores do texto permanecem as mesmas.";
 "A layout with that name already exists." = "Já existe um layout com esse nome.";
-"A local helper keeps shells and jobs running if Moth disconnects. Recovery keeps up to 64 MB of terminal output per pane in the helper’s memory. It cannot survive a Mac restart. Closing a pane or quitting normally ends its session. Use Moth → Quit and Keep Sessions to reconnect later. Changes apply to new sessions." = "Um processo auxiliar local mantém as shells e as tarefas em execução se o Moth perder a conexão. Para a recuperação, salva na memória até 64 MB de saída do terminal por painel. Não é possível recuperar as sessões depois de reiniciar o Mac. Fechar um painel ou encerrar o aplicativo normalmente termina a respectiva sessão. Para reconectar mais tarde, selecione Moth → Encerrar e manter as sessões. As alterações se aplicam às novas sessões.";
+"A local helper keeps shells and jobs running if Moth disconnects. Recovery keeps up to 64 MB of terminal output per pane in the helper’s memory. It cannot survive a Mac restart. Closing a pane or quitting normally ends its session. Use Moth → Quit and Keep Sessions to reconnect later. Changes apply to new sessions." = "Um processo auxiliar local mantém as shells e as tarefas em execução se o Moth perder a conexão. Para a recuperação, salva na memória até 64 MB de saída do terminal por painel. Não é possível recuperar as sessões depois de reiniciar o Mac. Fechar um painel ou encerrar o aplicativo normalmente termina a respectiva sessão. Para reconectar mais tarde, selecione Moth → Encerrar e Manter Sessões. As alterações se aplicam às novas sessões.";
 "A macro with that name already exists." = "Já existe uma macro com esse nome.";
 "A new version of Moth is available" = "Uma nova versão do Moth está disponível";
 "A saved tab can contain up to nine panes." = "Uma aba salva pode conter até nove painéis.";
@@ -172,7 +172,7 @@
 "Choose Files…" = "Escolher arquivos…";
 "Choose Font…" = "Escolher fonte…";
 "Choose Liquid Glass on macOS 26 or later, with separate intensity and tint controls, opaque text, and a frosted fallback on earlier macOS versions." = "Escolha Liquid Glass no macOS 26 ou posterior, com controles separados de intensidade e tonalidade, texto opaco e vidro fosco como alternativa nas versões anteriores do macOS.";
-"Choose Off, Word definition, or Manual page for force-click and Look Up gestures in Settings → Look Up & Manuals. Command-click manual lookup can also be switched off." = "Em Ajustes → Consultar e manuais, escolha Desativado, Definição da palavra ou Página de manual para o clique com pressão e os gestos de consulta. Você também pode desativar a consulta de manuais com Command-clique.";
+"Choose Off, Word definition, or Manual page for force-click and Look Up gestures in Settings → Look Up & Manuals. Command-click manual lookup can also be switched off." = "Em Ajustes → Pesquisar e Manuais, escolha Desativado, Definição da palavra ou Página de manual para o clique com pressão e os gestos de consulta. Você também pode desativar a consulta de manuais com Command-clique.";
 "Choose Picture…" = "Escolher imagem…";
 "Choose Shell…" = "Escolher shell…";
 "Choose Sound File…" = "Escolher arquivo de som…";
@@ -420,7 +420,7 @@
 "Fallback" = "Fonte alternativa";
 "Faster command output processing, including coloured text, multilingual text and full-screen editor updates." = "Processamento mais rápido da saída dos comandos, incluindo texto colorido, texto multilíngue e atualizações de editores em tela cheia.";
 "Faster plain, ANSI-coloured and Unicode output through batched parsing, compact scrollback storage and fewer allocations." = "Saída mais rápida de texto simples, com cores ANSI e Unicode graças à análise em lotes, ao armazenamento compacto do histórico de rolagem e a menos alocações de memória.";
-"Faster rendering of truecolor block animations, with bounded colour caches during long sessions." = "Renderização mais rápida das animações de blocos em cor verdadeira, com caches de cores limitadas durante sessões longas.";
+"Faster rendering of truecolor block animations, with bounded colour caches during long sessions." = "Renderização mais rápida das animações de blocos em cor verdadeira, com caches de cores limitados durante sessões longas.";
 "Feature  " = "Funcionalidade  ";
 "Figures · disambiguation" = "Algarismos · desambiguação";
 "File" = "Arquivo";
@@ -472,7 +472,7 @@
 "Ground" = "Estado inicial";
 "HTML player" = "Reprodutor HTML";
 "Half opacity" = "Meia opacidade";
-"Held letters follow the macOS accent-menu preference by default. Enable Always repeat held keys in Settings → Shell to repeat letters in Moth without changing other apps. Co-authored with Finn Roach." = "Por padrão, manter uma tecla de letra pressionada respeita a preferência do macOS para o menu de acentos. Ative “Repetir sempre as teclas mantidas pressionadas” em Ajustes → Shell para repetir letras no Moth sem alterar outros aplicativos. Em coautoria com Finn Roach.";
+"Held letters follow the macOS accent-menu preference by default. Enable Always repeat held keys in Settings → Shell to repeat letters in Moth without changing other apps. Co-authored with Finn Roach." = "Por padrão, manter uma tecla de letra pressionada respeita a preferência do macOS para o menu de acentos. Ative “Sempre repetir as teclas mantidas pressionadas” em Ajustes → Shell para repetir letras no Moth sem alterar outros aplicativos. Em coautoria com Finn Roach.";
 "Held letters repeat by default instead of invoking macOS press-and-hold accent selection." = "Por padrão, manter uma tecla de letra pressionada repete a letra em vez de abrir o seletor de acentos do macOS.";
 "Help" = "Ajuda";
 "Hexadecimal bytes before character decoding." = "Bytes em hexadecimal antes da decodificação dos caracteres.";
@@ -495,7 +495,7 @@
 "Index" = "Índice";
 "Ink  x %.2f  y %.2f  w %.2f  h %.2f" = "Tinta  x %.2f  y %.2f  larg. %.2f  alt. %.2f";
 "Ink / paper  " = "Tinta / papel  ";
-"Ink" = "Tinta";
+"Ink" = "Limites do glifo";
 "Inline bitmap images use display-scaled dimensions when fitting the terminal width, preventing oversized images on Retina displays." = "Ao ajustar as imagens bitmap incorporadas à largura do terminal, são usadas dimensões na escala da tela, evitando imagens grandes demais em telas Retina.";
 "Input goes to every live pane in this tab. Turn off Shell → Broadcast Input to Tab to stop." = "A entrada é enviada para todos os painéis em execução desta aba. Para parar, desative Shell → Transmitir entrada para a aba.";
 "Input is still being sent to this session. Try detaching again shortly." = "Ainda estão sendo enviados dados para esta sessão. Tente desanexá-la novamente em instantes.";
@@ -1071,7 +1071,7 @@
 "This session is already detached." = "Esta sessão já está desanexada.";
 "This session is no longer available. Its helper may have ended, or the Mac may have restarted." = "Esta sessão já não está disponível. O respectivo processo auxiliar pode ter terminado ou o Mac pode ter sido reiniciado.";
 "This session kept running. Its oldest output exceeded the 64 MB recovery buffer. Full-screen programs may need to redraw (Ctrl+L)." = "Esta sessão continuou em execução. A saída mais antiga excedeu o buffer de recuperação de 64 MB e foi descartada. Os programas em tela cheia podem precisar redesenhar a tela (Ctrl+L).";
-"This text cannot be represented in {0}. Choose UTF-8 to send it." = "Não é possível representar este texto em {0}. Selecione UTF-8 para o enviar.";
+"This text cannot be represented in {0}. Choose UTF-8 to send it." = "Não é possível representar este texto em {0}. Selecione UTF-8 para enviá-lo.";
 "This update requires a newer macOS version" = "Esta atualização requer uma versão mais recente do macOS";
 "Time Travel" = "Time Travel";
 "Time Travel records one pane on demand. Review output while the shell runs, mark commands and failures, redact sensitive text and export selected clips." = "Sob demanda, o Time Travel grava um painel. Revise a saída enquanto a shell está em execução, marque comandos e falhas, oculte texto confidencial e exporte os trechos selecionados.";
@@ -1198,9 +1198,9 @@
 "Scrolling and Unicode output use less processing time, and session recovery uses less memory." = "A rolagem e a saída Unicode exigem menos tempo de processamento e a recuperação de sessões usa menos memória.";
 "Desktop notifications now work in background tabs and in panes hidden behind a maximised pane. Clicking a notification opens the sending pane." = "As notificações da área de trabalho agora funcionam nas abas em segundo plano e nos painéis ocultos por um painel maximizado. Clicar em uma notificação abre o painel de origem.";
 "Bell in background tab" = "Campainha em uma aba em segundo plano";
-"The window border now follows the window edges as you resize it." = "A borda da janela agora se ajusta sem atraso ao redimensionar a janela.";
+"The window border now follows the window edges as you resize it." = "A borda da janela agora acompanha as extremidades da janela ao redimensioná-la.";
 "Clearing scrollback now resets the scrollbar immediately." = "Ao limpar o histórico de rolagem, a barra de rolagem volta imediatamente à posição inicial.";
 "Changing the scrollback limit no longer moves selections to unrelated text." = "Alterar o limite do histórico de rolagem não desloca mais a seleção para outro texto.";
 "Saved scrollback preserves emoji and spacing." = "O histórico salvo mantém os emojis e os espaços.";
-"The pointer becomes an arrow when apps request mouse events. Hold Shift and drag to select text in Moth." = "O ponteiro muda quando um app solicita eventos do mouse. Arraste com Shift pressionado para selecionar texto no Moth.";
+"The pointer becomes an arrow when apps request mouse events. Hold Shift and drag to select text in Moth." = "O ponteiro vira uma seta quando um app solicita eventos do mouse. Arraste com Shift pressionado para selecionar texto no Moth.";
 "Programs can change colours, pointer shapes and text size, and add icons and buttons to notifications (OSC 21, 22, 66 and 99)." = "Os programas podem mudar as cores, o formato do ponteiro e o tamanho do texto e adicionar ícones e botões às notificações (OSC 21, 22, 66 e 99).";

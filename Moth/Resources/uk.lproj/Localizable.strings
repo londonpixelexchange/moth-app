@@ -495,7 +495,7 @@
 "Index" = "Індекс";
 "Ink  x %.2f  y %.2f  w %.2f  h %.2f" = "Чорнило  x %.2f  y %.2f  шир. %.2f  вис. %.2f";
 "Ink / paper  " = "Чорнило / папір  ";
-"Ink" = "Контур";
+"Ink" = "Межі гліфа";
 "Inline bitmap images use display-scaled dimensions when fitting the terminal width, preventing oversized images on Retina displays." = "Під час припасування вбудованих растрових зображень до ширини термінала враховується масштаб екрана, тому на моніторах Retina зображення не виглядають завеликими.";
 "Input goes to every live pane in this tab. Turn off Shell → Broadcast Input to Tab to stop." = "Введення надсилається на всі активні панелі цієї вкладки. Щоб зупинити трансляцію, вимкніть «Оболонка» → «Транслювати введення на вкладку».";
 "Input is still being sent to this session. Try detaching again shortly." = "У цей сеанс іще надсилаються дані. Спробуйте від’єднати його трохи згодом.";
@@ -1198,9 +1198,9 @@
 "Scrolling and Unicode output use less processing time, and session recovery uses less memory." = "Прокручування й виведення Unicode потребують менше процесорного часу, а відновлення сеансів використовує менше пам’яті.";
 "Desktop notifications now work in background tabs and in panes hidden behind a maximised pane. Clicking a notification opens the sending pane." = "Сповіщення робочого столу тепер працюють на фонових вкладках і панелях, прихованих за розгорнутою панеллю. Клацання сповіщення відкриває панель, яка його надіслала.";
 "Bell in background tab" = "Дзвоник на фоновій вкладці";
-"The window border now follows the window edges as you resize it." = "Під час зміни розміру вікна його рамка тепер рухається без затримки.";
+"The window border now follows the window edges as you resize it." = "Під час зміни розміру вікна його рамка тепер рухається разом із краями вікна.";
 "Clearing scrollback now resets the scrollbar immediately." = "Після очищення історії прокручування смуга прокручування відразу повертається в початкове положення.";
 "Changing the scrollback limit no longer moves selections to unrelated text." = "Зміна обмеження історії прокручування більше не переносить виділення на інший текст.";
 "Saved scrollback preserves emoji and spacing." = "У збереженій історії прокручування залишаються емодзі та пробіли.";
-"The pointer becomes an arrow when apps request mouse events. Hold Shift and drag to select text in Moth." = "Вказівник змінюється, коли програма запитує події миші. Щоб виділити текст у Moth, перетягніть вказівник, утримуючи Shift.";
+"The pointer becomes an arrow when apps request mouse events. Hold Shift and drag to select text in Moth." = "Коли програма запитує події миші, вказівник миші стає стрілкою. Щоб виділити текст у Moth, перетягніть вказівник, утримуючи Shift.";
 "Programs can change colours, pointer shapes and text size, and add icons and buttons to notifications (OSC 21, 22, 66 and 99)." = "Програми можуть змінювати кольори, форму вказівника й розмір тексту, а також додавати іконки й кнопки до сповіщень (OSC 21, 22, 66 і 99).";

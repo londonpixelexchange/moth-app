@@ -811,7 +811,7 @@
 "Rename Macro" = "إعادة تسمية الماكرو";
 "Rename Profile" = "إعادة تسمية ملف التعريف";
 "Rename…" = "إعادة تسمية…";
-"Render custom vector glyphs directly in the terminal with Glyph Protocol support for monochrome OpenType outlines." = "اعرض رموزًا رسومية متجهية مخصصة مباشرةً في الوحدة الطرفية مع دعم بروتوكول الرموز الرسومية لمخططات OpenType الخارجية أحادية اللون.";
+"Render custom vector glyphs directly in the terminal with Glyph Protocol support for monochrome OpenType outlines." = "اعرض رموزًا رسومية متجهية مخصصة مباشرةً في الوحدة الطرفية مع دعم Glyph Protocol لمخططات OpenType أحادية اللون.";
 "Render terminal output with Metal" = "عرض إخراج الوحدة الطرفية باستخدام Metal";
 "Renderer HUD" = "شاشة معلومات العارض";
 "Replace Local Shader…" = "استبدال المظلّل المحلي…";
@@ -830,7 +830,7 @@
 "Reset Typography" = "إعادة تعيين إعدادات الطباعة";
 "Reset colours" = "إعادة تعيين الألوان";
 "Reset colours uses the theme accent. Cursor animation respects Reduce Motion." = "يستخدم خيار «إعادة تعيين الألوان» لون التمييز في السمة. تراعي حركة المؤشر إعداد «تقليل الحركة».";
-"Reset mode" = "إعادة تعيين النمط";
+"Reset mode" = "إعادة تعيين الوضع";
 "Reset terminal" = "إعادة تعيين الوحدة الطرفية";
 "Reset to Defaults" = "إعادة التعيين إلى القيم الافتراضية";
 "Restore Moth’s defaults and reset named profiles. Current configuration and profile files are backed up. Saved layouts and running shells are kept." = "استعد إعدادات Moth الافتراضية وأعد تعيين ملفات التعريف المسمّاة. تُنشأ نسخ احتياطية من ملفات التكوين وملفات التعريف الحالية. يُحتفظ بالتخطيطات المحفوظة وبجلسات Shell قيد التشغيل.";
@@ -1202,5 +1202,5 @@
 "Clearing scrollback now resets the scrollbar immediately." = "يعود شريط التمرير فورًا إلى وضعه الأصلي عند مسح سجل التمرير.";
 "Changing the scrollback limit no longer moves selections to unrelated text." = "لم يعد تغيير حد سجل التمرير ينقل التحديد إلى نص آخر.";
 "Saved scrollback preserves emoji and spacing." = "يحافظ سجل التمرير المحفوظ على الرموز التعبيرية والمسافات.";
-"The pointer becomes an arrow when apps request mouse events. Hold Shift and drag to select text in Moth." = "يتغيّر المؤشر عند تفعيل إرسال أحداث الفأرة. اضغط على Shift واسحب لتحديد النص في Moth.";
+"The pointer becomes an arrow when apps request mouse events. Hold Shift and drag to select text in Moth." = "يتحول مؤشر الفأرة إلى سهم عندما يطلب تطبيق أحداث الفأرة. اضغط مع الاستمرار على Shift واسحب لتحديد النص في Moth.";
 "Programs can change colours, pointer shapes and text size, and add icons and buttons to notifications (OSC 21, 22, 66 and 99)." = "يمكن للبرامج تغيير الألوان وشكل المؤشر وحجم النص وإضافة أيقونات وأزرار إلى الإشعارات (OSC 21 و22 و66 و99).";

@@ -208,7 +208,7 @@
 "Clear Trace" = "Clear";
 "Clear glass" = "Clear glass";
 "Click a mark to jump. Orange bookmarks, red failures, blue commands, green completions, teal directory changes and grey prompts." = "Click a mark to jump. Orange bookmarks, red failures, blue commands, green completions, teal directory changes and gray prompts.";
-"Click a shortcut field and press a Command key combination to record it. Delete clears it. You can also type cmd+shift+d or cmd+shift+return. Untick Enabled to disable a shortcut." = "Click a shortcut field and press a Command key combination to record it. Delete clears it. You can also type cmd+shift+d or cmd+shift+return. Untick Enabled to disable a shortcut.";
+"Click a shortcut field and press a Command key combination to record it. Delete clears it. You can also type cmd+shift+d or cmd+shift+return. Untick Enabled to disable a shortcut." = "Click a shortcut field and press a Command key combination to record it. Delete clears it. You can also type cmd+shift+d or cmd+shift+return. Uncheck Enabled to disable a shortcut.";
 "Clicking a split pane when returning from another application immediately focuses that pane, including clicks in its padding." = "Clicking a split pane when returning from another application immediately focuses that pane, including clicks in its padding.";
 "Clipboard" = "Clipboard";
 "Close" = "Close";

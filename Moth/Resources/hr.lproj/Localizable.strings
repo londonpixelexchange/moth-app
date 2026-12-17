@@ -1202,5 +1202,5 @@
 "Clearing scrollback now resets the scrollbar immediately." = "Klizna traka odmah se vraća u početni položaj nakon brisanja povijesti pomicanja.";
 "Changing the scrollback limit no longer moves selections to unrelated text." = "Promjena ograničenja povijesti pomicanja više ne premješta odabir na drugi tekst.";
 "Saved scrollback preserves emoji and spacing." = "Spremljena povijest pomicanja zadržava emotikone i razmake.";
-"The pointer becomes an arrow when apps request mouse events. Hold Shift and drag to select text in Moth." = "Pokazivač se mijenja kad aplikacija zatraži događaje miša. Povucite uz pritisnut Shift za odabir teksta u Mothu.";
+"The pointer becomes an arrow when apps request mouse events. Hold Shift and drag to select text in Moth." = "Pokazivač miša pretvara se u strelicu kada aplikacija zatraži događaje miša. Povucite uz pritisnut Shift za odabir teksta u Mothu.";
 "Programs can change colours, pointer shapes and text size, and add icons and buttons to notifications (OSC 21, 22, 66 and 99)." = "Programi mogu mijenjati boje, oblik pokazivača i veličinu teksta te dodavati ikone i gumbe obavijestima (OSC 21, 22, 66 i 99).";

@@ -1070,7 +1070,7 @@
 "This session is already attached." = "Questa sessione è già collegata.";
 "This session is already detached." = "Questa sessione è già scollegata.";
 "This session is no longer available. Its helper may have ended, or the Mac may have restarted." = "Questa sessione non è più disponibile. Il processo ausiliario potrebbe essere terminato o il Mac potrebbe essersi riavviato.";
-"This session kept running. Its oldest output exceeded the 64 MB recovery buffer. Full-screen programs may need to redraw (Ctrl+L)." = "La sessione è rimasta attiva. L’output meno recente ha superato la capacità del buffer di recupero di 64 MB. Potrebbe essere necessario aggiornare i programmi a tutto schermo (Ctrl+L).";
+"This session kept running. Its oldest output exceeded the 64 MB recovery buffer. Full-screen programs may need to redraw (Ctrl+L)." = "La sessione è rimasta attiva. L’output meno recente ha superato la capacità del buffer di recupero di 64 MB ed è stato scartato. Potrebbe essere necessario aggiornare i programmi a tutto schermo (Ctrl+L).";
 "This text cannot be represented in {0}. Choose UTF-8 to send it." = "Questo testo non può essere rappresentato in {0}. Scegli UTF-8 per inviarlo.";
 "This update requires a newer macOS version" = "Questo aggiornamento richiede una versione più recente di macOS";
 "Time Travel" = "Time Travel";
@@ -1202,5 +1202,5 @@
 "Clearing scrollback now resets the scrollbar immediately." = "La barra di scorrimento si reimposta appena cancelli la cronologia di scorrimento.";
 "Changing the scrollback limit no longer moves selections to unrelated text." = "La modifica del limite della cronologia di scorrimento non sposta più la selezione su un altro testo.";
 "Saved scrollback preserves emoji and spacing." = "La cronologia salvata conserva le emoji e gli spazi.";
-"The pointer becomes an arrow when apps request mouse events. Hold Shift and drag to select text in Moth." = "Il puntatore cambia quando un’app richiede eventi del mouse. Trascina tenendo premuto Maiuscole per selezionare testo in Moth.";
+"The pointer becomes an arrow when apps request mouse events. Hold Shift and drag to select text in Moth." = "Il puntatore diventa una freccia quando un’app richiede eventi del mouse. Trascina tenendo premuto Maiuscole per selezionare testo in Moth.";
 "Programs can change colours, pointer shapes and text size, and add icons and buttons to notifications (OSC 21, 22, 66 and 99)." = "I programmi possono cambiare colori, forma del puntatore e dimensione del testo e aggiungere icone e pulsanti alle notifiche (OSC 21, 22, 66 e 99).";
