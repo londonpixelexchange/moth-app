@@ -269,6 +269,7 @@
 "Copy the current appearance and session defaults into a named profile." = "Skopírovať aktuálny vzhľad a predvolené nastavenia relácií do pomenovaného profilu.";
 "Copying long lines after scrollback has accumulated no longer inserts newlines where text wraps at the window edge. Original line breaks are preserved." = "Pri kopírovaní dlhých riadkov po nahromadení histórie výstupu sa už nevkladajú nové riadky tam, kde sa text zalamuje na okraji okna. Pôvodné zalomenia riadkov sa zachovajú.";
 "Corner radius (pt)" = "Polomer zaoblenia rohov (b.)";
+"Corrected translations for mouse pointer behaviour, session recovery warnings and font metrics." = "Opravené preklady týkajúce sa správania ukazovateľa myši, upozornení na obnovenie relácie a metrík písma.";
 "Couldn’t Read Detached Sessions…" = "Odpojené relácie sa nepodarilo načítať…";
 "Couldn’t check for updates" = "Nepodarilo sa vyhľadať aktualizácie";
 "Couldn’t check for updates." = "Nepodarilo sa vyhľadať aktualizácie.";
@@ -495,7 +496,7 @@
 "Index" = "Index";
 "Ink  x %.2f  y %.2f  w %.2f  h %.2f" = "Atrament  x %.2f  y %.2f  š %.2f  v %.2f";
 "Ink / paper  " = "Atrament / papier  ";
-"Ink" = "Kresba";
+"Ink" = "Hranice glyfu";
 "Inline bitmap images use display-scaled dimensions when fitting the terminal width, preventing oversized images on Retina displays." = "Vložené bitmapové obrázky sa šírke terminálu prispôsobujú podľa mierky displeja, takže na displejoch Retina už nie sú príliš veľké.";
 "Input goes to every live pane in this tab. Turn off Shell → Broadcast Input to Tab to stop." = "Vstup sa odosiela do všetkých spustených panelov tejto karty. Odosielanie zastavíte vypnutím voľby Shell → Posielať vstup do všetkých panelov karty.";
 "Input is still being sent to this session. Try detaching again shortly." = "Do tejto relácie sa stále odosiela vstup. Skúste ju o chvíľu odpojiť znova.";
@@ -1070,7 +1071,7 @@
 "This session is already attached." = "Táto relácia je už pripojená.";
 "This session is already detached." = "Táto relácia je už odpojená.";
 "This session is no longer available. Its helper may have ended, or the Mac may have restarted." = "Táto relácia už nie je dostupná. Jej pomocný proces sa mohol ukončiť alebo sa Mac mohol reštartovať.";
-"This session kept running. Its oldest output exceeded the 64 MB recovery buffer. Full-screen programs may need to redraw (Ctrl+L)." = "Relácia zostala spustená. Najstarší výstup sa už nezmestil do 64 MB vyrovnávacej pamäte na obnovenie. Programy v režime celej obrazovky môže byť potrebné prekresliť (Ctrl+L).";
+"This session kept running. Its oldest output exceeded the 64 MB recovery buffer. Full-screen programs may need to redraw (Ctrl+L)." = "Relácia zostala spustená. Najstarší výstup sa už nezmestil do 64 MB vyrovnávacej pamäte na obnovenie, a preto bol zahodený. Programy v režime celej obrazovky môže byť potrebné prekresliť (Ctrl+L).";
 "This text cannot be represented in {0}. Choose UTF-8 to send it." = "Tento text nemožno vyjadriť v kódovaní {0}. Ak ho chcete odoslať, vyberte UTF-8.";
 "This update requires a newer macOS version" = "Táto aktualizácia vyžaduje novšiu verziu macOS";
 "Time Travel" = "Time Travel";
@@ -1198,9 +1199,9 @@
 "Scrolling and Unicode output use less processing time, and session recovery uses less memory." = "Posúvanie a zobrazovanie textu v kódovaní Unicode vyžadujú menej času procesora a obnovenie relácie využíva menej pamäte.";
 "Desktop notifications now work in background tabs and in panes hidden behind a maximised pane. Clicking a notification opens the sending pane." = "Hlásenia na plochu teraz fungujú aj v taboch na pozadí a v paneloch skrytých za maximalizovaným panelom. Kliknutím na hlásenie otvoríte panel, ktorý ho odoslal.";
 "Bell in background tab" = "Zvonček v tabe na pozadí";
-"The window border now follows the window edges as you resize it." = "Pri zmene veľkosti okna sa jeho rám teraz prispôsobuje bez oneskorenia.";
+"The window border now follows the window edges as you resize it." = "Pri zmene veľkosti okna teraz jeho rám sleduje okraje okna.";
 "Clearing scrollback now resets the scrollbar immediately." = "Po vymazaní histórie výstupu sa posuvník ihneď vráti do východiskovej polohy.";
 "Changing the scrollback limit no longer moves selections to unrelated text." = "Zmena limitu histórie výstupu už nepresunie výber na iný text.";
 "Saved scrollback preserves emoji and spacing." = "Uložená história výstupu zachováva emoji a medzery.";
-"The pointer becomes an arrow when apps request mouse events. Hold Shift and drag to select text in Moth." = "Ukazovateľ sa zmení, keď aplikácia požiada o udalosti myši. Ťahaním so stlačeným klávesom Shift vyberiete text v Moth.";
+"The pointer becomes an arrow when apps request mouse events. Hold Shift and drag to select text in Moth." = "Keď aplikácia požiada o udalosti myši, ukazovateľ sa zmení na šípku. Ťahaním so stlačeným klávesom Shift vyberiete text v Moth.";
 "Programs can change colours, pointer shapes and text size, and add icons and buttons to notifications (OSC 21, 22, 66 and 99)." = "Programy môžu meniť farby, tvar ukazovateľa a veľkosť textu a pridávať do hlásení ikony a tlačidlá (OSC 21, 22, 66 a 99).";

@@ -269,6 +269,7 @@
 "Copy the current appearance and session defaults into a named profile." = "Kopier det aktuelle udseende og standardindstillingerne for sessioner til en navngiven profil.";
 "Copying long lines after scrollback has accumulated no longer inserts newlines where text wraps at the window edge. Original line breaks are preserved." = "Når der er opsamlet historik, indsættes der ikke længere linjeskift ved vindueskanten, når du kopierer lange linjer med automatisk ombrydning. De oprindelige linjeskift bevares.";
 "Corner radius (pt)" = "Hjørneradius (pkt.)";
+"Corrected translations for mouse pointer behaviour, session recovery warnings and font metrics." = "Rettede oversættelser af musemarkørens adfærd, advarsler om gendannelse af sessioner og skrifttypemetrik.";
 "Couldn’t Read Detached Sessions…" = "Kunne ikke læse frakoblede sessioner…";
 "Couldn’t check for updates" = "Kunne ikke søge efter opdateringer";
 "Couldn’t check for updates." = "Kunne ikke søge efter opdateringer.";
@@ -1070,7 +1071,7 @@
 "This session is already attached." = "Sessionen er allerede tilsluttet.";
 "This session is already detached." = "Sessionen er allerede frakoblet.";
 "This session is no longer available. Its helper may have ended, or the Mac may have restarted." = "Denne session er ikke længere tilgængelig. Hjælpeprocessen kan være afsluttet, eller Mac-computeren kan være genstartet.";
-"This session kept running. Its oldest output exceeded the 64 MB recovery buffer. Full-screen programs may need to redraw (Ctrl+L)." = "Sessionen fortsatte med at køre. Der var ikke plads til det ældste output i gendannelsesbufferen på 64 MB. Programmer i fuld skærm skal muligvis gentegnes (Ctrl+L).";
+"This session kept running. Its oldest output exceeded the 64 MB recovery buffer. Full-screen programs may need to redraw (Ctrl+L)." = "Sessionen fortsatte med at køre. Der var ikke plads til det ældste output i gendannelsesbufferen på 64 MB, så det blev kasseret. Programmer i fuld skærm skal muligvis gentegnes (Ctrl+L).";
 "This text cannot be represented in {0}. Choose UTF-8 to send it." = "Teksten kan ikke gengives i {0}. Vælg UTF-8 for at sende den.";
 "This update requires a newer macOS version" = "Opdateringen kræver en nyere version af macOS";
 "Time Travel" = "Time Travel";
@@ -1198,9 +1199,9 @@
 "Scrolling and Unicode output use less processing time, and session recovery uses less memory." = "Rulning og visning af Unicode-tekst kræver mindre processortid, og gendannelse af sessioner bruger mindre hukommelse.";
 "Desktop notifications now work in background tabs and in panes hidden behind a maximised pane. Clicking a notification opens the sending pane." = "Skrivebordsnotifikationer virker nu i faner i baggrunden og i ruder, der er skjult bag en maksimeret rude. Klik på en notifikation for at åbne den rude, der sendte den.";
 "Bell in background tab" = "Klokkesignal fra en fane i baggrunden";
-"The window border now follows the window edges as you resize it." = "Vinduesrammen følger nu med uden forsinkelse, når du ændrer vinduets størrelse.";
+"The window border now follows the window edges as you resize it." = "Vinduesrammen følger nu vinduets kanter, når du ændrer vinduets størrelse.";
 "Clearing scrollback now resets the scrollbar immediately." = "Rullepanelet nulstilles straks, når du rydder rullehistorikken.";
 "Changing the scrollback limit no longer moves selections to unrelated text." = "Når du ændrer grænsen for rullehistorikken, flyttes markeringen ikke længere til anden tekst.";
 "Saved scrollback preserves emoji and spacing." = "Gemt rullehistorik bevarer emoji og mellemrum.";
-"The pointer becomes an arrow when apps request mouse events. Hold Shift and drag to select text in Moth." = "Markøren skifter, når apps beder om musehændelser. Hold Skift nede, og træk for at markere tekst i Moth.";
+"The pointer becomes an arrow when apps request mouse events. Hold Shift and drag to select text in Moth." = "Markøren bliver til en pil, når en app anmoder om musehændelser. Hold Skift nede, og træk for at markere tekst i Moth.";
 "Programs can change colours, pointer shapes and text size, and add icons and buttons to notifications (OSC 21, 22, 66 and 99)." = "Programmer kan ændre farver, markørform og tekststørrelse samt føje symboler og knapper til notifikationer (OSC 21, 22, 66 og 99).";

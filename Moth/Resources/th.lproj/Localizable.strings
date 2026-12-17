@@ -9,7 +9,7 @@
 "%.1f KiB/s" = "%.1f KiB/s";
 "%.1f MiB" = "%.1f MiB";
 "%.3f s · %d starts · %d failed" = "%.3f วิ. · เริ่ม %d ครั้ง · ล้มเหลว %d ครั้ง";
-". Their sessions will end." = "เซสชั่นของโปรแกรมเหล่านี้จะสิ้นสุดลง";
+". Their sessions will end." = " เซสชั่นของโปรแกรมเหล่านี้จะสิ้นสุดลง";
 "19 pt   ·   System fallback for missing characters" = "19 pt   ·   ใช้แบบอักษรสำรองของระบบสำหรับอักขระที่ขาดหายไป";
 "A backup of its profile file is kept. Existing windows retain their settings; new windows will no longer offer this profile." = "สำเนาสำรองของไฟล์โปรไฟล์นี้จะถูกเก็บไว้ หน้าต่างที่มีอยู่จะยังใช้การตั้งค่าเดิม แต่จะไม่มีโปรไฟล์นี้ให้เลือกในหน้าต่างใหม่อีกต่อไป";
 "A configurable global-hotkey drop-down terminal that keeps its shell running while hidden." = "เทอร์มินัลแบบเลื่อนลงที่กำหนดปุ่มลัดสำหรับใช้ทั่วทั้งระบบได้ เชลล์ยังคงทำงานเมื่อซ่อนเทอร์มินัล";
@@ -180,7 +180,7 @@
 "Choose a UTF-8 Metal fragment body up to 64 KiB." = "เลือกเนื้อหาฟังก์ชันแฟร็กเมนต์ Metal แบบ UTF-8 ขนาดไม่เกิน 64 KiB";
 "Choose a custom sound file." = "เลือกไฟล์เสียงแบบกำหนดเอง";
 "Choose a glass style" = "เลือกลักษณะกระจก";
-"Choose a letter, number, punctuation, Space or Return for the drop-down shortcut." = "เลือกตัวอักษร ตัวเลข เครื่องหมายวรรคตอน ปุ่ม Space หรือ Return สำหรับคำสั่งลัดแบบเลื่อนลง";
+"Choose a letter, number, punctuation, Space or Return for the drop-down shortcut." = "เลือกตัวอักษร ตัวเลข เครื่องหมายวรรคตอน ปุ่ม Space หรือ Return สำหรับคำสั่งลัดของเทอร์มินัลแบบเลื่อนลง";
 "Choose a local text file." = "เลือกไฟล์ข้อความในเครื่อง";
 "Choose a macOS alert, a Moth sound, or your own audio file." = "เลือกเสียงเตือนของ macOS เสียงของ Moth หรือไฟล์เสียงของคุณเอง";
 "Choose a picture first" = "เลือกรูปภาพก่อน";
@@ -269,6 +269,7 @@
 "Copy the current appearance and session defaults into a named profile." = "คัดลอกลักษณะที่ปรากฏปัจจุบันและค่าเริ่มต้นของเซสชั่นลงในโปรไฟล์ที่ตั้งชื่อไว้";
 "Copying long lines after scrollback has accumulated no longer inserts newlines where text wraps at the window edge. Original line breaks are preserved." = "เมื่อมีประวัติการเลื่อนย้อนกลับสะสมอยู่ การคัดลอกบรรทัดยาวจะไม่แทรกตัวแบ่งบรรทัดตรงจุดที่ข้อความตัดขึ้นบรรทัดใหม่ที่ขอบหน้าต่างอีกต่อไป โดยจะคงตัวแบ่งบรรทัดเดิมไว้";
 "Corner radius (pt)" = "รัศมีมุม (จุด)";
+"Corrected translations for mouse pointer behaviour, session recovery warnings and font metrics." = "แก้ไขคำแปลสำหรับลักษณะการทำงานของตัวชี้เมาส์ คำเตือนการกู้คืนเซสชัน และเมตริกของฟอนต์";
 "Couldn’t Read Detached Sessions…" = "ไม่สามารถอ่านเซสชั่นที่แยกออกได้…";
 "Couldn’t check for updates" = "ไม่สามารถตรวจหารายการอัปเดตได้";
 "Couldn’t check for updates." = "ไม่สามารถตรวจหารายการอัปเดตได้";
@@ -495,7 +496,7 @@
 "Index" = "ดัชนี";
 "Ink  x %.2f  y %.2f  w %.2f  h %.2f" = "หมึก  x %.2f  y %.2f  กว้าง %.2f  สูง %.2f";
 "Ink / paper  " = "หมึก / กระดาษ  ";
-"Ink" = "หมึก";
+"Ink" = "ขอบเขตรูปอักขระ";
 "Inline bitmap images use display-scaled dimensions when fitting the terminal width, preventing oversized images on Retina displays." = "ภาพบิตแมปแบบแทรกในบรรทัดใช้ขนาดที่ปรับตามมาตราส่วนของจอภาพเมื่อจัดให้พอดีกับความกว้างของเทอร์มินัล จึงไม่แสดงภาพใหญ่เกินไปบนจอภาพ Retina";
 "Input goes to every live pane in this tab. Turn off Shell → Broadcast Input to Tab to stop." = "ข้อมูลเข้าจะถูกส่งไปยังทุกบานหน้าต่างที่กำลังทำงานในแถบนี้ ปิด เชลล์ → กระจายข้อมูลเข้าไปยังแถบ เพื่อหยุด";
 "Input is still being sent to this session. Try detaching again shortly." = "ยังมีการส่งข้อมูลเข้าไปยังเซสชั่นนี้ โปรดลองแยกออกอีกครั้งในอีกสักครู่";
@@ -1198,9 +1199,9 @@
 "Scrolling and Unicode output use less processing time, and session recovery uses less memory." = "การเลื่อนและการแสดงข้อมูลออกแบบ Unicode ใช้เวลาประมวลผลน้อยลง และการกู้คืนเซสชั่นใช้หน่วยความจำน้อยลง";
 "Desktop notifications now work in background tabs and in panes hidden behind a maximised pane. Clicking a notification opens the sending pane." = "ตอนนี้การแจ้งเตือนบนเดสก์ท็อปทำงานในแถบเบื้องหลังและบานหน้าต่างที่ซ่อนอยู่หลังบานหน้าต่างที่ขยายใหญ่สุดแล้ว คลิกการแจ้งเตือนเพื่อเปิดบานหน้าต่างที่ส่งการแจ้งเตือน";
 "Bell in background tab" = "กระดิ่งในแถบเบื้องหลัง";
-"The window border now follows the window edges as you resize it." = "ตอนนี้ขอบหน้าต่างจะปรับตามทันทีเมื่อคุณเปลี่ยนขนาดหน้าต่าง";
+"The window border now follows the window edges as you resize it." = "ตอนนี้ขอบหน้าต่างจะเคลื่อนตามขอบของหน้าต่างเมื่อคุณเปลี่ยนขนาดหน้าต่าง";
 "Clearing scrollback now resets the scrollbar immediately." = "แถบเลื่อนจะกลับสู่ตำแหน่งเริ่มต้นทันทีเมื่อล้างประวัติการเลื่อน";
 "Changing the scrollback limit no longer moves selections to unrelated text." = "การเปลี่ยนขีดจำกัดประวัติการเลื่อนจะไม่ย้ายส่วนที่เลือกไปยังข้อความอื่นอีกต่อไป";
 "Saved scrollback preserves emoji and spacing." = "ประวัติการเลื่อนที่บันทึกไว้จะคงอีโมจิและช่องว่างไว้";
-"The pointer becomes an arrow when apps request mouse events. Hold Shift and drag to select text in Moth." = "ตัวชี้จะเปลี่ยนเมื่อแอปขอรับเหตุการณ์เมาส์ กด Shift ค้างไว้แล้วลากเพื่อเลือกข้อความใน Moth";
+"The pointer becomes an arrow when apps request mouse events. Hold Shift and drag to select text in Moth." = "ตัวชี้เมาส์จะเปลี่ยนเป็นลูกศรเมื่อแอปขอรับเหตุการณ์เมาส์ กด Shift ค้างไว้แล้วลากเพื่อเลือกข้อความใน Moth";
 "Programs can change colours, pointer shapes and text size, and add icons and buttons to notifications (OSC 21, 22, 66 and 99)." = "โปรแกรมเปลี่ยนสี รูปร่างตัวชี้ และขนาดข้อความ รวมทั้งเพิ่มไอคอนและปุ่มในการแจ้งเตือนได้ (OSC 21, 22, 66 และ 99)";

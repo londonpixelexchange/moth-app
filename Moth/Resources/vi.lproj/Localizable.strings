@@ -269,6 +269,7 @@
 "Copy the current appearance and session defaults into a named profile." = "Sao chép giao diện hiện tại và các giá trị mặc định của phiên vào một hồ sơ có tên.";
 "Copying long lines after scrollback has accumulated no longer inserts newlines where text wraps at the window edge. Original line breaks are preserved." = "Khi lịch sử cuộn đã tích lũy, việc sao chép dòng dài không còn chèn ký tự xuống dòng tại nơi văn bản tự ngắt ở mép cửa sổ. Các dấu ngắt dòng gốc được giữ nguyên.";
 "Corner radius (pt)" = "Bán kính góc (điểm)";
+"Corrected translations for mouse pointer behaviour, session recovery warnings and font metrics." = "Đã sửa bản dịch cho hành vi của con trỏ chuột, cảnh báo khôi phục phiên và thông số phông chữ.";
 "Couldn’t Read Detached Sessions…" = "Không thể đọc các phiên đã tách…";
 "Couldn’t check for updates" = "Không thể kiểm tra bản cập nhật";
 "Couldn’t check for updates." = "Không thể kiểm tra bản cập nhật.";
@@ -495,7 +496,7 @@
 "Index" = "Chỉ mục";
 "Ink  x %.2f  y %.2f  w %.2f  h %.2f" = "Mực  x %.2f  y %.2f  rộng %.2f  cao %.2f";
 "Ink / paper  " = "Mực / giấy  ";
-"Ink" = "Mực";
+"Ink" = "Biên hình tự";
 "Inline bitmap images use display-scaled dimensions when fitting the terminal width, preventing oversized images on Retina displays." = "Hình ảnh bitmap nội dòng sử dụng kích thước theo tỷ lệ màn hình khi được điều chỉnh cho vừa với chiều rộng terminal, giúp tránh hiển thị hình ảnh quá lớn trên màn hình Retina.";
 "Input goes to every live pane in this tab. Turn off Shell → Broadcast Input to Tab to stop." = "Đầu vào được gửi đến mọi khung đang chạy trong tab này. Tắt Shell → Phát đầu vào tới toàn bộ tab để dừng.";
 "Input is still being sent to this session. Try detaching again shortly." = "Đầu vào vẫn đang được gửi đến phiên này. Hãy thử tách lại sau giây lát.";
@@ -1198,9 +1199,9 @@
 "Scrolling and Unicode output use less processing time, and session recovery uses less memory." = "Thao tác cuộn và đầu ra Unicode cần ít thời gian xử lý hơn, còn việc khôi phục phiên sử dụng ít bộ nhớ hơn.";
 "Desktop notifications now work in background tabs and in panes hidden behind a maximised pane. Clicking a notification opens the sending pane." = "Thông báo trên màn hình nền giờ đây hoạt động trong các tab chạy nền và các khung bị ẩn phía sau khung đã phóng to tối đa. Bấm vào thông báo để mở khung đã gửi thông báo đó.";
 "Bell in background tab" = "Chuông trong tab chạy nền";
-"The window border now follows the window edges as you resize it." = "Viền cửa sổ giờ đây điều chỉnh ngay khi bạn thay đổi kích thước cửa sổ.";
+"The window border now follows the window edges as you resize it." = "Viền cửa sổ giờ đây bám theo các cạnh cửa sổ khi bạn thay đổi kích thước cửa sổ.";
 "Clearing scrollback now resets the scrollbar immediately." = "Thanh cuộn trở về vị trí ban đầu ngay khi bạn xóa lịch sử cuộn.";
 "Changing the scrollback limit no longer moves selections to unrelated text." = "Việc thay đổi giới hạn lịch sử cuộn không còn làm vùng chọn chuyển sang văn bản khác.";
 "Saved scrollback preserves emoji and spacing." = "Lịch sử cuộn đã lưu giữ nguyên biểu tượng cảm xúc và khoảng trắng.";
-"The pointer becomes an arrow when apps request mouse events. Hold Shift and drag to select text in Moth." = "Con trỏ thay đổi khi ứng dụng yêu cầu sự kiện chuột. Giữ Shift và kéo để chọn văn bản trong Moth.";
+"The pointer becomes an arrow when apps request mouse events. Hold Shift and drag to select text in Moth." = "Con trỏ chuột chuyển thành mũi tên khi ứng dụng yêu cầu nhận sự kiện chuột. Giữ Shift và kéo để chọn văn bản trong Moth.";
 "Programs can change colours, pointer shapes and text size, and add icons and buttons to notifications (OSC 21, 22, 66 and 99)." = "Chương trình có thể đổi màu, hình dạng con trỏ và cỡ chữ, đồng thời thêm biểu tượng và nút vào thông báo (OSC 21, 22, 66 và 99).";

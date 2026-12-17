@@ -135,7 +135,7 @@
 "CPU draw" = "Piirtoaika suorittimella";
 "CSI entry" = "CSI-alku";
 "CSI ignore" = "CSI:n ohitus";
-"CSI intermediate" = "CSI-välimerkit";
+"CSI intermediate" = "CSI-välitavut";
 "CSI parameters" = "CSI-parametrit";
 "Cancel" = "Kumoa";
 "Cancelling or failing to save recovery state leaves sessions connected. Updates default to Cancel when a running pane cannot be preserved." = "Jos kumoat palautustilan tallennuksen tai tallennus epäonnistuu, istuntojen yhteydet säilyvät. Jos käynnissä olevaa osiota ei voi säilyttää, päivityksen oletusvalinta on Kumoa.";
@@ -269,6 +269,7 @@
 "Copy the current appearance and session defaults into a named profile." = "Kopioi nykyinen ulkoasu ja istunnon oletusasetukset nimettyyn profiiliin.";
 "Copying long lines after scrollback has accumulated no longer inserts newlines where text wraps at the window edge. Original line breaks are preserved." = "Pitkien rivien kopiointi vierityshistorian kerryttyä ei enää lisää rivinvaihtoja kohtiin, joissa teksti rivittyy ikkunan reunassa. Alkuperäiset rivinvaihdot säilyvät.";
 "Corner radius (pt)" = "Kulman säde (pt)";
+"Corrected translations for mouse pointer behaviour, session recovery warnings and font metrics." = "Korjattu käännökset, jotka koskevat hiiren osoittimen toimintaa, istunnon palautusvaroituksia ja fonttien metriikoita.";
 "Couldn’t Read Detached Sessions…" = "Irrotettuja istuntoja ei voitu lukea…";
 "Couldn’t check for updates" = "Päivityksiä ei voitu etsiä";
 "Couldn’t check for updates." = "Päivityksiä ei voitu etsiä.";
@@ -1202,5 +1203,5 @@
 "Clearing scrollback now resets the scrollbar immediately." = "Vierityspalkki palautuu heti alkutilaan, kun tyhjennät vierityshistorian.";
 "Changing the scrollback limit no longer moves selections to unrelated text." = "Vierityshistorian enimmäispituuden muuttaminen ei enää siirrä valintaa toiseen tekstiin.";
 "Saved scrollback preserves emoji and spacing." = "Emojit ja välilyönnit säilyvät tallennetussa vierityshistoriassa.";
-"The pointer becomes an arrow when apps request mouse events. Hold Shift and drag to select text in Moth." = "Osoitin vaihtuu, kun ohjelma pyytää hiiritapahtumia. Valitse tekstiä Mothissa vetämällä vaihtonäppäin painettuna.";
+"The pointer becomes an arrow when apps request mouse events. Hold Shift and drag to select text in Moth." = "Hiiren osoitin muuttuu nuoleksi, kun sovellus pyytää hiiritapahtumia. Valitse tekstiä Mothissa vetämällä vaihtonäppäin painettuna.";
 "Programs can change colours, pointer shapes and text size, and add icons and buttons to notifications (OSC 21, 22, 66 and 99)." = "Ohjelmat voivat muuttaa värejä, osoittimen muotoa ja tekstin kokoa sekä lisätä ilmoituksiin kuvakkeita ja painikkeita (OSC 21, 22, 66 ja 99).";

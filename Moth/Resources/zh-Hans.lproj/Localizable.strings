@@ -269,6 +269,7 @@
 "Copy the current appearance and session defaults into a named profile." = "将当前外观和会话默认设置拷贝到有名称的描述文件。";
 "Copying long lines after scrollback has accumulated no longer inserts newlines where text wraps at the window edge. Original line breaks are preserved." = "积累回滚历史记录后，拷贝长行时不再在窗口边缘自动折行处插入换行符。原有换行符会保留。";
 "Corner radius (pt)" = "圆角半径（磅）";
+"Corrected translations for mouse pointer behaviour, session recovery warnings and font metrics." = "修正了鼠标指针行为、会话恢复警告和字体度量的翻译。";
 "Couldn’t Read Detached Sessions…" = "无法读取已分离的会话…";
 "Couldn’t check for updates" = "无法检查更新";
 "Couldn’t check for updates." = "无法检查更新。";
@@ -1202,5 +1203,5 @@
 "Clearing scrollback now resets the scrollbar immediately." = "清除回滚历史后，滚动条会立即重置。";
 "Changing the scrollback limit no longer moves selections to unrelated text." = "更改回滚历史上限时，选区不会再移到其他文本。";
 "Saved scrollback preserves emoji and spacing." = "保存回滚历史时会保留表情符号和空格。";
-"The pointer becomes an arrow when apps request mouse events. Hold Shift and drag to select text in Moth." = "应用请求接收鼠标事件时，指针会随之改变。按住 Shift 拖动即可在 Moth 中选择文本。";
+"The pointer becomes an arrow when apps request mouse events. Hold Shift and drag to select text in Moth." = "应用请求接收鼠标事件时，工字形指针会变成箭头。按住 Shift 拖动即可在 Moth 中选择文本。";
 "Programs can change colours, pointer shapes and text size, and add icons and buttons to notifications (OSC 21, 22, 66 and 99)." = "程序可以更改颜色、指针形状和文本大小，并为通知添加图标和按钮（OSC 21、22、66 和 99）。";

@@ -269,11 +269,12 @@
 "Copy the current appearance and session defaults into a named profile." = "将目前外观同工作阶段预设值复制到有名称嘅描述档。";
 "Copying long lines after scrollback has accumulated no longer inserts newlines where text wraps at the window edge. Original line breaks are preserved." = "累积咗回卷记录之后复制长行，唔会再喺视窗边缘自动换行嘅位置插入换行符号。原有换行符号会保留。";
 "Corner radius (pt)" = "圆角半径（点）";
+"Corrected translations for mouse pointer behaviour, session recovery warnings and font metrics." = "已经修正咗鼠标指针行为、会话恢复警告同字体度量嘅翻译。";
 "Couldn’t Read Detached Sessions…" = "无法读取已分离嘅工作阶段…";
 "Couldn’t check for updates" = "无法检查更新";
 "Couldn’t check for updates." = "无法检查更新。";
 "Couldn’t complete the update. Try Check for Updates again." = "无法完成更新。请再试一次「检查更新」。";
-"Count bells on the Dock icon" = "喺 Dock 图像显示响铃次数";
+"Count bells on the Dock icon" = "喺 Dock 图示显示响铃次数";
 "Crash Report" = "当机报告";
 "Crash report text" = "当机报告文字";
 "Crash reports omit terminal contents, settings, local paths and machine identifiers. Reports are never sent automatically." = "当机报告唔包括终端机内容、设定、本机路径同电脑识别码。报告绝对唔会自动传送。";
@@ -460,7 +461,7 @@
 "Glass opacity" = "玻璃不透明度";
 "Glass style" = "玻璃样式";
 "Global shortcut" = "全域快捷键";
-"Glyph Inspector shows the original Unicode sequence and lets you copy its NFC and NFD forms." = "字形检查器显示原始 Unicode 序列，并可复制其 NFC 和 NFD 形式。";
+"Glyph Inspector shows the original Unicode sequence and lets you copy its NFC and NFD forms." = "字形检查器会显示原始 Unicode 序列，仲可以复制佢嘅 NFC 同 NFD 形式。";
 "Glyph Inspector" = "字形检查器";
 "Glyph hits" = "字形命中次数";
 "Go to Start" = "开头";
@@ -1198,9 +1199,9 @@
 "Scrolling and Unicode output use less processing time, and session recovery uses less memory." = "卷动同 Unicode 输出用少咗处理时间，恢复工作阶段亦用少咗记忆体。";
 "Desktop notifications now work in background tabs and in panes hidden behind a maximised pane. Clicking a notification opens the sending pane." = "背景分页同畀放到最大嘅窗格遮住嘅窗格而家都可以发桌面通知。按一下通知就会开启发出通知嘅窗格。";
 "Bell in background tab" = "背景分页响铃";
-"The window border now follows the window edges as you resize it." = "调整视窗大小嗰阵，边框而家会即时跟住郁。";
+"The window border now follows the window edges as you resize it." = "调整视窗大小嗰阵，边框而家会跟住视窗边缘郁。";
 "Clearing scrollback now resets the scrollbar immediately." = "清除回滚记录之后，滚动条会即时重设。";
 "Changing the scrollback limit no longer moves selections to unrelated text." = "更改回滚记录上限之后，选取范围唔会再移去其他文字。";
 "Saved scrollback preserves emoji and spacing." = "储存回滚记录时会保留表情符号同空格。";
-"The pointer becomes an arrow when apps request mouse events. Hold Shift and drag to select text in Moth." = "当 App 要求接收鼠标事件，指针就会改变。揿住 Shift 拖动就可以喺 Moth 拣文字。";
+"The pointer becomes an arrow when apps request mouse events. Hold Shift and drag to select text in Moth." = "当 App 要求接收鼠标事件，工字形指针就会变成箭嘴。揿住 Shift 拖动就可以喺 Moth 拣文字。";
 "Programs can change colours, pointer shapes and text size, and add icons and buttons to notifications (OSC 21, 22, 66 and 99)." = "程式可以更改颜色、指针形状同文字大小，仲可以喺通知加图示同按钮（OSC 21、22、66 同 99）。";

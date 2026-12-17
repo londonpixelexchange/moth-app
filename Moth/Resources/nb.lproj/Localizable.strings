@@ -269,6 +269,7 @@
 "Copy the current appearance and session defaults into a named profile." = "Kopier gjeldende utseende og standardinnstillinger for økter til en navngitt profil.";
 "Copying long lines after scrollback has accumulated no longer inserts newlines where text wraps at the window edge. Original line breaks are preserved." = "Når det er samlet opp historikk, settes det ikke lenger inn linjeskift ved vinduskanten når du kopierer lange linjer med automatisk tekstbryting. De opprinnelige linjeskiftene beholdes.";
 "Corner radius (pt)" = "Hjørneradius (pkt.)";
+"Corrected translations for mouse pointer behaviour, session recovery warnings and font metrics." = "Rettet oversettelser for musepekerens oppførsel, advarsler om gjenoppretting av økter og skriftmetrikk.";
 "Couldn’t Read Detached Sessions…" = "Kunne ikke lese frakoblede økter…";
 "Couldn’t check for updates" = "Kunne ikke se etter oppdateringer";
 "Couldn’t check for updates." = "Kunne ikke se etter oppdateringer.";
@@ -495,7 +496,7 @@
 "Index" = "Indeks";
 "Ink  x %.2f  y %.2f  w %.2f  h %.2f" = "Blekk  x %.2f  y %.2f  b %.2f  h %.2f";
 "Ink / paper  " = "Blekk / papir  ";
-"Ink" = "Blekk";
+"Ink" = "Glyfgrenser";
 "Inline bitmap images use display-scaled dimensions when fitting the terminal width, preventing oversized images on Retina displays." = "Innebygde punktgrafikkbilder tilpasses terminalbredden med skjermskalerte mål, slik at bildene ikke blir for store på Retina-skjermer.";
 "Input goes to every live pane in this tab. Turn off Shell → Broadcast Input to Tab to stop." = "Inndata sendes til alle aktive ruter i denne fanen. Slå av Skall → Send inndata til alle ruter i fanen for å stoppe.";
 "Input is still being sent to this session. Try detaching again shortly." = "Det sendes fortsatt inndata til denne økten. Prøv å koble den fra igjen om litt.";
@@ -1070,7 +1071,7 @@
 "This session is already attached." = "Økten er allerede tilkoblet.";
 "This session is already detached." = "Økten er allerede frakoblet.";
 "This session is no longer available. Its helper may have ended, or the Mac may have restarted." = "Økten er ikke lenger tilgjengelig. Hjelpeprosessen kan ha blitt avsluttet, eller Macen kan ha blitt startet på nytt.";
-"This session kept running. Its oldest output exceeded the 64 MB recovery buffer. Full-screen programs may need to redraw (Ctrl+L)." = "Økten fortsatte å kjøre. Det var ikke plass til de eldste utdataene i gjenopprettingsbufferen på 64 MB. Programmer i fullskjerm må kanskje tegnes opp på nytt (Ctrl+L).";
+"This session kept running. Its oldest output exceeded the 64 MB recovery buffer. Full-screen programs may need to redraw (Ctrl+L)." = "Økten fortsatte å kjøre. Det var ikke plass til de eldste utdataene i gjenopprettingsbufferen på 64 MB, så de ble forkastet. Programmer i fullskjerm må kanskje tegnes opp på nytt (Ctrl+L).";
 "This text cannot be represented in {0}. Choose UTF-8 to send it." = "Teksten kan ikke gjengis i {0}. Velg UTF-8 for å sende den.";
 "This update requires a newer macOS version" = "Oppdateringen krever en nyere versjon av macOS";
 "Time Travel" = "Time Travel";
@@ -1198,9 +1199,9 @@
 "Scrolling and Unicode output use less processing time, and session recovery uses less memory." = "Rulling og visning av Unicode-tekst krever mindre prosessortid, og gjenoppretting av økter bruker mindre minne.";
 "Desktop notifications now work in background tabs and in panes hidden behind a maximised pane. Clicking a notification opens the sending pane." = "Skrivebordsvarsler fungerer nå i bakgrunnsfaner og i ruter som er skjult bak en maksimert rute. Klikk på et varsel for å åpne ruten som sendte det.";
 "Bell in background tab" = "Klokkesignal fra en bakgrunnsfane";
-"The window border now follows the window edges as you resize it." = "Vindusrammen følger nå med uten forsinkelse når du endrer størrelsen på vinduet.";
+"The window border now follows the window edges as you resize it." = "Vindusrammen følger nå vinduskantene når du endrer størrelsen på vinduet.";
 "Clearing scrollback now resets the scrollbar immediately." = "Rullefeltet tilbakestilles straks du tømmer rullehistorikken.";
 "Changing the scrollback limit no longer moves selections to unrelated text." = "Når du endrer grensen for rullehistorikken, flyttes ikke markeringen lenger til annen tekst.";
 "Saved scrollback preserves emoji and spacing." = "Lagret rullehistorikk beholder emojier og mellomrom.";
-"The pointer becomes an arrow when apps request mouse events. Hold Shift and drag to select text in Moth." = "Pekeren endres når apper ber om musehendelser. Hold Skift inne og dra for å merke tekst i Moth.";
+"The pointer becomes an arrow when apps request mouse events. Hold Shift and drag to select text in Moth." = "Pekeren blir til en pil når en app ber om musehendelser. Hold Skift inne og dra for å merke tekst i Moth.";
 "Programs can change colours, pointer shapes and text size, and add icons and buttons to notifications (OSC 21, 22, 66 and 99)." = "Programmer kan endre farger, pekerform og tekststørrelse og legge til symboler og knapper i varslinger (OSC 21, 22, 66 og 99).";

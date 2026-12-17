@@ -269,6 +269,7 @@
 "Copy the current appearance and session defaults into a named profile." = "Aktuelles Erscheinungsbild und Sitzungsvorgaben in ein benanntes Profil kopieren.";
 "Copying long lines after scrollback has accumulated no longer inserts newlines where text wraps at the window edge. Original line breaks are preserved." = "Auch bei gefülltem Ausgabeverlauf werden beim Kopieren langer Zeilen keine Umbrüche am Fensterrand mehr eingefügt. Die ursprünglichen Zeilenumbrüche bleiben erhalten.";
 "Corner radius (pt)" = "Eckenradius (pt)";
+"Corrected translations for mouse pointer behaviour, session recovery warnings and font metrics." = "Übersetzungen für das Verhalten des Mauszeigers, Warnungen zur Sitzungswiederherstellung und Schriftmetriken korrigiert.";
 "Couldn’t Read Detached Sessions…" = "Getrennte Sitzungen konnten nicht gelesen werden …";
 "Couldn’t check for updates" = "Suche nach Updates fehlgeschlagen";
 "Couldn’t check for updates." = "Suche nach Updates fehlgeschlagen.";
@@ -1070,7 +1071,7 @@
 "This session is already attached." = "Diese Sitzung ist bereits verbunden.";
 "This session is already detached." = "Diese Sitzung ist bereits getrennt.";
 "This session is no longer available. Its helper may have ended, or the Mac may have restarted." = "Diese Sitzung ist nicht mehr verfügbar. Möglicherweise wurde der Hilfsprozess beendet oder der Mac neu gestartet.";
-"This session kept running. Its oldest output exceeded the 64 MB recovery buffer. Full-screen programs may need to redraw (Ctrl+L)." = "Diese Sitzung lief weiter. Die älteste Ausgabe passte nicht mehr in den 64-MB-Wiederherstellungspuffer. Vollbildprogramme müssen eventuell neu zeichnen (Ctrl+L).";
+"This session kept running. Its oldest output exceeded the 64 MB recovery buffer. Full-screen programs may need to redraw (Ctrl+L)." = "Diese Sitzung lief weiter. Die älteste Ausgabe passte nicht mehr in den 64-MB-Wiederherstellungspuffer und wurde verworfen. Vollbildprogramme müssen eventuell neu zeichnen (Ctrl+L).";
 "This text cannot be represented in {0}. Choose UTF-8 to send it." = "Dieser Text lässt sich mit {0} nicht darstellen. Wähle zum Senden UTF-8.";
 "This update requires a newer macOS version" = "Dieses Update erfordert eine neuere macOS-Version";
 "Time Travel" = "Time Travel";
@@ -1198,9 +1199,9 @@
 "Scrolling and Unicode output use less processing time, and session recovery uses less memory." = "Das Scrollen und die Ausgabe von Unicode-Text benötigen weniger Prozessorzeit. Die Sitzungswiederherstellung benötigt weniger Speicher.";
 "Desktop notifications now work in background tabs and in panes hidden behind a maximised pane. Clicking a notification opens the sending pane." = "Mitteilungen funktionieren jetzt auch in Tabs im Hintergrund und in Bereichen, die hinter einem maximierten Bereich verborgen sind. Mit einem Klick auf eine Mitteilung öffnest du den Bereich, der sie gesendet hat.";
 "Bell in background tab" = "Signalton von einem Tab im Hintergrund";
-"The window border now follows the window edges as you resize it." = "Beim Ändern der Fenstergröße passt sich der Fensterrahmen jetzt ohne Verzögerung an.";
+"The window border now follows the window edges as you resize it." = "Der Fensterrahmen folgt jetzt beim Ändern der Fenstergröße den Fensterkanten.";
 "Clearing scrollback now resets the scrollbar immediately." = "Beim Löschen des Scrollverlaufs wird der Scrollbalken sofort zurückgesetzt.";
 "Changing the scrollback limit no longer moves selections to unrelated text." = "Wenn du das Limit für den Scrollverlauf änderst, verschiebt sich die Auswahl nicht mehr auf anderen Text.";
 "Saved scrollback preserves emoji and spacing." = "Im gespeicherten Scrollverlauf bleiben Emojis und Leerzeichen erhalten.";
-"The pointer becomes an arrow when apps request mouse events. Hold Shift and drag to select text in Moth." = "Der Zeiger wechselt, wenn Apps Mausereignisse anfordern. Ziehe mit gedrückter Umschalttaste, um Text in Moth auszuwählen.";
+"The pointer becomes an arrow when apps request mouse events. Hold Shift and drag to select text in Moth." = "Der Mauszeiger wird zum Pfeil, wenn ein Programm Mausereignisse anfordert. Ziehe mit gedrückter Umschalttaste, um Text in Moth auszuwählen.";
 "Programs can change colours, pointer shapes and text size, and add icons and buttons to notifications (OSC 21, 22, 66 and 99)." = "Programme können Farben, Zeigerform und Textgröße ändern und Mitteilungen mit Symbolen und Tasten versehen (OSC 21, 22, 66 und 99).";

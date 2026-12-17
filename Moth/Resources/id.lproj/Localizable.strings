@@ -269,6 +269,7 @@
 "Copy the current appearance and session defaults into a named profile." = "Salin tampilan saat ini dan pengaturan default sesi ke profil bernama.";
 "Copying long lines after scrollback has accumulated no longer inserts newlines where text wraps at the window edge. Original line breaks are preserved." = "Menyalin baris panjang setelah riwayat gulir terkumpul tidak lagi menyisipkan baris baru di tempat teks terbungkus di tepi jendela. Pemisah baris asli tetap dipertahankan.";
 "Corner radius (pt)" = "Radius sudut (pt)";
+"Corrected translations for mouse pointer behaviour, session recovery warnings and font metrics." = "Memperbaiki terjemahan untuk perilaku penunjuk tetikus, peringatan pemulihan sesi, dan metrik fon.";
 "Couldn’t Read Detached Sessions…" = "Tidak Dapat Membaca Sesi yang Dilepaskan…";
 "Couldn’t check for updates" = "Tidak dapat memeriksa pembaruan";
 "Couldn’t check for updates." = "Tidak dapat memeriksa pembaruan.";
@@ -1202,5 +1203,5 @@
 "Clearing scrollback now resets the scrollbar immediately." = "Bilah gulir langsung kembali ke posisi awal saat riwayat gulir dihapus.";
 "Changing the scrollback limit no longer moves selections to unrelated text." = "Mengubah batas riwayat gulir tidak lagi memindahkan pilihan ke teks lain.";
 "Saved scrollback preserves emoji and spacing." = "Riwayat gulir yang disimpan mempertahankan emoji dan spasi.";
-"The pointer becomes an arrow when apps request mouse events. Hold Shift and drag to select text in Moth." = "Penunjuk berubah saat aplikasi meminta peristiwa tetikus. Tahan Shift dan seret untuk memilih teks di Moth.";
+"The pointer becomes an arrow when apps request mouse events. Hold Shift and drag to select text in Moth." = "Penunjuk berubah menjadi panah saat aplikasi meminta peristiwa mouse. Tahan Shift dan seret untuk memilih teks di Moth.";
 "Programs can change colours, pointer shapes and text size, and add icons and buttons to notifications (OSC 21, 22, 66 and 99)." = "Program dapat mengubah warna, bentuk penunjuk, dan ukuran teks serta menambahkan ikon dan tombol ke pemberitahuan (OSC 21, 22, 66, dan 99).";

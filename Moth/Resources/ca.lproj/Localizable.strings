@@ -269,6 +269,7 @@
 "Copy the current appearance and session defaults into a named profile." = "Copia l’aspecte actual i els valors per omissió de la sessió en un perfil amb nom.";
 "Copying long lines after scrollback has accumulated no longer inserts newlines where text wraps at the window edge. Original line breaks are preserved." = "En copiar línies llargues després d’acumular historial de desplaçament, ja no s’insereixen salts de línia als punts on el text s’ajusta a la vora de la finestra. Es conserven els salts de línia originals.";
 "Corner radius (pt)" = "Radi de les cantonades (pt)";
+"Corrected translations for mouse pointer behaviour, session recovery warnings and font metrics." = "S'han corregit les traduccions del comportament del punter del ratolí, dels avisos de recuperació de la sessió i de les mètriques del tipus de lletra.";
 "Couldn’t Read Detached Sessions…" = "No s’han pogut llegir les sessions desconnectades…";
 "Couldn’t check for updates" = "No s’han pogut cercar actualitzacions";
 "Couldn’t check for updates." = "No s’han pogut cercar actualitzacions.";
@@ -1198,9 +1199,9 @@
 "Scrolling and Unicode output use less processing time, and session recovery uses less memory." = "El desplaçament i la sortida Unicode requereixen menys temps de processament i la recuperació de sessions fa servir menys memòria.";
 "Desktop notifications now work in background tabs and in panes hidden behind a maximised pane. Clicking a notification opens the sending pane." = "Les notificacions de l’escriptori ara funcionen a les pestanyes en segon pla i als taulers ocults darrere d’un tauler maximitzat. Si fas clic en una notificació, s’obre el tauler que l’ha enviada.";
 "Bell in background tab" = "Timbre en una pestanya en segon pla";
-"The window border now follows the window edges as you resize it." = "La vora de la finestra ara s’ajusta a l’instant quan en canvies la mida.";
+"The window border now follows the window edges as you resize it." = "Ara la vora de la finestra segueix les vores de la finestra mentre en canvies la mida.";
 "Clearing scrollback now resets the scrollbar immediately." = "En esborrar l’historial de desplaçament, la barra de desplaçament es restableix immediatament.";
 "Changing the scrollback limit no longer moves selections to unrelated text." = "Canviar el límit de l’historial de desplaçament ja no desplaça la selecció a un altre text.";
 "Saved scrollback preserves emoji and spacing." = "L’historial desat conserva els emojis i els espais.";
-"The pointer becomes an arrow when apps request mouse events. Hold Shift and drag to select text in Moth." = "El punter canvia quan s’activa l’enviament d’esdeveniments del ratolí. Arrossegueu amb Maj per seleccionar text a Moth.";
+"The pointer becomes an arrow when apps request mouse events. Hold Shift and drag to select text in Moth." = "El punter es converteix en una fletxa quan una aplicació demana esdeveniments del ratolí. Arrossega amb Maj premuda per seleccionar text al Moth.";
 "Programs can change colours, pointer shapes and text size, and add icons and buttons to notifications (OSC 21, 22, 66 and 99)." = "Els programes poden canviar els colors, la forma del punter i la mida del text, i afegir icones i botons a les notificacions (OSC 21, 22, 66 i 99).";

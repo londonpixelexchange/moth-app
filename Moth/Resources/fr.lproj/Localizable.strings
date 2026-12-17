@@ -269,6 +269,7 @@
 "Copy the current appearance and session defaults into a named profile." = "Copier l’apparence actuelle et les réglages de session par défaut dans un profil nommé.";
 "Copying long lines after scrollback has accumulated no longer inserts newlines where text wraps at the window edge. Original line breaks are preserved." = "Lorsque l’historique s’est rempli, copier de longues lignes n’insère plus de saut de ligne aux retours automatiques en bord de fenêtre. Les sauts de ligne d’origine sont conservés.";
 "Corner radius (pt)" = "Rayon des angles (pt)";
+"Corrected translations for mouse pointer behaviour, session recovery warnings and font metrics." = "Correction des traductions relatives au comportement du pointeur de la souris, aux avertissements de récupération de session et aux métriques de police.";
 "Couldn’t Read Detached Sessions…" = "Impossible de lire les sessions détachées…";
 "Couldn’t check for updates" = "Impossible de rechercher les mises à jour";
 "Couldn’t check for updates." = "Impossible de rechercher les mises à jour.";
@@ -1070,7 +1071,7 @@
 "This session is already attached." = "Cette session est déjà rattachée.";
 "This session is already detached." = "Cette session est déjà détachée.";
 "This session is no longer available. Its helper may have ended, or the Mac may have restarted." = "Cette session n’est plus disponible. Son processus auxiliaire a peut-être pris fin ou le Mac a redémarré.";
-"This session kept running. Its oldest output exceeded the 64 MB recovery buffer. Full-screen programs may need to redraw (Ctrl+L)." = "Cette session est restée active. Les sorties les plus anciennes ont dépassé la capacité du tampon de récupération de 64 Mo. Vous devrez peut-être rafraîchir les programmes en plein écran (Ctrl+L).";
+"This session kept running. Its oldest output exceeded the 64 MB recovery buffer. Full-screen programs may need to redraw (Ctrl+L)." = "Cette session est restée active. Les sorties les plus anciennes ont été supprimées, car elles dépassaient la capacité du tampon de récupération de 64 Mo. Vous devrez peut-être rafraîchir les programmes en plein écran (Ctrl+L).";
 "This text cannot be represented in {0}. Choose UTF-8 to send it." = "Ce texte ne peut pas être représenté en {0}. Choisissez UTF-8 pour l’envoyer.";
 "This update requires a newer macOS version" = "Cette mise à jour nécessite une version plus récente de macOS";
 "Time Travel" = "Time Travel";
@@ -1202,5 +1203,5 @@
 "Clearing scrollback now resets the scrollbar immediately." = "La barre de défilement se réinitialise dès que vous effacez l’historique de défilement.";
 "Changing the scrollback limit no longer moves selections to unrelated text." = "Modifier la limite de l’historique de défilement ne déplace plus la sélection vers un autre texte.";
 "Saved scrollback preserves emoji and spacing." = "L’historique enregistré conserve les émojis et les espaces.";
-"The pointer becomes an arrow when apps request mouse events. Hold Shift and drag to select text in Moth." = "Le pointeur change quand une app demande les événements de la souris. Faites glisser la souris en maintenant Maj pour sélectionner du texte dans Moth.";
+"The pointer becomes an arrow when apps request mouse events. Hold Shift and drag to select text in Moth." = "Le pointeur devient une flèche quand une application demande les événements de la souris. Faites glisser la souris en maintenant Maj pour sélectionner du texte dans Moth.";
 "Programs can change colours, pointer shapes and text size, and add icons and buttons to notifications (OSC 21, 22, 66 and 99)." = "Les programmes peuvent modifier les couleurs, la forme du pointeur et la taille du texte et ajouter des icônes et des boutons aux notifications (OSC 21, 22, 66 et 99).";

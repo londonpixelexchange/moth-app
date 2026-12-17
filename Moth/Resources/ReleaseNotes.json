@@ -1,5 +1,18 @@
 [
   {
+    "version": "0.37.1",
+    "build": 96,
+    "status": "released",
+    "sections": [
+      {
+        "title": "Fixed",
+        "items": [
+          "Corrected translations for mouse pointer behaviour, session recovery warnings and font metrics."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.37.0",
     "build": 95,
     "status": "released",

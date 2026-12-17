@@ -269,6 +269,7 @@
 "Copy the current appearance and session defaults into a named profile." = "將目前外觀和工作階段預設設定複製到具名描述檔。";
 "Copying long lines after scrollback has accumulated no longer inserts newlines where text wraps at the window edge. Original line breaks are preserved." = "累積回捲記錄後，複製長行時不再在視窗邊緣自動換行處插入換行字元。原有換行字元會保留。";
 "Corner radius (pt)" = "圓角半徑（磅）";
+"Corrected translations for mouse pointer behaviour, session recovery warnings and font metrics." = "已修正滑鼠指標行為、工作階段復原警告及字體度量的翻譯。";
 "Couldn’t Read Detached Sessions…" = "無法讀取已分離的工作階段…";
 "Couldn’t check for updates" = "無法檢查更新";
 "Couldn’t check for updates." = "無法檢查更新。";
@@ -590,7 +591,7 @@
 "Manual lookup timed out. Try another command." = "查詢手冊逾時。請嘗試其他指令。";
 "Manual page" = "手冊頁";
 "Manual: " = "手冊： ";
-"Manuals come from this Mac, including when the terminal is connected to another machine. Select a command or a reference such as printf(3), then use Open Manual Page in the context menu or Control+Command+M (the default shortcut). Change that shortcut in Shortcuts. Search within a manual with Command+F; follow SEE ALSO links to related pages." = "即使終端機連線到另一台機器，手冊也來自這台 Mac。選擇指令或 printf(3) 之類的引用，然後從快捷鍵選單中選取「開啟手冊頁」，或按 Control+Command+M（預設快捷鍵）。可在「快捷鍵」中更改該快捷鍵。按 Command+F 可在手冊中搜尋，按一下 SEE ALSO 中的連結可前往相關頁面。";
+"Manuals come from this Mac, including when the terminal is connected to another machine. Select a command or a reference such as printf(3), then use Open Manual Page in the context menu or Control+Command+M (the default shortcut). Change that shortcut in Shortcuts. Search within a manual with Command+F; follow SEE ALSO links to related pages." = "即使終端機連線到另一台機器，手冊也來自這台 Mac。選擇指令或 printf(3) 之類的引用，然後從快捷選單中選取「開啟手冊頁」，或按 Control+Command+M（預設快捷鍵）。可在「快捷鍵」中更改該快捷鍵。按 Command+F 可在手冊中搜尋，按一下 SEE ALSO 中的連結可前往相關頁面。";
 "Margins" = "邊距";
 "Marimba" = "馬林巴";
 "Markers" = "標記";
@@ -1170,7 +1171,7 @@
 "Word definition" = "詞語定義";
 "Wrap" = "自動換行";
 "Write a Metal fragment for the active pane" = "為使用中的窗格撰寫 Metal 片段函數";
-"Write or load a custom shader in View → Metal Effects." = "在「顯示」→「Metal 效果」中編寫或載入自訂著色器。";
+"Write or load a custom shader in View → Metal Effects." = "在「顯示方式」→「Metal 效果」中編寫或載入自訂著色器。";
 "Wumpus Mono Pro 1.030 includes a variable face. Set axes for each ANSI style, inspect glyphs, save typography presets and create font proof sheets." = "Wumpus Mono Pro 1.030 包含可變字體。你可以為每種 ANSI 樣式設定軸、檢查字形、儲存排版預設並建立字體校樣表。";
 "Wumpus Mono Pro with bold and italic styles, plus font and OpenType controls." = "Wumpus Mono Pro 提供粗體和斜體樣式，並支援字體和 OpenType 設定。";
 "Yellow" = "黃色";
@@ -1202,5 +1203,5 @@
 "Clearing scrollback now resets the scrollbar immediately." = "清除捲動記錄後，捲動列會立即重設。";
 "Changing the scrollback limit no longer moves selections to unrelated text." = "更改捲動記錄上限時，所選範圍不會再移至其他文字。";
 "Saved scrollback preserves emoji and spacing." = "儲存捲動記錄時會保留表情符號和空格。";
-"The pointer becomes an arrow when apps request mouse events. Hold Shift and drag to select text in Moth." = "當 App 要求接收滑鼠事件時，指標會隨之改變。按住 Shift 拖移即可在 Moth 中選取文字。";
+"The pointer becomes an arrow when apps request mouse events. Hold Shift and drag to select text in Moth." = "當 App 要求接收滑鼠事件時，I 字形指標會變成箭嘴。按住 Shift 拖移即可在 Moth 中選取文字。";
 "Programs can change colours, pointer shapes and text size, and add icons and buttons to notifications (OSC 21, 22, 66 and 99)." = "程式可更改顏色、指標形狀及文字大小，並在通知中加入圖示和按鈕（OSC 21、22、66 及 99）。";

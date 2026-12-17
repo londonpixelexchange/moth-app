@@ -269,6 +269,7 @@
 "Copy the current appearance and session defaults into a named profile." = "Az aktuális megjelenés és a munkamenetek alapbeállításainak másolása elnevezett profilba.";
 "Copying long lines after scrollback has accumulated no longer inserts newlines where text wraps at the window edge. Original line breaks are preserved." = "Ha már van kimeneti előzmény, a hosszú sorok másolásakor a Moth nem szúr be új sorokat az ablak szélénél tördelt szövegbe. Az eredeti sortörések megmaradnak.";
 "Corner radius (pt)" = "Saroksugár (pont)";
+"Corrected translations for mouse pointer behaviour, session recovery warnings and font metrics." = "Javítottuk az egérmutató viselkedésére, a munkamenet-helyreállítási figyelmeztetésekre és a betűtípus-metrikákra vonatkozó fordításokat.";
 "Couldn’t Read Detached Sessions…" = "A leválasztott munkamenetek nem olvashatók…";
 "Couldn’t check for updates" = "Nem sikerült frissítéseket keresni";
 "Couldn’t check for updates." = "Nem sikerült frissítéseket keresni.";
@@ -1070,7 +1071,7 @@
 "This session is already attached." = "Ez a munkamenet már csatlakoztatva van.";
 "This session is already detached." = "Ez a munkamenet már le van választva.";
 "This session is no longer available. Its helper may have ended, or the Mac may have restarted." = "Ez a munkamenet már nem érhető el. Lehet, hogy a segédfolyamat leállt, vagy a Mac újraindult.";
-"This session kept running. Its oldest output exceeded the 64 MB recovery buffer. Full-screen programs may need to redraw (Ctrl+L)." = "A munkamenet tovább futott. A legrégebbi kimenet már nem fért el a 64 MB-os helyreállítási pufferben. A teljes képernyős programokat esetleg újra kell rajzolni (Ctrl+L).";
+"This session kept running. Its oldest output exceeded the 64 MB recovery buffer. Full-screen programs may need to redraw (Ctrl+L)." = "A munkamenet tovább futott. A legrégebbi kimenet már nem fért el a 64 MB-os helyreállítási pufferben, ezért elvetettük. A teljes képernyős programokat esetleg újra kell rajzolni (Ctrl+L).";
 "This text cannot be represented in {0}. Choose UTF-8 to send it." = "A szöveg nem ábrázolható ezzel a kódolással: {0}. Az elküldéséhez válaszd az UTF-8 kódolást.";
 "This update requires a newer macOS version" = "A frissítéshez újabb macOS-verzió szükséges";
 "Time Travel" = "Time Travel";
@@ -1202,5 +1203,5 @@
 "Clearing scrollback now resets the scrollbar immediately." = "A görgetési előzmények törlésekor a görgetősáv azonnal alaphelyzetbe áll.";
 "Changing the scrollback limit no longer moves selections to unrelated text." = "A görgetési előzmények korlátjának módosításakor a kijelölés már nem kerül át másik szövegre.";
 "Saved scrollback preserves emoji and spacing." = "A mentett görgetési előzményekben megmaradnak az emojik és a szóközök.";
-"The pointer becomes an arrow when apps request mouse events. Hold Shift and drag to select text in Moth." = "A mutató megváltozik, ha egy alkalmazás egéreseményeket kér. Szöveg kijelöléséhez a Mothban húzza az egeret a Shift lenyomásával.";
+"The pointer becomes an arrow when apps request mouse events. Hold Shift and drag to select text in Moth." = "A mutató nyíllá változik, ha egy alkalmazás egéreseményeket kér. Szöveg kijelöléséhez a Mothban húzza az egeret a Shift lenyomásával.";
 "Programs can change colours, pointer shapes and text size, and add icons and buttons to notifications (OSC 21, 22, 66 and 99)." = "A programok módosíthatják a színeket, a mutató alakját és a szöveg méretét, valamint ikonokat és gombokat adhatnak az értesítésekhez (OSC 21, 22, 66 és 99).";

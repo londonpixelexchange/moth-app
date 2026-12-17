@@ -269,6 +269,7 @@
 "Copy the current appearance and session defaults into a named profile." = "Kopirajte trenutačni izgled i zadane postavke sesije u imenovani profil.";
 "Copying long lines after scrollback has accumulated no longer inserts newlines where text wraps at the window edge. Original line breaks are preserved." = "Pri kopiranju dugih redaka nakon nakupljanja povijesti listanja više se ne umeću novi reci na mjestima automatskog prijeloma teksta uz rub prozora. Izvorni prijelomi redaka ostaju sačuvani.";
 "Corner radius (pt)" = "Polumjer kuta (pt)";
+"Corrected translations for mouse pointer behaviour, session recovery warnings and font metrics." = "Ispravljeni su prijevodi za ponašanje pokazivača miša, upozorenja o oporavku sesije i metriku fonta.";
 "Couldn’t Read Detached Sessions…" = "Nije moguće pročitati odvojene sesije…";
 "Couldn’t check for updates" = "Nije moguće provjeriti ima li ažuriranja";
 "Couldn’t check for updates." = "Nije moguće provjeriti ima li ažuriranja.";
@@ -1202,5 +1203,5 @@
 "Clearing scrollback now resets the scrollbar immediately." = "Klizna traka odmah se vraća u početni položaj nakon brisanja povijesti pomicanja.";
 "Changing the scrollback limit no longer moves selections to unrelated text." = "Promjena ograničenja povijesti pomicanja više ne premješta odabir na drugi tekst.";
 "Saved scrollback preserves emoji and spacing." = "Spremljena povijest pomicanja zadržava emotikone i razmake.";
-"The pointer becomes an arrow when apps request mouse events. Hold Shift and drag to select text in Moth." = "Pokazivač se mijenja kad aplikacija zatraži događaje miša. Povucite uz pritisnut Shift za odabir teksta u Mothu.";
+"The pointer becomes an arrow when apps request mouse events. Hold Shift and drag to select text in Moth." = "Pokazivač miša pretvara se u strelicu kada aplikacija zatraži događaje miša. Povucite uz pritisnut Shift za odabir teksta u Mothu.";
 "Programs can change colours, pointer shapes and text size, and add icons and buttons to notifications (OSC 21, 22, 66 and 99)." = "Programi mogu mijenjati boje, oblik pokazivača i veličinu teksta te dodavati ikone i gumbe obavijestima (OSC 21, 22, 66 i 99).";

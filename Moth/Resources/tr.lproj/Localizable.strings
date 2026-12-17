@@ -22,7 +22,7 @@
 "A saved tab can contain up to nine panes." = "Kaydedilen bir sekmede en fazla dokuz bölme olabilir.";
 "A subtle accompaniment to your typing." = "Yazarken size hafifçe eşlik eden sesler.";
 "A theme supplies starting colours. Font, cursor and background settings can be customised in this window. Choosing a theme resets custom theme colours." = "Tema başlangıç renklerini belirler. Bu pencerede yazı tipi, imleç ve arka plan ayarlarını özelleştirebilirsiniz. Bir tema seçtiğinizde özel tema renkleri sıfırlanır.";
-"Advance" = "İlerleme";
+"Advance" = "İlerleme genişliği";
 "ANSI colours must contain 16 six-digit colours (normal 0–7, then bright 8–15), or [] for defaults." = "ANSI renkleri için altı basamaklı 16 renk (önce normal 0–7, sonra parlak 8–15) veya saptanmış değerler için [] belirtin.";
 "ANSI faint colour" = "Soluk ANSI rengi";
 "ANSI palette" = "ANSI paleti";
@@ -269,6 +269,7 @@
 "Copy the current appearance and session defaults into a named profile." = "Geçerli görünümü ve saptanmış oturum ayarlarını adlandırılmış bir profile kopyalayın.";
 "Copying long lines after scrollback has accumulated no longer inserts newlines where text wraps at the window edge. Original line breaks are preserved." = "Geri kaydırma geçmişi biriktikten sonra uzun satırları kopyalarken artık metnin pencere kenarında alt satıra geçtiği yerlere satır sonları eklenmiyor. Özgün satır sonları korunuyor.";
 "Corner radius (pt)" = "Köşe yarıçapı (pt)";
+"Corrected translations for mouse pointer behaviour, session recovery warnings and font metrics." = "Fare imlecinin davranışı, oturum kurtarma uyarıları ve yazı tipi metriklerine ilişkin çeviriler düzeltildi.";
 "Couldn’t Read Detached Sessions…" = "Ayrılmış Oturumlar Okunamadı…";
 "Couldn’t check for updates" = "Güncellemeler denetlenemedi";
 "Couldn’t check for updates." = "Güncellemeler denetlenemedi.";
@@ -495,7 +496,7 @@
 "Index" = "Dizin";
 "Ink  x %.2f  y %.2f  w %.2f  h %.2f" = "Mürekkep  x %.2f  y %.2f  w %.2f  h %.2f";
 "Ink / paper  " = "Mürekkep / kâğıt  ";
-"Ink" = "Mürekkep";
+"Ink" = "Glif sınırları";
 "Inline bitmap images use display-scaled dimensions when fitting the terminal width, preventing oversized images on Retina displays." = "Satır içi bit eşlem görüntüleri terminalin genişliğine sığdırılırken ekran ölçeğine göre hesaplanan boyutlar kullanılır. Böylece görüntüler Retina ekranlarda gereğinden büyük görünmez.";
 "Input goes to every live pane in this tab. Turn off Shell → Broadcast Input to Tab to stop." = "Girdi bu sekmedeki çalışan tüm bölmelere gönderilir. Durdurmak için Kabuk → Girdiyi Sekmeye Yayınla seçeneğini kapatın.";
 "Input is still being sent to this session. Try detaching again shortly." = "Bu oturuma hâlâ girdi gönderiliyor. Kısa bir süre sonra yeniden ayırmayı deneyin.";
@@ -1198,9 +1199,9 @@
 "Scrolling and Unicode output use less processing time, and session recovery uses less memory." = "Kaydırma ve Unicode çıktısı daha az işlem süresi, oturum kurtarma ise daha az bellek kullanır.";
 "Desktop notifications now work in background tabs and in panes hidden behind a maximised pane. Clicking a notification opens the sending pane." = "Masaüstü bildirimleri artık arka plandaki sekmelerde ve büyütülmüş bir bölmenin arkasında gizli kalan bölmelerde çalışıyor. Bildirimi tıkladığınızda gönderen bölme açılır.";
 "Bell in background tab" = "Arka plandaki sekmede zil";
-"The window border now follows the window edges as you resize it." = "Pencereyi yeniden boyutlandırdığınızda çerçeve artık gecikmeden pencereyi takip ediyor.";
+"The window border now follows the window edges as you resize it." = "Pencereyi yeniden boyutlandırdığınızda çerçeve artık pencerenin kenarlarını takip ediyor.";
 "Clearing scrollback now resets the scrollbar immediately." = "Geri kaydırma geçmişi temizlendiğinde kaydırma çubuğu hemen sıfırlanır.";
 "Changing the scrollback limit no longer moves selections to unrelated text." = "Geri kaydırma geçmişi sınırını değiştirmek artık seçimi başka bir metne taşımıyor.";
 "Saved scrollback preserves emoji and spacing." = "Kaydedilen geri kaydırma geçmişinde emojiler ve boşluklar korunur.";
-"The pointer becomes an arrow when apps request mouse events. Hold Shift and drag to select text in Moth." = "Bir uygulama fare olaylarını istediğinde işaretçi değişir. Moth’ta metin seçmek için Shift tuşunu basılı tutarak sürükleyin.";
+"The pointer becomes an arrow when apps request mouse events. Hold Shift and drag to select text in Moth." = "Bir uygulama fare olaylarını istediğinde fare işaretçisi oka dönüşür. Moth’ta metin seçmek için Shift tuşunu basılı tutarak sürükleyin.";
 "Programs can change colours, pointer shapes and text size, and add icons and buttons to notifications (OSC 21, 22, 66 and 99)." = "Programlar renkleri, işaretçi şeklini ve metin boyutunu değiştirebilir, bildirimlere simge ve düğme ekleyebilir (OSC 21, 22, 66 ve 99).";

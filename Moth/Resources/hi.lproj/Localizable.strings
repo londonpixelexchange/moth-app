@@ -269,6 +269,7 @@
 "Copy the current appearance and session defaults into a named profile." = "मौजूदा दिखावट और सत्र के डिफ़ॉल्ट विकल्प नाम वाली प्रोफ़ाइल में कॉपी करें।";
 "Copying long lines after scrollback has accumulated no longer inserts newlines where text wraps at the window edge. Original line breaks are preserved." = "स्क्रॉलबैक इतिहास इकट्ठा होने के बाद लंबी पंक्तियाँ कॉपी करते समय अब विंडो के किनारे पर अपने आप लिपटने वाले टेक्स्ट में नई पंक्ति के चिह्न नहीं जुड़ते। मूल पंक्ति विराम बने रहते हैं।";
 "Corner radius (pt)" = "कोने की त्रिज्या (pt)";
+"Corrected translations for mouse pointer behaviour, session recovery warnings and font metrics." = "माउस पॉइंटर के व्यवहार, सत्र पुनर्प्राप्ति चेतावनियों और फ़ॉन्ट मेट्रिक्स के अनुवाद ठीक किए गए।";
 "Couldn’t Read Detached Sessions…" = "अलग किए गए सत्र पढ़े नहीं जा सके…";
 "Couldn’t check for updates" = "अपडेट की जाँच नहीं हो सकी";
 "Couldn’t check for updates." = "अपडेट की जाँच नहीं हो सकी।";
@@ -1202,5 +1203,5 @@
 "Clearing scrollback now resets the scrollbar immediately." = "स्क्रॉल इतिहास साफ़ करते ही स्क्रॉल बार अपनी शुरुआती स्थिति में लौट आता है।";
 "Changing the scrollback limit no longer moves selections to unrelated text." = "स्क्रॉल इतिहास की सीमा बदलने पर अब चयन किसी दूसरे टेक्स्ट पर नहीं जाता।";
 "Saved scrollback preserves emoji and spacing." = "सहेजे गए स्क्रॉल इतिहास में इमोजी और स्पेस बने रहते हैं।";
-"The pointer becomes an arrow when apps request mouse events. Hold Shift and drag to select text in Moth." = "ऐप के माउस इवेंट माँगने पर पॉइंटर बदलता है। Moth में टेक्स्ट चुनने के लिए Shift दबाकर खींचें।";
+"The pointer becomes an arrow when apps request mouse events. Hold Shift and drag to select text in Moth." = "जब कोई ऐप माउस इवेंट माँगता है, तो पॉइंटर तीर बन जाता है। Moth में टेक्स्ट चुनने के लिए Shift दबाकर खींचें।";
 "Programs can change colours, pointer shapes and text size, and add icons and buttons to notifications (OSC 21, 22, 66 and 99)." = "प्रोग्राम रंग, पॉइंटर का रूप और टेक्स्ट का आकार बदल सकते हैं और सूचनाओं में आइकन और बटन जोड़ सकते हैं (OSC 21, 22, 66 और 99)।";

@@ -269,6 +269,7 @@
 "Copy the current appearance and session defaults into a named profile." = "Afrita núverandi útlit og sjálfgefnar setustillingar í nefnt snið.";
 "Copying long lines after scrollback has accumulated no longer inserts newlines where text wraps at the window edge. Original line breaks are preserved." = "Þegar úttakssagan hefur lengst bætast ekki lengur við línuskil þar sem texti brotnar við gluggajaðar þegar langar línur eru afritaðar. Upprunaleg línuskil haldast.";
 "Corner radius (pt)" = "Hornradíus (pt)";
+"Corrected translations for mouse pointer behaviour, session recovery warnings and font metrics." = "Leiðréttar þýðingar fyrir hegðun músarbendils, viðvaranir um endurheimt lotu og leturmælingar.";
 "Couldn’t Read Detached Sessions…" = "Ekki tókst að lesa aftengdar setur…";
 "Couldn’t check for updates" = "Ekki tókst að leita að uppfærslum";
 "Couldn’t check for updates." = "Ekki tókst að leita að uppfærslum.";
@@ -1070,7 +1071,7 @@
 "This session is already attached." = "Þessi seta er þegar tengd.";
 "This session is already detached." = "Þessi seta er þegar aftengd.";
 "This session is no longer available. Its helper may have ended, or the Mac may have restarted." = "Setan er ekki lengur tiltæk. Hjálparferlið gæti hafa hætt eða Mac-tölvan endurræst sig.";
-"This session kept running. Its oldest output exceeded the 64 MB recovery buffer. Full-screen programs may need to redraw (Ctrl+L)." = "Setan hélt áfram. Elsta úttakið rúmaðist ekki í 64 MB endurheimtarminninu. Hugsanlega þarf að endurteikna heilskjáforrit (Ctrl+L).";
+"This session kept running. Its oldest output exceeded the 64 MB recovery buffer. Full-screen programs may need to redraw (Ctrl+L)." = "Setan hélt áfram keyrslu. Elsta úttakið rúmaðist ekki í 64 MB endurheimtarbiðminninu og því var fleygt. Forrit sem fylla skjáinn gætu þurft að teikna sig upp á nýtt (Ctrl+L).";
 "This text cannot be represented in {0}. Choose UTF-8 to send it." = "Ekki er hægt að tákna textann með {0}. Veldu UTF-8 til að senda hann.";
 "This update requires a newer macOS version" = "Þessi uppfærsla krefst nýrri útgáfu macOS";
 "Time Travel" = "Time Travel";
@@ -1202,5 +1203,5 @@
 "Clearing scrollback now resets the scrollbar immediately." = "Skrunstikan fer strax í upphafsstöðu þegar skrunsagan er hreinsuð.";
 "Changing the scrollback limit no longer moves selections to unrelated text." = "Þegar hámarkslengd skrunsögunnar er breytt færist valið ekki lengur yfir á annan texta.";
 "Saved scrollback preserves emoji and spacing." = "Tjákn og bil haldast þegar skrunsagan er vistuð.";
-"The pointer becomes an arrow when apps request mouse events. Hold Shift and drag to select text in Moth." = "Bendillinn breytist þegar forrit biður um músaratburði. Haltu Shift niðri og dragðu til að velja texta í Moth.";
+"The pointer becomes an arrow when apps request mouse events. Hold Shift and drag to select text in Moth." = "Músarbendillinn breytist í ör þegar forrit biður um músaratburði. Haltu Shift niðri og dragðu til að velja texta í Moth.";
 "Programs can change colours, pointer shapes and text size, and add icons and buttons to notifications (OSC 21, 22, 66 and 99)." = "Forrit geta breytt litum, lögun bendils og textastærð og bætt táknum og hnöppum við tilkynningar (OSC 21, 22, 66 og 99).";

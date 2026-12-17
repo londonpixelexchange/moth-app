@@ -269,6 +269,7 @@
 "Copy the current appearance and session defaults into a named profile." = "Skopiuj bieżący wygląd i domyślne ustawienia sesji do nazwanego profilu.";
 "Copying long lines after scrollback has accumulated no longer inserts newlines where text wraps at the window edge. Original line breaks are preserved." = "Po zgromadzeniu historii przewijania kopiowanie długich wierszy nie wstawia już znaków nowego wiersza w miejscach zawijania tekstu przy krawędzi okna. Oryginalne podziały wierszy są zachowywane.";
 "Corner radius (pt)" = "Promień narożnika (pkt)";
+"Corrected translations for mouse pointer behaviour, session recovery warnings and font metrics." = "Poprawiono tłumaczenia dotyczące działania wskaźnika myszy, ostrzeżeń o odzyskiwaniu sesji i metryk czcionek.";
 "Couldn’t Read Detached Sessions…" = "Nie można odczytać odłączonych sesji…";
 "Couldn’t check for updates" = "Nie udało się sprawdzić dostępności uaktualnień";
 "Couldn’t check for updates." = "Nie udało się sprawdzić dostępności uaktualnień.";
@@ -495,9 +496,9 @@
 "Index" = "Indeks";
 "Ink  x %.2f  y %.2f  w %.2f  h %.2f" = "Rysunek  x %.2f  y %.2f  szer. %.2f  wys. %.2f";
 "Ink / paper  " = "Atrament / papier  ";
-"Ink" = "Obrys";
+"Ink" = "Granice glifu";
 "Inline bitmap images use display-scaled dimensions when fitting the terminal width, preventing oversized images on Retina displays." = "Podczas dopasowywania osadzonych obrazów bitmapowych do szerokości terminala uwzględniana jest skala ekranu. Dzięki temu obrazy na wyświetlaczach Retina nie są zbyt duże.";
-"Input goes to every live pane in this tab. Turn off Shell → Broadcast Input to Tab to stop." = "Dane wejściowe trafiają do każdego działającego panelu na tej karcie. Aby to zatrzymać, wyłącz Powłoka → Rozsyłaj dane wejściowe na kartę.";
+"Input goes to every live pane in this tab. Turn off Shell → Broadcast Input to Tab to stop." = "Dane wejściowe trafiają do każdego działającego panelu na tej karcie. Aby to zatrzymać, wyłącz Powłoka → Rozsyłaj dane wejściowe do całej karty.";
 "Input is still being sent to this session. Try detaching again shortly." = "Do tej sesji nadal są wysyłane dane wejściowe. Za chwilę spróbuj ponownie ją odłączyć.";
 "Insert" = "Wstaw";
 "Inspect Glyph" = "Sprawdź glif";
@@ -1198,9 +1199,9 @@
 "Scrolling and Unicode output use less processing time, and session recovery uses less memory." = "Przewijanie i wyświetlanie tekstu Unicode zajmują mniej czasu procesora, a odzyskiwanie sesji wymaga mniej pamięci.";
 "Desktop notifications now work in background tabs and in panes hidden behind a maximised pane. Clicking a notification opens the sending pane." = "Powiadomienia na biurku działają teraz także w kartach w tle i panelach ukrytych za panelem powiększonym do maksimum. Kliknięcie powiadomienia otwiera panel, który je wysłał.";
 "Bell in background tab" = "Dzwonek na karcie w tle";
-"The window border now follows the window edges as you resize it." = "Podczas zmiany rozmiaru okna jego ramka dopasowuje się teraz bez opóźnienia.";
+"The window border now follows the window edges as you resize it." = "Podczas zmiany rozmiaru okna jego ramka podąża teraz za krawędziami okna.";
 "Clearing scrollback now resets the scrollbar immediately." = "Po wyczyszczeniu historii przewijania pasek przewijania od razu wraca do pozycji początkowej.";
 "Changing the scrollback limit no longer moves selections to unrelated text." = "Zmiana limitu historii przewijania nie przenosi już zaznaczenia na inny tekst.";
 "Saved scrollback preserves emoji and spacing." = "Zapisana historia przewijania zachowuje emoji i spacje.";
-"The pointer becomes an arrow when apps request mouse events. Hold Shift and drag to select text in Moth." = "Wskaźnik zmienia się, gdy aplikacja żąda zdarzeń myszy. Przeciągnij z wciśniętym klawiszem Shift, aby zaznaczyć tekst w Moth.";
+"The pointer becomes an arrow when apps request mouse events. Hold Shift and drag to select text in Moth." = "Gdy aplikacja żąda zdarzeń myszy, wskaźnik myszy zmienia się w strzałkę. Przeciągnij z wciśniętym klawiszem Shift, aby zaznaczyć tekst w Moth.";
 "Programs can change colours, pointer shapes and text size, and add icons and buttons to notifications (OSC 21, 22, 66 and 99)." = "Programy mogą zmieniać kolory, kształt wskaźnika i rozmiar tekstu oraz dodawać ikony i przyciski do powiadomień (OSC 21, 22, 66 i 99).";

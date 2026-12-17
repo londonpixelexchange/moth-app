@@ -73,7 +73,7 @@
 "Apply typography to {0}?" = "Tillämpa typografin på ”{0}”?";
 "Arpeggiating" = "Arpeggio";
 "Ascending" = "Stigande";
-"Ascent / descent" = "Över- / underhäng";
+"Ascent / descent" = "Uppstapel / nedstapel";
 "Atlas" = "Atlas";
 "Audio could not start: {0}" = "Det gick inte att starta ljudet: {0}";
 "Audio renderer did not produce samples." = "Ljudrenderingen gav inga ljuddata.";
@@ -269,6 +269,7 @@
 "Copy the current appearance and session defaults into a named profile." = "Kopiera aktuellt utseende och sessionsförval till en namngiven profil.";
 "Copying long lines after scrollback has accumulated no longer inserts newlines where text wraps at the window edge. Original line breaks are preserved." = "När historik har samlats läggs inte längre radbrytningar till vid fönsterkanten när du kopierar långa rader med automatisk radbrytning. De ursprungliga radbrytningarna bevaras.";
 "Corner radius (pt)" = "Hörnradie (pt)";
+"Corrected translations for mouse pointer behaviour, session recovery warnings and font metrics." = "Korrigerade översättningar för muspekarens beteende, varningar om sessionsåterställning och teckensnittsmått.";
 "Couldn’t Read Detached Sessions…" = "Det gick inte att läsa frånkopplade sessioner…";
 "Couldn’t check for updates" = "Det gick inte att söka efter uppdateringar";
 "Couldn’t check for updates." = "Det gick inte att söka efter uppdateringar.";
@@ -495,7 +496,7 @@
 "Index" = "Index";
 "Ink  x %.2f  y %.2f  w %.2f  h %.2f" = "Bläck  x %.2f  y %.2f  b %.2f  h %.2f";
 "Ink / paper  " = "Bläck / papper  ";
-"Ink" = "Bläck";
+"Ink" = "Glyfgränser";
 "Inline bitmap images use display-scaled dimensions when fitting the terminal width, preventing oversized images on Retina displays." = "Infogade bitmappsbilder anpassas till terminalbredden med skärmskalade mått så att bilderna inte blir för stora på Retina-skärmar.";
 "Input goes to every live pane in this tab. Turn off Shell → Broadcast Input to Tab to stop." = "Inmatning skickas till alla aktiva rutor på den här fliken. Stäng av Skal → Skicka inmatning till alla rutor på fliken för att stoppa.";
 "Input is still being sent to this session. Try detaching again shortly." = "Inmatning skickas fortfarande till den här sessionen. Försök att koppla från den igen om en liten stund.";
@@ -1070,7 +1071,7 @@
 "This session is already attached." = "Sessionen är redan ansluten.";
 "This session is already detached." = "Sessionen är redan frånkopplad.";
 "This session is no longer available. Its helper may have ended, or the Mac may have restarted." = "Sessionen är inte längre tillgänglig. Hjälpprocessen kan ha avslutats eller datorn kan ha startats om.";
-"This session kept running. Its oldest output exceeded the 64 MB recovery buffer. Full-screen programs may need to redraw (Ctrl+L)." = "Sessionen fortsatte att köras. De äldsta raderna fick inte plats i återställningsbufferten på 64 MB. Program i helskärmsläge kan behöva ritas om (Ctrl+L).";
+"This session kept running. Its oldest output exceeded the 64 MB recovery buffer. Full-screen programs may need to redraw (Ctrl+L)." = "Sessionen fortsatte att köras. De äldsta utdata fick inte plats i återställningsbufferten på 64 MB och har tagits bort. Program i helskärmsläge kan behöva ritas om (Ctrl+L).";
 "This text cannot be represented in {0}. Choose UTF-8 to send it." = "Texten kan inte återges i {0}. Välj UTF-8 för att skicka den.";
 "This update requires a newer macOS version" = "Uppdateringen kräver en nyare version av macOS";
 "Time Travel" = "Time Travel";
@@ -1198,9 +1199,9 @@
 "Scrolling and Unicode output use less processing time, and session recovery uses less memory." = "Rullning och visning av Unicode-text kräver mindre processortid och återställning av sessioner använder mindre minne.";
 "Desktop notifications now work in background tabs and in panes hidden behind a maximised pane. Clicking a notification opens the sending pane." = "Skrivbordsnotiser fungerar nu i bakgrundsflikar och i rutor som är dolda bakom en maximerad ruta. Klicka på en notis för att öppna rutan som skickade den.";
 "Bell in background tab" = "Klocksignal från en bakgrundsflik";
-"The window border now follows the window edges as you resize it." = "Fönsterramen följer nu med utan fördröjning när du ändrar storlek på fönstret.";
+"The window border now follows the window edges as you resize it." = "Fönsterramen följer nu fönstrets kanter när du ändrar storlek på fönstret.";
 "Clearing scrollback now resets the scrollbar immediately." = "Rullningslisten återställs direkt när du rensar rullningshistoriken.";
 "Changing the scrollback limit no longer moves selections to unrelated text." = "När du ändrar gränsen för rullningshistoriken flyttas markeringen inte längre till annan text.";
 "Saved scrollback preserves emoji and spacing." = "Den sparade rullningshistoriken bevarar emojier och blanksteg.";
-"The pointer becomes an arrow when apps request mouse events. Hold Shift and drag to select text in Moth." = "Pekaren ändras när en app begär mushändelser. Håll ned skift och dra för att markera text i Moth.";
+"The pointer becomes an arrow when apps request mouse events. Hold Shift and drag to select text in Moth." = "Muspekaren blir en pil när en app begär mushändelser. Håll ned skift och dra för att markera text i Moth.";
 "Programs can change colours, pointer shapes and text size, and add icons and buttons to notifications (OSC 21, 22, 66 and 99)." = "Program kan ändra färger, pekarform och textstorlek och lägga till symboler och knappar i notiser (OSC 21, 22, 66 och 99).";

@@ -269,6 +269,7 @@
 "Copy the current appearance and session defaults into a named profile." = "Скопируйте текущее оформление и настройки сеанса по умолчанию в именованный профиль.";
 "Copying long lines after scrollback has accumulated no longer inserts newlines where text wraps at the window edge. Original line breaks are preserved." = "После накопления истории прокрутки при копировании длинных строк больше не добавляются разрывы в местах переноса текста у края окна. Исходные разрывы строк сохраняются.";
 "Corner radius (pt)" = "Радиус скругления (пт)";
+"Corrected translations for mouse pointer behaviour, session recovery warnings and font metrics." = "Исправлены переводы, касающиеся поведения указателя мыши, предупреждений о восстановлении сеанса и метрик шрифтов.";
 "Couldn’t Read Detached Sessions…" = "Не удалось прочитать данные отсоединённых сеансов…";
 "Couldn’t check for updates" = "Не удалось проверить наличие обновлений";
 "Couldn’t check for updates." = "Не удалось проверить наличие обновлений.";
@@ -495,7 +496,7 @@
 "Index" = "Индекс";
 "Ink  x %.2f  y %.2f  w %.2f  h %.2f" = "Рисунок  x %.2f  y %.2f  шир. %.2f  выс. %.2f";
 "Ink / paper  " = "Чернила / бумага  ";
-"Ink" = "Контур";
+"Ink" = "Границы глифа";
 "Inline bitmap images use display-scaled dimensions when fitting the terminal width, preventing oversized images on Retina displays." = "При подгонке встроенных растровых изображений по ширине терминала учитывается масштаб экрана, поэтому на мониторах Retina изображения не выглядят слишком большими.";
 "Input goes to every live pane in this tab. Turn off Shell → Broadcast Input to Tab to stop." = "Ввод отправляется на все работающие панели этой вкладки. Чтобы остановить трансляцию, выключите «Оболочка» → «Транслировать ввод на вкладку».";
 "Input is still being sent to this session. Try detaching again shortly." = "В этот сеанс ещё отправляются данные. Повторите попытку отсоединения чуть позже.";
@@ -1198,9 +1199,9 @@
 "Scrolling and Unicode output use less processing time, and session recovery uses less memory." = "Прокрутка и вывод Unicode требуют меньше процессорного времени, а восстановление сеансов использует меньше памяти.";
 "Desktop notifications now work in background tabs and in panes hidden behind a maximised pane. Clicking a notification opens the sending pane." = "Уведомления рабочего стола теперь работают на фоновых вкладках и на панелях, скрытых за развёрнутой панелью. Нажатие на уведомление открывает отправившую его панель.";
 "Bell in background tab" = "Звонок на фоновой вкладке";
-"The window border now follows the window edges as you resize it." = "При изменении размера окна его рамка теперь перемещается без задержки.";
+"The window border now follows the window edges as you resize it." = "При изменении размера окна его рамка теперь следует за краями окна.";
 "Clearing scrollback now resets the scrollbar immediately." = "При очистке истории прокрутки полоса прокрутки сразу возвращается в исходное положение.";
 "Changing the scrollback limit no longer moves selections to unrelated text." = "Изменение лимита истории прокрутки больше не переносит выделение на другой текст.";
 "Saved scrollback preserves emoji and spacing." = "При сохранении истории прокрутки сохраняются эмодзи и пробелы.";
-"The pointer becomes an arrow when apps request mouse events. Hold Shift and drag to select text in Moth." = "Указатель меняется, когда приложение запрашивает события мыши. Чтобы выделить текст в Moth, перетаскивайте мышь с нажатой клавишей Shift.";
+"The pointer becomes an arrow when apps request mouse events. Hold Shift and drag to select text in Moth." = "Когда приложение запрашивает события мыши, указатель мыши становится стрелкой. Чтобы выделить текст в Moth, перетаскивайте мышь с нажатой клавишей Shift.";
 "Programs can change colours, pointer shapes and text size, and add icons and buttons to notifications (OSC 21, 22, 66 and 99)." = "Программы могут менять цвета, форму указателя и размер текста, а также добавлять значки и кнопки в уведомления (OSC 21, 22, 66 и 99).";
