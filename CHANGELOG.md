@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.38.0
+
+### Added
+
+- Choose from five drop-down terminal animations and adjust their speed.
+- The drop-down terminal remembers its size and position on each display until you close it.
+
+### Fixed
+
+- Notification thumbnails stay inside banners that show only a title.
+
 ## 0.37.1
 
 ### Fixed

@@ -462,7 +462,8 @@ enum SessionRecovery {
                 let ids = workspace.orderedPanes.map { $0.terminal.session?.id ?? $0.unavailableRecoveryID }
                 layout.tabs[i].sessions = ids
             }
-            snapshots.append(Window(layout:layout,x:Double(window.window?.frame.origin.x ?? 0),y:Double(window.window?.frame.origin.y ?? 0)))
+            let origin = (window.window as? DropDownWindow)?.restingFrame?.origin ?? window.window?.frame.origin ?? .zero
+            snapshots.append(Window(layout:layout,x:Double(origin.x),y:Double(origin.y)))
         }
         let encoder = JSONEncoder(); encoder.outputFormatting = [.sortedKeys]
         let data = try encoder.encode(Document(windows:snapshots,resumeAfterUpdate:resumeAfterUpdate ? true:nil))

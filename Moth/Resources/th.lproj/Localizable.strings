@@ -1205,3 +1205,16 @@
 "Saved scrollback preserves emoji and spacing." = "ประวัติการเลื่อนที่บันทึกไว้จะคงอีโมจิและช่องว่างไว้";
 "The pointer becomes an arrow when apps request mouse events. Hold Shift and drag to select text in Moth." = "ตัวชี้เมาส์จะเปลี่ยนเป็นลูกศรเมื่อแอปขอรับเหตุการณ์เมาส์ กด Shift ค้างไว้แล้วลากเพื่อเลือกข้อความใน Moth";
 "Programs can change colours, pointer shapes and text size, and add icons and buttons to notifications (OSC 21, 22, 66 and 99)." = "โปรแกรมเปลี่ยนสี รูปร่างตัวชี้ และขนาดข้อความ รวมทั้งเพิ่มไอคอนและปุ่มในการแจ้งเตือนได้ (OSC 21, 22, 66 และ 99)";
+"Animate appearance and dismissal" = "ใช้ภาพเคลื่อนไหวเมื่อแสดงและซ่อน";
+"From top" = "จากด้านบน";
+"From bottom" = "จากด้านล่าง";
+"From left" = "จากด้านซ้าย";
+"From right" = "จากด้านขวา";
+"Slide" = "เลื่อน";
+"Glide" = "เลื่อนอย่างนุ่มนวล";
+"Fade" = "จางเข้าและออก";
+"Fold" = "พับ";
+"Power Down" = "หน้าจอดับ";
+"Choose from five drop-down terminal animations and adjust their speed." = "เลือกภาพเคลื่อนไหวของเทอร์มินัลแบบเลื่อนลงได้ห้าแบบ และปรับความเร็วได้";
+"The drop-down terminal remembers its size and position on each display until you close it." = "เทอร์มินัลแบบเลื่อนลงจะจดจำขนาดและตำแหน่งบนจอภาพแต่ละจอไว้จนกว่าคุณจะปิด";
+"Notification thumbnails stay inside banners that show only a title." = "ภาพย่อของการแจ้งเตือนจะอยู่ภายในแบนเนอร์ที่แสดงเฉพาะชื่อเรื่อง";

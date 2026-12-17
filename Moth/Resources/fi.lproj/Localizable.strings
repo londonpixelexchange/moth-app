@@ -1205,3 +1205,16 @@
 "Saved scrollback preserves emoji and spacing." = "Emojit ja välilyönnit säilyvät tallennetussa vierityshistoriassa.";
 "The pointer becomes an arrow when apps request mouse events. Hold Shift and drag to select text in Moth." = "Hiiren osoitin muuttuu nuoleksi, kun sovellus pyytää hiiritapahtumia. Valitse tekstiä Mothissa vetämällä vaihtonäppäin painettuna.";
 "Programs can change colours, pointer shapes and text size, and add icons and buttons to notifications (OSC 21, 22, 66 and 99)." = "Ohjelmat voivat muuttaa värejä, osoittimen muotoa ja tekstin kokoa sekä lisätä ilmoituksiin kuvakkeita ja painikkeita (OSC 21, 22, 66 ja 99).";
+"Animate appearance and dismissal" = "Animoi näyttäminen ja piilottaminen";
+"From top" = "Ylhäältä";
+"From bottom" = "Alhaalta";
+"From left" = "Vasemmalta";
+"From right" = "Oikealta";
+"Slide" = "Liu’utus";
+"Glide" = "Pehmeä liuku";
+"Fade" = "Häivytys";
+"Fold" = "Taittuminen";
+"Power Down" = "Näytön sammutus";
+"Choose from five drop-down terminal animations and adjust their speed." = "Valitse viidestä alasvetopäätteen animaatiosta ja säädä niiden nopeutta.";
+"The drop-down terminal remembers its size and position on each display until you close it." = "Alasvetopääte muistaa kokonsa ja sijaintinsa jokaisella näytöllä, kunnes suljet sen.";
+"Notification thumbnails stay inside banners that show only a title." = "Ilmoitusten pienoiskuvat pysyvät sellaisten bannereiden sisällä, joissa näkyy vain otsikko.";

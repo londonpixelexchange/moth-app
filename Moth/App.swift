@@ -4,7 +4,6 @@
 
 import AppKit
 import SwiftTerm
-import Carbon
 
 /// English source strings also serve as the fallback for untranslated controls.
 func localized(_ source: String) -> String {
@@ -667,12 +666,16 @@ final class TerminalWindowController: NSWindowController, NSWindowDelegate {
     var confirmationPrograms: [String] { Array(Set(workspaces.flatMap(\.panes).flatMap { $0.closeWarningPrograms(config.closeConfirmation) })).sorted() }
     let recoveryID = UUID()
     var runningCount: Int { workspaces.flatMap(\.panes).filter { $0.terminal.process.running }.count }
-    init(application: App, savedLayout: SavedWindowLayout? = nil, profileID: String? = nil, adopting: Workspace? = nil, template: TerminalWindowController? = nil,initialDirectory: String? = nil) {
+    init(application: App, savedLayout: SavedWindowLayout? = nil, profileID: String? = nil, adopting: Workspace? = nil, template: TerminalWindowController? = nil,initialDirectory: String? = nil, dropDown: Bool = false) {
         self.application = application
         self.profileSnapshot = template?.profileSnapshot ?? application.profile(profileID ?? savedLayout?.profileID)
         self.profileID = template?.profileID ?? self.profileSnapshot?.id
         self.zoomFontSize = template?.zoomFontSize
-        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1120, height: 740), styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
+        let initialFrame = NSRect(x:0,y:0,width:1120,height:740)
+        let style: NSWindow.StyleMask = [.titled,.closable,.miniaturizable,.resizable,.fullSizeContentView]
+        let window = dropDown
+            ? DropDownWindow(contentRect:initialFrame,styleMask:style,backing:.buffered,defer:false)
+            : NSWindow(contentRect:initialFrame,styleMask:style,backing:.buffered,defer:false)
         super.init(window: window)
         window.title = "Moth"; window.titleVisibility = .hidden
         window.titlebarAppearsTransparent = true; window.isReleasedWhenClosed = false
@@ -729,6 +732,11 @@ final class TerminalWindowController: NSWindowController, NSWindowDelegate {
         guard pendingInitialFocus,application.windows.contains(where:{$0 === self}),let window,window.isVisible,!workspaces.isEmpty else { return }
         if !retrying { initialFocusAttempts=40 }
         let terminal=workspace.active.terminal
+        // AppKit can defer key status while an overlay is entirely offscreen.
+        if NSApp.isActive, let overlay = window as? DropDownWindow, !overlay.isKeyWindow,
+           let target = overlay.restingFrame, overlay.frame.intersects(target), overlay.isOnActiveSpace {
+            overlay.makeKey()
+        }
         if NSApp.isActive,window.isKeyWindow,NSApp.keyWindow === window,!terminal.readOnly,!terminal.isHidden {
             content.layoutSubtreeIfNeeded()
             if window.firstResponder === terminal,!terminal.hasFocus { window.makeFirstResponder(nil) }
@@ -747,7 +755,7 @@ final class TerminalWindowController: NSWindowController, NSWindowDelegate {
         window?.appearance = NSAppearance(named: config.selectedTheme.light ? .aqua : .darkAqua)
         window?.isOpaque = config.windowBackgroundOpacity == 1
         window?.backgroundColor = config.windowBackgroundOpacity == 1 ? config.colors.0 : .clear
-        window?.alphaValue = 1
+        if (window as? DropDownWindow)?.restingFrame == nil { window?.alphaValue = 1 }
         applyWindowGlass()
         content.apply(config)
         footer.layer?.backgroundColor = config.colors.0.withAlphaComponent(0.25).cgColor
@@ -1021,9 +1029,16 @@ final class TerminalWindowController: NSWindowController, NSWindowDelegate {
         guard programs.isEmpty || application.confirm(localized("Close this window?"), detail: localized("Running programs: {0}. Their sessions will end.", values: ["\(programs.joined(separator: ", "))"]), button: localized("Close Window")) else { return false }
         stop(); return true
     }
-    func windowDidMove(_ notification: Notification) { application.scheduleRecoveryCheckpoint() }
+    func windowDidMove(_ notification: Notification) {
+        if (window as? DropDownWindow)?.restingFrame == nil { application.scheduleRecoveryCheckpoint() }
+    }
     func windowDidResize(_ notification: Notification) { application.scheduleRecoveryCheckpoint() }
-    func windowWillClose(_ notification: Notification) { if !application.keepingSessions { stop() }; application.windows.removeAll { $0 === self }; application.saveRecoveryCheckpoint() }
+    func windowWillClose(_ notification: Notification) {
+        if window is DropDownWindow { application.dropDownController.closed(self) }
+        if !application.keepingSessions { stop() }
+        application.windows.removeAll { $0 === self }
+        application.saveRecoveryCheckpoint()
+    }
     func windowDidBecomeKey(_ notification: Notification) { clearActiveTabBell(); finishInitialFocus(); application.lastTerminalWindow = self; KeyboardSoundPlayer.shared.update(config.keyboardSound); application.buildMenu(); content.layoutSubtreeIfNeeded(); if !workspaces.isEmpty { workspace.applyRestoredGeometry() }; refreshFooter() }
     func windowDidEnterFullScreen(_ notification: Notification) { content.needsLayout = true }
     func windowDidExitFullScreen(_ notification: Notification) { content.needsLayout = true }
@@ -1368,80 +1383,5 @@ final class TerminalPreviewView: FlowBackgroundView {
         let styles = "\u{1b}[1mBold\u{1b}[0m  \u{1b}[3mItalic\u{1b}[0m  \u{1b}[1;3mBoth\u{1b}[0m  \u{1b}[2mFaint\u{1b}[0m  \u{1b}[2;3mFaint italic\u{1b}[0m"
         terminalPane.terminal.feed(text:"\(prompt) echo \"Hello, Moth.\"\r\nHello, Moth.\r\n->  !=  ===  0O  1lI\r\n\(styles)\r\n\(normal)\r\n\(bright)")
         glyphsDirty = true; needsLayout = true; renderGlyphs()
-    }
-}
-
-/// Carbon hot keys work across applications without an Accessibility permission.
-final class DropDownController {
-    unowned let application: App
-    private var hotkey: EventHotKeyRef?
-    private var handler: EventHandlerRef?
-    private var configured: String?
-    private(set) var hotkeyRegistered = false
-    private(set) var controller: TerminalWindowController?
-    private var previousApplication: NSRunningApplication?
-    private var generation = 0
-    private var shown = false
-    init(application: App) { self.application = application }
-    deinit { if let hotkey { UnregisterEventHotKey(hotkey) }; if let handler { RemoveEventHandler(handler) } }
-    static let keyCodes: [String:UInt32] = ["`":50,"a":0,"s":1,"d":2,"f":3,"h":4,"g":5,"z":6,"x":7,"c":8,"v":9,"b":11,"q":12,"w":13,"e":14,"r":15,"y":16,"t":17,"1":18,"2":19,"3":20,"4":21,"6":22,"5":23,"=":24,"9":25,"7":26,"-":27,"8":28,"0":29,"]":30,"o":31,"u":32,"[":33,"i":34,"p":35,"l":37,"j":38,"'":39,"k":40,";":41,"\\":42,",":43,"/":44,"n":45,"m":46,".":47," ":49,"\r":36]
-    func configure(_ config: Configuration.DropDown) {
-        let value = config.enabled ? config.shortcut : nil
-        guard configured != value else { return }
-        configured = value; hotkeyRegistered = false
-        if let hotkey { UnregisterEventHotKey(hotkey); self.hotkey = nil }
-        guard config.enabled else { hide(); return }
-        guard let (key,flags) = Configuration.shortcut(config.shortcut), let code = Self.keyCodes[key] else { application.showError(Configuration.invalid(localized("Choose a letter, number, punctuation, Space or Return for the drop-down shortcut."))); return }
-        if handler == nil {
-            var type = EventTypeSpec(eventClass:OSType(kEventClassKeyboard),eventKind:UInt32(kEventHotKeyPressed))
-            InstallEventHandler(GetApplicationEventTarget(), { _,_,pointer in
-                guard let pointer else { return OSStatus(eventNotHandledErr) }
-                let owner = Unmanaged<DropDownController>.fromOpaque(pointer).takeUnretainedValue()
-                owner.toggle(); return noErr
-            },1,&type,Unmanaged.passUnretained(self).toOpaque(),&handler)
-        }
-        var modifiers = UInt32(cmdKey)
-        if flags.contains(.control) { modifiers |= UInt32(controlKey) }
-        if flags.contains(.option) { modifiers |= UInt32(optionKey) }
-        if flags.contains(.shift) { modifiers |= UInt32(shiftKey) }
-        let result = RegisterEventHotKey(code,modifiers,EventHotKeyID(signature:0x4d4f5448,id:1),GetApplicationEventTarget(),0,&hotkey)
-        hotkeyRegistered = result == noErr
-        if result != noErr { application.showError(Configuration.invalid(localized("The drop-down shortcut is unavailable. Choose another shortcut in Settings."))) }
-    }
-    func toggle() {
-        if controller?.window?.isVisible != true { shown = false }
-        if shown { hide(); return }
-        if controller == nil || !application.windows.contains(where:{$0 === controller}) {
-            let created = TerminalWindowController(application:application)
-            application.windows.append(created); controller = created
-        }
-        guard let controller,let window = controller.window else { return }
-        if NSWorkspace.shared.frontmostApplication?.processIdentifier != ProcessInfo.processInfo.processIdentifier { previousApplication = NSWorkspace.shared.frontmostApplication }
-        let screen = NSScreen.screens.first(where:{ NSMouseInRect(NSEvent.mouseLocation,$0.frame,false) }) ?? NSScreen.main
-        guard let screen else { return }
-        let visible = screen.visibleFrame
-        let target = NSRect(x:visible.minX,y:visible.maxY-visible.height*application.config.dropDown.height,width:visible.width,height:visible.height*application.config.dropDown.height)
-        window.level = .floating; window.collectionBehavior = [.canJoinAllSpaces,.fullScreenAuxiliary]
-        generation += 1; shown = true
-        controller.workspaces.flatMap(\.panes).forEach { $0.terminal.invalidateRendererVisibility() }
-        window.setFrame(target.offsetBy(dx:0,dy:target.height),display:false)
-        controller.presentAndFocus()
-        NSAnimationContext.runAnimationGroup { context in
-            context.duration = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? 0 : 0.18
-            window.animator().setFrame(target,display:true)
-        }
-    }
-    func hide() {
-        guard shown,let controller,let window = controller.window else { return }
-        controller.workspaces.flatMap(\.panes).forEach { $0.terminal.invalidateRendererVisibility() }
-        shown = false; generation += 1; let token = generation
-        NSAnimationContext.runAnimationGroup { context in
-            context.duration = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? 0 : 0.18
-            window.animator().setFrame(window.frame.offsetBy(dx:0,dy:window.frame.height),display:true)
-        } completionHandler: { [weak self,weak window] in
-            guard let self,self.generation == token else { return }
-            window?.orderOut(nil)
-            self.previousApplication?.activate(options:[]); self.previousApplication = nil
-        }
     }
 }

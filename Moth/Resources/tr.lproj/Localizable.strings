@@ -1205,3 +1205,16 @@
 "Saved scrollback preserves emoji and spacing." = "Kaydedilen geri kaydırma geçmişinde emojiler ve boşluklar korunur.";
 "The pointer becomes an arrow when apps request mouse events. Hold Shift and drag to select text in Moth." = "Bir uygulama fare olaylarını istediğinde fare işaretçisi oka dönüşür. Moth’ta metin seçmek için Shift tuşunu basılı tutarak sürükleyin.";
 "Programs can change colours, pointer shapes and text size, and add icons and buttons to notifications (OSC 21, 22, 66 and 99)." = "Programlar renkleri, işaretçi şeklini ve metin boyutunu değiştirebilir, bildirimlere simge ve düğme ekleyebilir (OSC 21, 22, 66 ve 99).";
+"Animate appearance and dismissal" = "Gösterirken ve gizlerken canlandır";
+"From top" = "Yukarıdan";
+"From bottom" = "Aşağıdan";
+"From left" = "Soldan";
+"From right" = "Sağdan";
+"Slide" = "Kaydırma";
+"Glide" = "Süzülme";
+"Fade" = "Solma";
+"Fold" = "Katlama";
+"Power Down" = "Ekran kapanışı";
+"Choose from five drop-down terminal animations and adjust their speed." = "Beş açılır terminal animasyonu arasından seçim yapın ve hızlarını ayarlayın.";
+"The drop-down terminal remembers its size and position on each display until you close it." = "Açılır terminal, siz kapatana kadar her ekrandaki boyutunu ve konumunu hatırlar.";
+"Notification thumbnails stay inside banners that show only a title." = "Bildirim küçük resimleri, yalnızca başlık gösteren afişlerin içinde kalır.";

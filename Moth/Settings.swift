@@ -452,7 +452,23 @@ final class AppearancePanel: NSWindowController, NSTextFieldDelegate, NSTableVie
                 DispatchQueue.main.asyncAfter(deadline:.now()+0.15,execute:save)
             } else { self.commit { $0[keyPath:key] = slider.doubleValue } }
         }
-        refreshers.append { [weak self,weak slider,weak value] in guard let self else { return }; let v = self.settingsConfig[keyPath:key]; slider?.doubleValue = v; value?.stringValue = range == 0...1 ? "\(Int((v*100).rounded()))%" : String(format:"%.2g",v) }
+        if id == "dropDown.speed" {
+            slider.numberOfTickMarks = 16
+            slider.allowsTickMarkValuesOnly = true
+        }
+        refreshers.append { [weak self,weak slider,weak value] in
+            guard let self else { return }
+            let v = self.settingsConfig[keyPath:key]
+            slider?.doubleValue = v
+            if id == "dropDown.speed" {
+                slider?.isEnabled = self.settingsConfig.dropDown.animate
+                value?.textColor = self.settingsConfig.dropDown.animate ? .labelColor : .disabledControlTextColor
+                value?.stringValue = v.formatted(.number.precision(.fractionLength(1...3))) + "×"
+                slider?.setAccessibilityValueDescription(value?.stringValue)
+            } else {
+                value?.stringValue = range == 0...1 ? "\(Int((v*100).rounded()))%" : String(format:"%.2g",v)
+            }
+        }
         let wrap = NSStackView(views:[slider,value]); wrap.spacing = 10; row(title,wrap,in:page)
     }
     func applyPendingAudioEdits(to config: inout Configuration) {
@@ -1311,6 +1327,16 @@ final class AppearancePanel: NSWindowController, NSTextFieldDelegate, NSTableVie
         check("dropDown.enabled","Enable a system-wide drop-down shortcut",\.dropDown.enabled,in:dropdown)
         _ = text("dropDown.shortcut","Global shortcut",get:{$0.dropDown.shortcut},set:{$0.dropDown.shortcut = $1},in:dropdown)
         slider("dropDown.height","Screen height",\.dropDown.height,range:0.2...1,in:dropdown)
+        check("dropDown.animate","Animate appearance and dismissal",\.dropDown.animate,in:dropdown)
+        choice("dropDown.animation","Animation",\.dropDown.animation,Configuration.DropDown.animations,in:dropdown)
+        choice("dropDown.direction","Direction",\.dropDown.direction,Configuration.DropDown.directions,in:dropdown)
+        slider("dropDown.speed","Speed",\.dropDown.speed,range:Configuration.DropDown.speeds,in:dropdown)
+        refreshers.append { [weak self] in
+            guard let self else { return }
+            let options = self.settingsConfig.dropDown
+            (self.fields["dropDown.animation"] as? NSPopUpButton)?.isEnabled = options.animate
+            (self.fields["dropDown.direction"] as? NSPopUpButton)?.isEnabled = options.animate && options.usesDirection
+        }
         let recovery = group("Session recovery",in:page)
         check("advanced.shellIntegration","Track shell commands and exit status in new sessions",\.advanced.shellIntegration,in:recovery)
         check("advanced.sessionRecovery","Keep new sessions available for detaching and recovery",\.advanced.sessionRecovery,in:recovery)

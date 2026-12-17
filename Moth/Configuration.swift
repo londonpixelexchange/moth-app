@@ -318,6 +318,16 @@ struct Configuration: Codable {
         }
     }
     struct DropDown: Codable {
+        static let speeds = 0.5...2.0
+        static let animations = [("Slide","slide"),("Glide","glide"),("Fade","fade"),
+                                 ("Fold","fold"),("Power Down","powerDown")]
+        var usesDirection: Bool { ["slide","glide","fold"].contains(animation) }
+        var duration: Double { (animation == "fade" ? 0.22 : 0.5)/speed }
+        var animation = "slide"
+        static let directions = [("From top","top"),("From bottom","bottom"),("From left","left"),("From right","right")]
+        var animate = true
+        var direction = "top"
+        var speed = 1.0
         var enabled = false
         var height: Double = 0.5
         var shortcut = "cmd+ctrl+`"
@@ -325,6 +335,12 @@ struct Configuration: Codable {
         init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy:CodingKeys.self)
             enabled = try c.decodeIfPresent(Bool.self,forKey:.enabled) ?? false
+            animate = try c.decodeIfPresent(Bool.self,forKey:.animate) ?? animate
+            if let style = try c.decodeIfPresent(String.self,forKey:.animation), style != "blackHole" {
+                animation = style
+            }
+            direction = try c.decodeIfPresent(String.self,forKey:.direction) ?? direction
+            speed = try c.number(forKey:.speed,default:speed)
             height = try c.number(forKey:.height,default:0.5)
             shortcut = try c.decodeIfPresent(String.self,forKey:.shortcut) ?? "cmd+ctrl+`"
         }
@@ -627,6 +643,15 @@ struct Configuration: Codable {
         }
         guard TerminalTextEncoding.choices.contains(where: { $0.id == textEncoding }),!enabledEncodings.isEmpty,Set(enabledEncodings).count == enabledEncodings.count,enabledEncodings.allSatisfy({ id in TerminalTextEncoding.choices.contains { $0.id == id } }) else { throw Self.invalid(localized("Choose a supported text encoding and enable at least one encoding for the menus.")) }
         guard defaultProfileID.isEmpty || UUID(uuidString:defaultProfileID) != nil else { throw Self.invalid(localized("Default profile must be empty or a valid profile ID.")) }
+        guard DropDown.animations.contains(where: { $0.1 == dropDown.animation }) else {
+            throw Self.invalid(localized("Drop-down terminal") + " · " + localized("Animation") + " (dropDown.animation ∈ {" + DropDown.animations.map { $0.1 }.joined(separator:", ") + "})")
+        }
+        guard DropDown.directions.contains(where: { $0.1 == dropDown.direction }) else {
+            throw Self.invalid(localized("Drop-down terminal") + " · " + localized("Direction") + " (dropDown.direction ∈ {top, bottom, left, right})")
+        }
+        guard DropDown.speeds.contains(dropDown.speed) else {
+            throw Self.invalid(localized("Drop-down terminal") + " · " + localized("Speed") + " (0.5 ≤ dropDown.speed ≤ 2)")
+        }
         guard (0.2...1).contains(dropDown.height), Configuration.shortcut(dropDown.shortcut) != nil else { throw Self.invalid(localized("Drop-down height must be 0.2–1, with a Command shortcut.")) }
         guard palette?.valid != false, (9...32).contains(fontSize), (0...100000).contains(scrollback), Self.themeNames.contains(theme), FileManager.default.isExecutableFile(atPath: shell), NSFont(name: fontName, size: fontSize) != nil else {
             throw Self.invalid(localized("Check the theme, font, font size (9–32), history limit (0–100000), and executable shell path."))

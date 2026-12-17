@@ -1264,6 +1264,10 @@ enum SelfTest {
         if CommandLine.arguments.contains("--liquid-glass-motion-only") { WindowGlassMotionChecks(app).run(); return }
         if CommandLine.arguments.contains("--liquid-glass-only") { WindowGlassChecks.run(app); return }
         if CommandLine.arguments.contains("--applescript-only") { MothAppleScriptChecks.run(app); return }
+        if CommandLine.arguments.contains("--drop-down-only") {
+            Task { @MainActor in await FeatureIntegrationChecks(app).previewDropDown() }
+            return
+        }
         if CommandLine.arguments.contains("--features-only") { FeatureIntegrationChecks(app).run(); return }
         if CommandLine.arguments.contains("--renderer-queue-only") { TerminalRendererQueueChecks(app).run(); return }
         if CommandLine.arguments.contains("--glyphs-only") {
@@ -6784,10 +6788,253 @@ private final class FeatureIntegrationChecks {
             self.dropDownChecks()
         }
     }
+    @MainActor func previewDropDown() async {
+        func wait(_ milliseconds: UInt64) async {
+            try? await Task.sleep(nanoseconds:milliseconds*1_000_000)
+        }
+        do {
+            try FileManager.default.createDirectory(at:directory,withIntermediateDirectories:true)
+            let url = directory.appendingPathComponent("old.toml")
+            try "[dropDown]\nheight = 0.42 # custom\n".write(to:url,atomically:true,encoding:.utf8)
+            var saved = try Configuration.load(from:url)
+            checks["dropDownDefaults"] = saved.dropDown.animate && saved.dropDown.animation == "slide" && saved.dropDown.direction == "top" && saved.dropDown.speed == 1
+            saved.dropDown.animate = false
+            saved.dropDown.animation = "powerDown"
+            saved.dropDown.direction = "right"
+            saved.dropDown.speed = 1.4
+            try Configuration.save(saved,to:url)
+            let loaded = try Configuration.load(from:url).dropDown
+            let text = try String(contentsOf:url,encoding:.utf8)
+            checks["dropDownRoundTrip"] = !loaded.animate && loaded.animation == "powerDown" && loaded.speed == 1.4 && loaded.direction == "right" && loaded.height == 0.42 && text.contains("# custom")
+            try "[dropDown]\nanimation = \"blackHole\"\nheight = 0.42\n".write(to:url,atomically:true,encoding:.utf8)
+            let migrated = try Configuration.load(from:url).dropDown
+            checks["retiredDropDownAnimation"] = migrated.animation == "slide" && migrated.height == 0.42
+            saved.dropDown.speed = 0
+            checks["rejectZeroSpeed"] = (try? saved.validate()) == nil
+            saved.dropDown.speed = 1
+            saved.dropDown.direction = "centre"
+            checks["rejectBadDirection"] = (try? saved.validate()) == nil
+            saved.dropDown.direction = "top"
+            saved.dropDown.animation = "other"
+            checks["rejectBadAnimation"] = (try? saved.validate()) == nil
+        } catch { checks["dropDownConfiguration"] = false; print(error) }
+
+        let panel = AppearancePanel(application:app)
+        app.appearancePanel = panel
+        panel.refresh()
+        if let button = panel.fields["dropDown.animate"] as? NSButton,
+           let style = panel.fields["dropDown.animation"] as? NSPopUpButton,
+           let menu = panel.fields["dropDown.direction"] as? NSPopUpButton,
+           let slider = panel.fields["dropDown.speed"] as? NSSlider {
+            button.performClick(nil)
+            checks["disabledMotionControls"] = !menu.isEnabled && !slider.isEnabled && !style.isEnabled
+            button.performClick(nil)
+            checks["enabledMotionControls"] = menu.isEnabled && slider.isEnabled && menu.numberOfItems == 4 &&
+                style.isEnabled && style.numberOfItems == Configuration.DropDown.animations.count
+            for (index,option) in Configuration.DropDown.animations.enumerated().reversed() {
+                style.selectItem(at:index)
+                style.sendAction(style.action,to:style.target)
+                checks["style-"+option.1] = (try? Configuration.load().dropDown.animation) == option.1 &&
+                    menu.isEnabled == ["slide","glide","fold"].contains(option.1) && slider.isEnabled
+            }
+        } else { checks["motionControls"] = false }
+        app.appearancePanel = nil
+        // Let the file watcher finish reloading the settings edited above.
+        await wait(700)
+        var config = Configuration()
+        config.shell = "/bin/sh"
+        config.advanced.loginShell = false
+        config.advanced.environment = ["HOME":directory.path,"PS1":"moth $ "]
+        config.advanced.workingDirectory = directory.path
+        config.window.opacity = 0.65
+        config.window.liquidGlass = true
+        app.config = config
+        let overlay = app.dropDownController
+        let shared = CommandLine.arguments.contains("--preview-shared")
+        if shared {
+            overlay.adjacentDisplays = { screen in
+                let frame = screen.frame
+                return [frame.offsetBy(dx:0,dy:frame.height),frame.offsetBy(dx:0,dy:-frame.height),
+                        frame.offsetBy(dx:-frame.width,dy:0),frame.offsetBy(dx:frame.width,dy:0)]
+            }
+        }
+        if CommandLine.arguments.contains("--preview-60") { overlay.preferredRate = { _ in 60 } }
+        let host = app.windows.first?.window
+        let fullScreen = CommandLine.arguments.contains("--preview-full-screen")
+        let autoHide = CommandLine.arguments.contains("--preview-auto-hide")
+        let presentation = NSApp.presentationOptions
+        if fullScreen {
+            host?.toggleFullScreen(nil)
+            await wait(1400)
+            checks["hostFullScreen"] = host?.styleMask.contains(.fullScreen) == true
+        } else if autoHide {
+            NSApp.presentationOptions = [.autoHideMenuBar,.autoHideDock]
+            await wait(800)
+            checks["autoHidden"] = NSApp.currentSystemPresentationOptions.contains([.autoHideMenuBar,.autoHideDock])
+        }
+        print("Displays",NSScreen.screens.map { ($0.frame,$0.visibleFrame,$0.backingScaleFactor,$0.maximumFramesPerSecond) },
+              "Reduce Motion",NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
+        for (_,direction) in Configuration.DropDown.directions {
+            for scale: CGFloat in [1,2] {
+                let screen = NSRect(x:-1440,y:100,width:1440,height:900)
+                let target = NSRect(x:-1400,y:530,width:1400,height:445)
+                let path = DropDownPath(target:target,screen:screen,direction:direction)
+                let adjacent = [screen.offsetBy(dx:0,dy:screen.height),screen.offsetBy(dx:0,dy:-screen.height),
+                                screen.offsetBy(dx:-screen.width,dy:0),screen.offsetBy(dx:screen.width,dy:0)]
+                let blocked = adjacent.indices.filter { !path.isClear(of:[adjacent[$0]]) }
+                checks["adjacent-"+direction] = blocked == [Configuration.DropDown.directions.firstIndex(where:{ $0.1 == direction })!]
+                let samples = (0...120).map { path.origin(at:Double($0)/120,scale:scale) }
+                let distances = samples.map { abs($0.x-target.minX)+abs($0.y-target.minY) }
+                checks["geometry-\(direction)-\(scale)"] = !screen.intersects(path.hidden) && samples.last == target.origin &&
+                    distances == distances.sorted(by:>) && abs(distances[60]*2-distances[0]) <= 1
+            }
+            app.config.dropDown.direction = direction
+            app.config.window.liquidGlass = direction == "top" || direction == "right"
+            app.config.window.opacity = direction == "left" ? 1 : 0.65
+            overlay.controller?.applyAppearance()
+            overlay.toggle()
+            guard let controller = overlay.controller, let window = controller.window as? DropDownWindow else {
+                checks["previewWindow"] = false; finish(); return
+            }
+            let terminal = controller.workspace.active.terminal
+            let grid = terminal.getTerminal()
+            let target = window.restingFrame ?? window.frame
+            let rows = grid.rows, cols = grid.cols
+            print("Start",direction,"active",NSApp.isActive,"key",window.isKeyWindow,"pending",controller.pendingInitialFocus)
+            let animating = window.restingFrame != nil
+            let display = window.screen?.frame ?? target
+            var confined = true
+            var translated = false
+            var stable = true
+            var times: [Double] = []
+            window.frameSample = { time in
+                times.append(time)
+                if !display.contains(window.frame) { confined = false }
+                if let layer = window.contentView?.superview?.layer, !CATransform3DIsIdentity(layer.sublayerTransform) {
+                    translated = true
+                }
+                if window.frame.size != target.size || grid.rows != rows || grid.cols != cols { stable = false }
+            }
+            await wait(850)
+            let pid = terminal.process.shellPid
+            checks["reveal-"+direction] = window.frame == target && window.isKeyWindow && window.firstResponder === terminal && window.restingFrame == nil
+            let gaps = zip(times.dropFirst(),times).map { ($0-$1)*1000 }
+            print("Reveal",direction,"frames",times.count,"ms",gaps.reduce(0,+),"max gap",gaps.max() ?? 0,
+                  "grid",cols,rows,"active",NSApp.isActive,"key",window.isKeyWindow,"focus",window.firstResponder === terminal,
+                  "pending",controller.pendingInitialFocus,"on Space",window.isOnActiveSpace,"host key",host?.isKeyWindow == true)
+            let elapsed = gaps.reduce(0,+)
+            checks["timing-"+direction] = animating ? (times.count > 2 && (499...550).contains(elapsed)) : times.isEmpty
+            times.removeAll()
+            overlay.toggle()
+            await wait(650)
+            window.frameSample = nil
+            print("Dismiss",direction,"frames",times.count,"max gap",zip(times.dropFirst(),times).map { ($0-$1)*1000 }.max() ?? 0)
+            if shared && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+                checks["confined-"+direction] = animating && confined && translated && !window.ignoresMouseEvents &&
+                    CATransform3DIsIdentity(window.contentView?.superview?.layer?.sublayerTransform ?? CATransform3DIdentity)
+            }
+            checks["restoredMaterial-"+direction] = window.isOpaque == (controller.config.windowBackgroundOpacity == 1)
+            checks["grid-"+direction] = stable
+            checks["dismiss-"+direction] = !window.isVisible && window.frame == target && terminal.process.running && pid == terminal.process.shellPid
+        }
+        for speed in [0.5,2.0] {
+            app.config.dropDown.speed = speed
+            let expected = 500/speed
+            overlay.toggle()
+            let window = overlay.controller?.window as? DropDownWindow
+            let animating = window?.restingFrame != nil
+            var times: [Double] = []
+            window?.frameSample = { times.append($0) }
+            await wait(UInt64(expected)+180)
+            window?.frameSample = nil
+            let elapsed = ((times.last ?? 0)-(times.first ?? 0))*1000
+            checks["speed-\(speed)"] = window?.restingFrame == nil && (!animating || abs(elapsed-expected)<50)
+            overlay.hide()
+            await wait(UInt64(expected)+180)
+        }
+        app.config.dropDown.speed = 1
+        app.config.dropDown.direction = "top"
+        overlay.toggle()
+        await wait(240)
+        let window = overlay.controller?.window
+        let position = window?.frame
+        overlay.toggle()
+        checks["reversalContinuity"] = window?.frame == position
+        await wait(90)
+        for _ in 0..<9 { overlay.toggle(); await wait(30) }
+        await wait(650)
+        checks["interruptedReveal"] = window?.isKeyWindow == true && (window as? DropDownWindow)?.restingFrame == nil
+        app.config.dropDown.animate = false
+        overlay.toggle()
+        checks["instantHide"] = window?.isVisible == false
+        overlay.toggle()
+        checks["instantShow"] = window?.isVisible == true && (window as? DropDownWindow)?.restingFrame == nil
+        if let window, let screen = window.screen {
+            let visible = screen.visibleFrame
+            let custom = NSRect(x:visible.minX+40,y:visible.maxY-visible.height*0.72,
+                                width:visible.width*0.75,height:visible.height*0.65)
+            window.setFrame(custom,display:true)
+            let resized = window.frame
+            overlay.hide()
+            overlay.toggle()
+            checks["resizedFrameSurvivesToggle"] = window.frame == resized && resized.width < visible.width
+            overlay.hide()
+            app.config.dropDown.animate = true
+            overlay.toggle()
+            checks["slideTargetsResizedFrame"] = ((window as? DropDownWindow)?.restingFrame ?? window.frame) == resized
+            await wait(650)
+            checks["slideLandsAtResizedFrame"] = window.frame == resized
+            app.config.dropDown.animate = false
+            overlay.hide()
+            app.config.dropDown.height = 0.55
+            overlay.toggle()
+            checks["heightChangeKeepsCustomWidth"] = window.frame.width == resized.width &&
+                abs(window.frame.height - max(window.minSize.height,visible.height*0.55)) <= 1
+        } else { checks["resizedFrameSurvivesToggle"] = false }
+        overlay.hide()
+        for (_,mode) in Configuration.DropDown.animations {
+            app.config.dropDown.animate = true
+            app.config.dropDown.animation = mode
+            overlay.toggle()
+            let target = (window as? DropDownWindow)?.restingFrame ?? window?.frame
+            await wait(120)
+            overlay.hide()
+            await wait(60)
+            overlay.toggle()
+            await wait(650)
+            checks["restored-"+mode] = window?.frame == target && window?.alphaValue == 1 &&
+                window?.isVisible == true && (window as? DropDownWindow)?.restingFrame == nil &&
+                CATransform3DIsIdentity(window?.contentView?.superview?.layer?.sublayerTransform ?? CATransform3DIdentity)
+            overlay.hide()
+            await wait(650)
+            checks["dismissed-"+mode] = window?.isVisible == false && window?.frame == target && window?.alphaValue == 1
+        }
+        app.config.dropDown.animation = "slide"
+        app.config.dropDown.animate = true
+        overlay.toggle()
+        await wait(160)
+        app.config.dropDown.animate = false
+        overlay.configure(app.config.dropDown)
+        checks["disableDuringReveal"] = window?.isVisible == true && (window as? DropDownWindow)?.restingFrame == nil
+        app.config.dropDown.animate = true
+        overlay.hide()
+        await wait(160)
+        app.config.dropDown.animate = false
+        overlay.configure(app.config.dropDown)
+        checks["disableDuringDismiss"] = window?.isVisible == false && (window as? DropDownWindow)?.restingFrame == nil
+        if fullScreen, host?.styleMask.contains(.fullScreen) == true {
+            host?.toggleFullScreen(nil)
+            await wait(1200)
+        }
+        if autoHide { NSApp.presentationOptions = presentation }
+        finish()
+    }
+
     func dropDownChecks() {
         var config = Configuration(); config.shell = "/bin/sh"; config.advanced.loginShell = false
         config.advanced.environment = ["HOME":directory.path,"PS1":"probe> "]
         config.advanced.workingDirectory = directory.path
+        config.dropDown.animate = false
         config.dropDown.shortcut = "cmd+ctrl+alt+shift+`"; config.dropDown.enabled = true
         app.config = config
         app.dropDownController.configure(config.dropDown)

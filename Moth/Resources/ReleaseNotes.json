@@ -1,5 +1,25 @@
 [
   {
+    "version": "0.38.0",
+    "build": 97,
+    "status": "released",
+    "sections": [
+      {
+        "title": "Added",
+        "items": [
+          "Choose from five drop-down terminal animations and adjust their speed.",
+          "The drop-down terminal remembers its size and position on each display until you close it."
+        ]
+      },
+      {
+        "title": "Fixed",
+        "items": [
+          "Notification thumbnails stay inside banners that show only a title."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.37.1",
     "build": 96,
     "status": "released",

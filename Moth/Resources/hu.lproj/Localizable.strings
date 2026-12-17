@@ -1205,3 +1205,16 @@
 "Saved scrollback preserves emoji and spacing." = "A mentett görgetési előzményekben megmaradnak az emojik és a szóközök.";
 "The pointer becomes an arrow when apps request mouse events. Hold Shift and drag to select text in Moth." = "A mutató nyíllá változik, ha egy alkalmazás egéreseményeket kér. Szöveg kijelöléséhez a Mothban húzza az egeret a Shift lenyomásával.";
 "Programs can change colours, pointer shapes and text size, and add icons and buttons to notifications (OSC 21, 22, 66 and 99)." = "A programok módosíthatják a színeket, a mutató alakját és a szöveg méretét, valamint ikonokat és gombokat adhatnak az értesítésekhez (OSC 21, 22, 66 és 99).";
+"Animate appearance and dismissal" = "Megjelenítés és elrejtés animálása";
+"From top" = "Felülről";
+"From bottom" = "Alulról";
+"From left" = "Balról";
+"From right" = "Jobbról";
+"Slide" = "Csúsztatás";
+"Glide" = "Finom siklás";
+"Fade" = "Elhalványulás";
+"Fold" = "Hajtogatás";
+"Power Down" = "Képernyő kikapcsolása";
+"Choose from five drop-down terminal animations and adjust their speed." = "Válasszon a legördülő terminál öt animációja közül, és állítsa be a sebességüket.";
+"The drop-down terminal remembers its size and position on each display until you close it." = "A legördülő terminál minden kijelzőn megjegyzi a méretét és a pozícióját, amíg be nem zárja.";
+"Notification thumbnails stay inside banners that show only a title." = "Az értesítések miniatűrjei a csak címet megjelenítő szalagokon belül maradnak.";

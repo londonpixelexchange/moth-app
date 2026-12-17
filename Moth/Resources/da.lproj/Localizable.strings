@@ -1205,3 +1205,16 @@
 "Saved scrollback preserves emoji and spacing." = "Gemt rullehistorik bevarer emoji og mellemrum.";
 "The pointer becomes an arrow when apps request mouse events. Hold Shift and drag to select text in Moth." = "Markøren bliver til en pil, når en app anmoder om musehændelser. Hold Skift nede, og træk for at markere tekst i Moth.";
 "Programs can change colours, pointer shapes and text size, and add icons and buttons to notifications (OSC 21, 22, 66 and 99)." = "Programmer kan ændre farver, markørform og tekststørrelse samt føje symboler og knapper til notifikationer (OSC 21, 22, 66 og 99).";
+"Animate appearance and dismissal" = "Animer, når vinduet vises og skjules";
+"From top" = "Fra toppen";
+"From bottom" = "Fra bunden";
+"From left" = "Fra venstre";
+"From right" = "Fra højre";
+"Slide" = "Skyd";
+"Glide" = "Glid";
+"Fade" = "Ton ind og ud";
+"Fold" = "Foldning";
+"Power Down" = "Skærmslukning";
+"Choose from five drop-down terminal animations and adjust their speed." = "Vælg mellem fem animationer til rullegardinsterminalen, og juster deres hastighed.";
+"The drop-down terminal remembers its size and position on each display until you close it." = "Rullegardinsterminalen husker sin størrelse og placering på hver skærm, indtil du lukker den.";
+"Notification thumbnails stay inside banners that show only a title." = "Miniaturer i notifikationer bliver inden for bannere, der kun viser en titel.";

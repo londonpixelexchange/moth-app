@@ -192,10 +192,16 @@ checkAtLaunch = true
 
 # enabled registers a global hotkey for a sliding terminal overlay.
 # shortcut uses Command plus optional ctrl/alt/shift. height is 0.2–1 of the screen. App-wide.
+# animation: slide, glide, fade, fold or powerDown. speed is 0.5–2 (1 = 500 ms for motion, 220 ms for fade).
+# direction selects the slide, glide or fold edge (top, bottom, left, right).
 [dropDown]
+animate = true
+animation = 'slide'
+direction = 'top'
 enabled = false
 height = 0.5
 shortcut = 'cmd+ctrl+`'
+speed = 1.0
 
 # gpuAcceleration uses Metal to draw terminal rows, with a native fallback.
 # shellIntegration tracks command boundaries and exit status in new zsh/bash/fish sessions without editing dotfiles.

@@ -1205,3 +1205,16 @@
 "Saved scrollback preserves emoji and spacing." = "保存回滚历史时会保留表情符号和空格。";
 "The pointer becomes an arrow when apps request mouse events. Hold Shift and drag to select text in Moth." = "应用请求接收鼠标事件时，工字形指针会变成箭头。按住 Shift 拖动即可在 Moth 中选择文本。";
 "Programs can change colours, pointer shapes and text size, and add icons and buttons to notifications (OSC 21, 22, 66 and 99)." = "程序可以更改颜色、指针形状和文本大小，并为通知添加图标和按钮（OSC 21、22、66 和 99）。";
+"Animate appearance and dismissal" = "显示和隐藏时使用动画";
+"From top" = "从顶部";
+"From bottom" = "从底部";
+"From left" = "从左侧";
+"From right" = "从右侧";
+"Slide" = "滑动";
+"Glide" = "平滑滑动";
+"Fade" = "淡入淡出";
+"Fold" = "折叠";
+"Power Down" = "屏幕熄灭";
+"Choose from five drop-down terminal animations and adjust their speed." = "从五种下拉式终端动画中选择，并调整其速度。";
+"The drop-down terminal remembers its size and position on each display until you close it." = "下拉式终端会记住其在每台显示器上的大小和位置，直到你将其关闭。";
+"Notification thumbnails stay inside banners that show only a title." = "通知缩略图会保持在仅显示标题的横幅内。";

@@ -1205,3 +1205,16 @@
 "Saved scrollback preserves emoji and spacing." = "Lịch sử cuộn đã lưu giữ nguyên biểu tượng cảm xúc và khoảng trắng.";
 "The pointer becomes an arrow when apps request mouse events. Hold Shift and drag to select text in Moth." = "Con trỏ chuột chuyển thành mũi tên khi ứng dụng yêu cầu nhận sự kiện chuột. Giữ Shift và kéo để chọn văn bản trong Moth.";
 "Programs can change colours, pointer shapes and text size, and add icons and buttons to notifications (OSC 21, 22, 66 and 99)." = "Chương trình có thể đổi màu, hình dạng con trỏ và cỡ chữ, đồng thời thêm biểu tượng và nút vào thông báo (OSC 21, 22, 66 và 99).";
+"Animate appearance and dismissal" = "Tạo hiệu ứng khi hiện và ẩn";
+"From top" = "Từ phía trên";
+"From bottom" = "Từ phía dưới";
+"From left" = "Từ bên trái";
+"From right" = "Từ bên phải";
+"Slide" = "Trượt";
+"Glide" = "Trượt nhẹ";
+"Fade" = "Mờ dần";
+"Fold" = "Gấp";
+"Power Down" = "Màn hình tắt";
+"Choose from five drop-down terminal animations and adjust their speed." = "Chọn một trong năm hiệu ứng chuyển động của terminal thả xuống và điều chỉnh tốc độ.";
+"The drop-down terminal remembers its size and position on each display until you close it." = "Terminal thả xuống ghi nhớ kích thước và vị trí trên từng màn hình cho đến khi bạn đóng nó.";
+"Notification thumbnails stay inside banners that show only a title." = "Hình thu nhỏ của thông báo nằm gọn trong biểu ngữ chỉ hiển thị tiêu đề.";

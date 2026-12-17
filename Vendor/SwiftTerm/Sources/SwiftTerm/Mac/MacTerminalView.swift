@@ -405,6 +405,12 @@ open class TerminalView: NSView, NSTextInputClient, NSUserInterfaceValidations, 
         }
         return metalRenderController
     }
+    /// Prepare the pipeline before a live window transition without drawing a frame.
+    public func prepareGPUForPresentation() {
+        guard metalRenderController == nil, !metalNeedsNativeRecovery else { return }
+        _ = prepareMetalController(offscreen:true)
+    }
+
     /// Captures an exact GPU-rendered terminal surface, excluding chrome/caret.
     public func gpuFrameImage(offscreen: Bool = false) -> CGImage? {
         guard let controller = prepareMetalController(offscreen:offscreen) else { return nil }

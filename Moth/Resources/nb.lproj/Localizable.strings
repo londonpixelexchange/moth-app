@@ -1205,3 +1205,16 @@
 "Saved scrollback preserves emoji and spacing." = "Lagret rullehistorikk beholder emojier og mellomrom.";
 "The pointer becomes an arrow when apps request mouse events. Hold Shift and drag to select text in Moth." = "Pekeren blir til en pil når en app ber om musehendelser. Hold Skift inne og dra for å merke tekst i Moth.";
 "Programs can change colours, pointer shapes and text size, and add icons and buttons to notifications (OSC 21, 22, 66 and 99)." = "Programmer kan endre farger, pekerform og tekststørrelse og legge til symboler og knapper i varslinger (OSC 21, 22, 66 og 99).";
+"Animate appearance and dismissal" = "Animer visning og skjuling";
+"From top" = "Ovenfra";
+"From bottom" = "Nedenfra";
+"From left" = "Fra venstre";
+"From right" = "Fra høyre";
+"Slide" = "Skyv";
+"Glide" = "Gli";
+"Fade" = "Ton inn og ut";
+"Fold" = "Bretting";
+"Power Down" = "Skjermen slås av";
+"Choose from five drop-down terminal animations and adjust their speed." = "Velg mellom fem animasjoner for nedtrekksterminalen, og juster hastigheten deres.";
+"The drop-down terminal remembers its size and position on each display until you close it." = "Nedtrekksterminalen husker størrelsen og plasseringen sin på hver skjerm til du lukker den.";
+"Notification thumbnails stay inside banners that show only a title." = "Miniatyrbilder i varslinger holder seg innenfor bannere som bare viser en tittel.";

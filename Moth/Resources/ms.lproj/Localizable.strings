@@ -1205,3 +1205,16 @@
 "Saved scrollback preserves emoji and spacing." = "Sejarah skrol yang disimpan mengekalkan emoji dan ruang.";
 "The pointer becomes an arrow when apps request mouse events. Hold Shift and drag to select text in Moth." = "Penuding bertukar menjadi anak panah apabila aplikasi meminta peristiwa tetikus. Tekan dan tahan Shift sambil menyeret untuk memilih teks dalam Moth.";
 "Programs can change colours, pointer shapes and text size, and add icons and buttons to notifications (OSC 21, 22, 66 and 99)." = "Program boleh menukar warna, bentuk penuding dan saiz teks serta menambah ikon dan butang pada pemberitahuan (OSC 21, 22, 66 dan 99).";
+"Animate appearance and dismissal" = "Animasikan paparan dan penyembunyian";
+"From top" = "Dari atas";
+"From bottom" = "Dari bawah";
+"From left" = "Dari kiri";
+"From right" = "Dari kanan";
+"Slide" = "Luncur";
+"Glide" = "Luncur lembut";
+"Fade" = "Pudar";
+"Fold" = "Lipatan";
+"Power Down" = "Skrin padam";
+"Choose from five drop-down terminal animations and adjust their speed." = "Pilih daripada lima animasi terminal juntai bawah dan laraskan kelajuannya.";
+"The drop-down terminal remembers its size and position on each display until you close it." = "Terminal juntai bawah mengingati saiz dan kedudukannya pada setiap paparan sehingga anda menutupnya.";
+"Notification thumbnails stay inside banners that show only a title." = "Imej kecil pemberitahuan kekal di dalam sepanduk yang hanya menunjukkan tajuk.";
