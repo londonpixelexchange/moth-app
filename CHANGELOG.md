@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.39.0
+
+### Added
+
+- Programs can show progress, errors and requests for input in pane labels and titles (OSC 7501).
+- Programs can query visibility and receive updates when the terminal is hidden or shown (DEC 2033).
+- Paste events and clipboard transfers support multiple data formats (OSC 5522).
+- Programs can receive dropped text, images and file URLs and offer preloaded data for copying (OSC 72).
+
 ## 0.38.1
 
 ### Fixed

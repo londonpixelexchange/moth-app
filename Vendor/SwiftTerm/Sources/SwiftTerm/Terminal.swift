@@ -423,6 +423,24 @@ open class Terminal {
     
     // You can ignore most of the defaults set here, the function
     // reset() will do that again
+    public var supportsPasteEvents = false
+    public private(set) var pasteEvents = false
+    public var pasteEventsDisabled: (() -> Void)?
+    public var hostReset: (() -> Void)?
+    public var promptStarted: (() -> Void)?
+    private var reportsVisibility = false
+    private var potentiallyVisible = true
+
+    public func updateVisibility(_ visible: Bool) {
+        guard potentiallyVisible != visible else { return }
+        potentiallyVisible = visible
+        if reportsVisibility { reportVisibility() }
+    }
+
+    private func reportVisibility() {
+        sendResponse(cc.CSI, "?999;\(potentiallyVisible ? 1 : 2)n")
+    }
+
     var sendFocus: Bool = false
     var cursorHidden : Bool = false
     
@@ -3801,6 +3819,10 @@ open class Terminal {
                 res = mouseMode == .buttonEventTracking ? modeSet : modeReset
             case 1003:
                 res = mouseMode == .anyEvent ? modeSet : modeReset
+            case 2033:
+                res = reportsVisibility ? modeSet : modeReset
+            case 5522 where supportsPasteEvents:
+                res = pasteEvents ? modeSet : modeReset
             case 1004:
                 res = sendFocus ? modeSet : modeReset
             case 1005:
@@ -4031,6 +4053,8 @@ open class Terminal {
             // modern xterm doesnt seem to
             // respond to any of these except ?6, 6, and 5
             switch pars [0] {
+            case 998:
+                reportVisibility()
             case 6:
                 // cursor position
                 let y = buffer.y + 1 - (originMode ? buffer.scrollTop : 0)
@@ -4576,6 +4600,11 @@ open class Terminal {
                 mouseMode = .off
             case 1004: // send focusin/focusout events
                 sendFocus = false
+            case 2033:
+                reportsVisibility = false
+            case 5522 where supportsPasteEvents:
+                pasteEvents = false
+                pasteEventsDisabled?()
             case 1005: // utf8 ext mode mouse
                 mouseProtocol = .x10
                 mouseMode = .off
@@ -4816,6 +4845,11 @@ open class Terminal {
                    // focusin: ^[[I
                    // focusout: ^[[O
                 sendFocus = true
+            case 2033:
+                reportsVisibility = true
+                reportVisibility()
+            case 5522 where supportsPasteEvents:
+                pasteEvents = true
             case 1005:
                 // utf8 ext mode mouse
                 mouseProtocol = .utf8
@@ -5582,6 +5616,9 @@ open class Terminal {
     public func resetToInitialState ()
     {
         normalKeyboard = KittyKeyboardState(); alternateKeyboard = KittyKeyboardState()
+        reportsVisibility = false
+        pasteEvents = false
+        hostReset?()
         semanticMarks.removeAll(); semanticRevision &+= 1
         shellState = .unknown; shellCommands.removeAll(); shellInputStart = nil
         endSynchronizedOutput ()

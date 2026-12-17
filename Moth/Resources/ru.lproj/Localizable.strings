@@ -50,7 +50,7 @@
 "All live panes in the current tab" = "Все работающие панели текущей вкладки";
 "Allow VT100 double-width and double-height lines" = "Разрешить строки двойной ширины и высоты VT100";
 "Allow terminal programs to send desktop notifications" = "Разрешить программам терминала отправлять уведомления на рабочий стол";
-"Allow terminal programs to write to the clipboard (OSC 52)" = "Разрешить программам терминала запись в буфер обмена (OSC 52)";
+"Allow terminal programs to write to the clipboard (OSC 52, OSC 5522)" = "Разрешить программам терминала запись в буфер обмена (OSC 52, OSC 5522)";
 "Allows terminal programs to enlarge individual lines. Turning this off returns existing double-size lines to normal and ignores new size requests. Applies to all profiles without restarting their shells." = "Программы терминала могут увеличивать отдельные строки. При выключении строки двойного размера вернутся к обычному размеру, а новые запросы на изменение размера будут игнорироваться. Действует для всех профилей без перезапуска оболочек.";
 "Always repeat held keys in Moth" = "Всегда повторять нажатия удерживаемых клавиш в Moth";
 "An available update waits for an update operation already in progress, and a manual check supersedes a pending launch result." = "Доступное обновление ожидает завершения текущего обновления. Ручная проверка имеет приоритет над ожидающим результатом проверки при запуске.";
@@ -1219,3 +1219,7 @@
 "The drop-down terminal remembers its size and position on each display until you close it." = "Выпадающий терминал запоминает свой размер и положение на каждом дисплее, пока вы его не закроете.";
 "Notification thumbnails stay inside banners that show only a title." = "Миниатюры уведомлений остаются внутри баннеров, в которых отображается только заголовок.";
 "Corrected translations in Settings and release notes." = "Исправлены переводы в настройках и примечаниях к выпуску.";
+"Program status (OSC 7501), visibility reports (DEC 2033), multi-format clipboard support (OSC 5522) and drag-and-drop copying (OSC 72)." = "Состояние программы (OSC 7501) · отчёты о видимости (DEC 2033) · буфер обмена с поддержкой нескольких форматов (OSC 5522) · копирование перетаскиванием (OSC 72)";
+"Permission required" = "Требуется разрешение";
+"Question" = "Вопрос";
+"Authentication required" = "Требуется аутентификация";

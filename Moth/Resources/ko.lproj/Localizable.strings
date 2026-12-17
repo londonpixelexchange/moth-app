@@ -50,7 +50,7 @@
 "All live panes in the current tab" = "현재 탭에서 실행 중인 모든 패널";
 "Allow VT100 double-width and double-height lines" = "VT100 두 배 너비 및 두 배 높이 행 허용";
 "Allow terminal programs to send desktop notifications" = "터미널 프로그램의 데스크탑 알림 전송 허용";
-"Allow terminal programs to write to the clipboard (OSC 52)" = "터미널 프로그램의 클립보드 쓰기 허용(OSC 52)";
+"Allow terminal programs to write to the clipboard (OSC 52, OSC 5522)" = "터미널 프로그램의 클립보드 쓰기 허용(OSC 52, OSC 5522)";
 "Allows terminal programs to enlarge individual lines. Turning this off returns existing double-size lines to normal and ignores new size requests. Applies to all profiles without restarting their shells." = "터미널 프로그램이 개별 행을 확대할 수 있습니다. 이 옵션을 끄면 기존의 두 배 크기 행이 일반 크기로 돌아가며 이후의 크기 변경 요청은 무시됩니다. 셸을 재시작하지 않아도 모든 프로파일에 적용됩니다.";
 "Always repeat held keys in Moth" = "Moth에서 키를 길게 누르면 항상 반복 입력";
 "An available update waits for an update operation already in progress, and a manual check supersedes a pending launch result." = "사용 가능한 업데이트가 있어도 이미 진행 중인 업데이트 작업이 끝날 때까지 대기합니다. 수동으로 확인하면 실행 시점의 대기 중인 확인 결과보다 수동 확인 결과가 우선합니다.";
@@ -1219,3 +1219,7 @@
 "The drop-down terminal remembers its size and position on each display until you close it." = "드롭다운 터미널을 닫을 때까지 각 디스플레이에서의 크기와 위치가 기억됩니다.";
 "Notification thumbnails stay inside banners that show only a title." = "제목만 표시하는 배너에서 알림 썸네일이 배너 안에 유지됩니다.";
 "Corrected translations in Settings and release notes." = "설정 및 릴리스 노트의 번역을 수정했습니다.";
+"Program status (OSC 7501), visibility reports (DEC 2033), multi-format clipboard support (OSC 5522) and drag-and-drop copying (OSC 72)." = "프로그램 상태 (OSC 7501) · 표시 여부 보고 (DEC 2033) · 여러 형식을 지원하는 클립보드 (OSC 5522) · 드래그 앤 드롭으로 복사 (OSC 72)";
+"Permission required" = "권한 필요";
+"Question" = "질문";
+"Authentication required" = "인증 필요";

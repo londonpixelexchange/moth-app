@@ -50,7 +50,7 @@
 "All live panes in the current tab" = "Wszystkie działające panele na bieżącej karcie";
 "Allow VT100 double-width and double-height lines" = "Zezwalaj na wiersze VT100 o podwójnej szerokości i podwójnej wysokości";
 "Allow terminal programs to send desktop notifications" = "Zezwalaj programom w terminalu na wysyłanie powiadomień na biurku";
-"Allow terminal programs to write to the clipboard (OSC 52)" = "Zezwalaj programom w terminalu na zapisywanie w schowku (OSC 52)";
+"Allow terminal programs to write to the clipboard (OSC 52, OSC 5522)" = "Zezwalaj programom w terminalu na zapisywanie w schowku (OSC 52, OSC 5522)";
 "Allows terminal programs to enlarge individual lines. Turning this off returns existing double-size lines to normal and ignores new size requests. Applies to all profiles without restarting their shells." = "Pozwala programom w terminalu powiększać poszczególne wiersze. Po wyłączeniu tej opcji wiersze o podwójnym rozmiarze wracają do zwykłego rozmiaru, a nowe żądania zmiany rozmiaru są ignorowane. Zmiana dotyczy wszystkich profili i nie wymaga ponownego uruchamiania powłok.";
 "Always repeat held keys in Moth" = "Zawsze powtarzaj przytrzymane klawisze w Moth";
 "An available update waits for an update operation already in progress, and a manual check supersedes a pending launch result." = "Dostępne uaktualnienie czeka na zakończenie trwającej operacji uaktualniania. Ręczne sprawdzenie zastępuje oczekujący wynik sprawdzania przy uruchomieniu.";
@@ -1219,3 +1219,7 @@
 "The drop-down terminal remembers its size and position on each display until you close it." = "Wysuwany terminal zapamiętuje swój rozmiar i położenie na każdym ekranie, dopóki go nie zamkniesz.";
 "Notification thumbnails stay inside banners that show only a title." = "Miniaturki powiadomień pozostają wewnątrz banerów, które wyświetlają tylko tytuł.";
 "Corrected translations in Settings and release notes." = "Poprawiono tłumaczenia w ustawieniach i informacjach o wydaniu.";
+"Program status (OSC 7501), visibility reports (DEC 2033), multi-format clipboard support (OSC 5522) and drag-and-drop copying (OSC 72)." = "Stan programu (OSC 7501) · raporty widoczności (DEC 2033) · schowek obsługujący wiele formatów (OSC 5522) · kopiowanie przez przeciąganie i upuszczanie (OSC 72)";
+"Permission required" = "Wymagane uprawnienie";
+"Question" = "Pytanie";
+"Authentication required" = "Wymagane uwierzytelnienie";

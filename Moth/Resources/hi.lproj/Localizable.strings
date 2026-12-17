@@ -50,7 +50,7 @@
 "All live panes in the current tab" = "वर्तमान टैब के सभी चालू पैन";
 "Allow VT100 double-width and double-height lines" = "VT100 की दोगुनी चौड़ाई और दोगुनी ऊँचाई वाली पंक्तियों की अनुमति दें";
 "Allow terminal programs to send desktop notifications" = "टर्मिनल प्रोग्राम को डेस्कटॉप सूचनाएँ भेजने की अनुमति दें";
-"Allow terminal programs to write to the clipboard (OSC 52)" = "टर्मिनल प्रोग्राम को क्लिपबोर्ड पर लिखने की अनुमति दें (OSC 52)";
+"Allow terminal programs to write to the clipboard (OSC 52, OSC 5522)" = "टर्मिनल प्रोग्राम को क्लिपबोर्ड पर लिखने की अनुमति दें (OSC 52, OSC 5522)";
 "Allows terminal programs to enlarge individual lines. Turning this off returns existing double-size lines to normal and ignores new size requests. Applies to all profiles without restarting their shells." = "टर्मिनल प्रोग्राम को अलग-अलग पंक्तियों का आकार बढ़ाने देता है। इसे बंद करने पर मौजूदा दोगुने आकार की पंक्तियाँ सामान्य हो जाती हैं और आकार बदलने के नए अनुरोध अनदेखे किए जाते हैं। यह सभी प्रोफ़ाइल पर उनके शेल रीस्टार्ट किए बिना लागू होता है।";
 "Always repeat held keys in Moth" = "Moth में दबाकर रखी गई कुंजियाँ हमेशा दोहराएँ";
 "An available update waits for an update operation already in progress, and a manual check supersedes a pending launch result." = "उपलब्ध अपडेट पहले से जारी अपडेट प्रक्रिया के पूरा होने की प्रतीक्षा करता है। मैनुअल जाँच का परिणाम लॉन्च के समय की जाँच के लंबित परिणाम की जगह लेता है।";
@@ -1219,3 +1219,7 @@
 "The drop-down terminal remembers its size and position on each display until you close it." = "ड्रॉप-डाउन टर्मिनल हर डिस्प्ले पर अपना आकार और स्थिति तब तक याद रखता है जब तक आप उसे बंद नहीं करते।";
 "Notification thumbnails stay inside banners that show only a title." = "सूचना थंबनेल उन बैनरों के अंदर ही रहते हैं जिनमें सिर्फ़ शीर्षक दिखता है।";
 "Corrected translations in Settings and release notes." = "सेटिंग्ज़ और रिलीज़ नोट्स में अनुवाद सुधारे गए।";
+"Program status (OSC 7501), visibility reports (DEC 2033), multi-format clipboard support (OSC 5522) and drag-and-drop copying (OSC 72)." = "प्रोग्राम की स्थिति (OSC 7501) · दृश्यता रिपोर्ट (DEC 2033) · कई फ़ॉर्मैट वाला क्लिपबोर्ड (OSC 5522) · ड्रैग और ड्रॉप करके कॉपी करना (OSC 72)";
+"Permission required" = "अनुमति आवश्यक है";
+"Question" = "प्रश्न";
+"Authentication required" = "प्रमाणीकरण आवश्यक है";

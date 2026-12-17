@@ -50,7 +50,7 @@
 "All live panes in the current tab" = "All live panes in the current tab";
 "Allow VT100 double-width and double-height lines" = "Allow VT100 double-width and double-height lines";
 "Allow terminal programs to send desktop notifications" = "Allow terminal programs to send desktop notifications";
-"Allow terminal programs to write to the clipboard (OSC 52)" = "Allow terminal programs to write to the clipboard (OSC 52)";
+"Allow terminal programs to write to the clipboard (OSC 52, OSC 5522)" = "Allow terminal programs to write to the clipboard (OSC 52, OSC 5522)";
 "Allows terminal programs to enlarge individual lines. Turning this off returns existing double-size lines to normal and ignores new size requests. Applies to all profiles without restarting their shells." = "Allows terminal programs to enlarge individual lines. Turning this off returns existing double-size lines to normal and ignores new size requests. Applies to all profiles without restarting their shells.";
 "Always repeat held keys in Moth" = "Always repeat held keys in Moth";
 "An available update waits for an update operation already in progress, and a manual check supersedes a pending launch result." = "An available update waits for an update operation already in progress, and a manual check supersedes a pending launch result.";
@@ -1219,3 +1219,7 @@
 "The drop-down terminal remembers its size and position on each display until you close it." = "The drop-down terminal remembers its size and position on each display until you close it.";
 "Notification thumbnails stay inside banners that show only a title." = "Notification thumbnails stay inside banners that show only a title.";
 "Corrected translations in Settings and release notes." = "Corrected translations in Settings and release notes.";
+"Program status (OSC 7501), visibility reports (DEC 2033), multi-format clipboard support (OSC 5522) and drag-and-drop copying (OSC 72)." = "Program status (OSC 7501), visibility reports (DEC 2033), multi-format clipboard support (OSC 5522) and drag-and-drop copying (OSC 72).";
+"Permission required" = "Permission required";
+"Question" = "Question";
+"Authentication required" = "Authentication required";

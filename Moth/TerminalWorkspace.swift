@@ -128,6 +128,7 @@ final class TerminalDragTextView: NSTextView {
 }
 
 class ShellView: LocalProcessTerminalView {
+    let protocols = TerminalProtocols()
     weak var inspector:ProtocolInspector?
     weak var hud: RenderHUD?
     var session: SessionConnection?
@@ -236,6 +237,7 @@ class ShellView: LocalProcessTerminalView {
     }
     override func paste(_ sender: Any) {
         guard !readOnly else { return }
+        if getTerminal().pasteEvents { protocols.paste(); return }
         // Route paste as text so every destination uses its own bracketed paste mode.
         let text = NSPasteboard.general.string(forType:.string) ?? ""
         userInputDepth += 1; forwardingInput = true
@@ -299,6 +301,7 @@ class ShellView: LocalProcessTerminalView {
     }
 
     override func mouseUp(with event: NSEvent) {
+        protocols.cancelOffer()
         defer { didForceLookup = false }
         if let pending = commandManual {
             commandManual = nil
@@ -370,6 +373,7 @@ class ShellView: LocalProcessTerminalView {
             let point = convert(event.locationInWindow,from:nil)
             if let target = definitionTarget(at:point),let reference = ManualReference(target.text.string) { commandManual = (reference,point); return }
         }
+        protocols.mouseDown(event)
         super.mouseDown(with:event)
     }
     override func mouseDragged(with event: NSEvent) {
@@ -378,6 +382,7 @@ class ShellView: LocalProcessTerminalView {
             if hypot(point.x-pending.point.x,point.y-pending.point.y) >= 4 { commandManualDragged = true }
             return
         }
+        protocols.mouseDragged(event)
         super.mouseDragged(with:event)
     }
     var keyboardSound = Configuration.KeyboardSound()
@@ -415,6 +420,7 @@ class ShellView: LocalProcessTerminalView {
     }
     override init(frame: CGRect) {
         super.init(frame: frame)
+        protocols.install(self)
         getTerminal().registerOscHandler(code:99) { [weak self] in self?.receiveNotice($0) }
         getTerminal().coalescesScreenUpdates = true
         // The inherited output scroll callback is empty in Moth.
@@ -428,6 +434,7 @@ class ShellView: LocalProcessTerminalView {
     }
     required init?(coder: NSCoder) {
         super.init(coder: coder)
+        protocols.install(self)
         getTerminal().registerOscHandler(code:99) { [weak self] in self?.receiveNotice($0) }
         getTerminal().coalescesScreenUpdates = true
         notifyScrollChanges = false
@@ -505,14 +512,20 @@ class ShellView: LocalProcessTerminalView {
     override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {
         if sender.draggingPasteboard.availableType(from:[.mothPane]) != nil { return (superview as? Pane)?.paneDragOperation(sender) ?? [] }
         if sender.draggingPasteboard.availableType(from:[.mothTab]) != nil { return (window?.windowController as? TerminalWindowController)?.tabDropOperation(sender.draggingPasteboard) ?? [] }
+        if protocols.acceptsDrops {
+            return protocols.hover(sender.draggingPasteboard,at:sender.draggingLocation,copy:sender.draggingSourceOperationMask.contains(.copy))
+        }
         return sender.draggingSourceOperationMask.contains(.copy) && Self.fileDropText(from: sender.draggingPasteboard) != nil ? .copy : []
     }
     override func draggingUpdated(_ sender: NSDraggingInfo) -> NSDragOperation { draggingEntered(sender) }
     override func prepareForDragOperation(_ sender: NSDraggingInfo) -> Bool { !draggingEntered(sender).isEmpty }
-    override func draggingExited(_ sender: NSDraggingInfo?) { (superview as? Pane)?.clearDropPreview() }
+    override func draggingExited(_ sender: NSDraggingInfo?) { protocols.exit(); (superview as? Pane)?.clearDropPreview() }
     override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
         if sender.draggingPasteboard.availableType(from:[.mothPane]) != nil { return (superview as? Pane)?.acceptPaneDrop(sender) ?? false }
         if sender.draggingPasteboard.availableType(from:[.mothTab]) != nil { return (window?.windowController as? TerminalWindowController)?.acceptTabDrop(sender.draggingPasteboard) ?? false }
+        if protocols.acceptsDrops {
+            return sender.draggingSourceOperationMask.contains(.copy) && protocols.drop(sender.draggingPasteboard,at:sender.draggingLocation)
+        }
         return insertFileDrop(from:sender.draggingPasteboard)
     }
 
@@ -539,7 +552,7 @@ class ShellView: LocalProcessTerminalView {
         menu.addItem(.separator())
         add(localized("Copy Last Command Output"),#selector(copyLastCommandOutput(_:)),enabled:getTerminal().lastCommandOutput() != nil)
         add(localized("Copy"),#selector(copy(_:)),enabled:!(getSelection() ?? "").isEmpty)
-        add(localized("Paste"),#selector(paste(_:)),enabled:!readOnly && NSPasteboard.general.string(forType:.string) != nil)
+        add(localized("Paste"),#selector(paste(_:)),enabled:!readOnly && (getTerminal().pasteEvents || NSPasteboard.general.string(forType:.string) != nil))
         add(localized("Select All"),#selector(selectAll(_:))); menu.addItem(.separator())
         let owner = contextOwner
         add(localized("Split Pane Right"),#selector(contextSplitRight),enabled:owner.map { $0.1.panes.count < Workspace.maximumPanes && $0.2.bounds.width >= 420 } ?? false)
@@ -656,6 +669,10 @@ final class Pane: NSView, LocalProcessTerminalViewDelegate {
     let dimensions = NSTextField(labelWithString: "")
     var changed: (() -> Void)?
     var title = "Shell"
+    var displayTitle: String {
+        guard let status = terminal.protocols.summary else { return title }
+        return status+" · "+title
+    }
     var ended = false
     var onFocus: (() -> Void)?
     var onBell: ((Pane, Bool) -> Void)?
@@ -996,7 +1013,7 @@ final class Pane: NSView, LocalProcessTerminalViewDelegate {
     override func mouseDown(with event: NSEvent) { window?.makeFirstResponder(terminal) }
 
     func showSplitControl(_ visible: Bool) { closeButton.isHidden = !visible; dragHandle.isHidden = !visible; updateTerminalPadding() }
-    func setActive(_ active: Bool) { label.textColor = active ? terminal.caretColor : .secondaryLabelColor; label.stringValue = "\(active ? "●" : "○")  \(title)" }
+    func setActive(_ active: Bool) { label.textColor = active ? terminal.caretColor : .secondaryLabelColor; label.stringValue = "\(active ? "●" : "○")  \(displayTitle)" }
     func sizeChanged(source: LocalProcessTerminalView, newCols: Int, newRows: Int) { dimensions.stringValue = "\(newCols) × \(newRows)"; if !terminal.replayingSession { changed?() } }
     func setTerminalTitle(source: LocalProcessTerminalView, title: String) {
         // Late OSC title messages must not replace a retained session’s exit status.
@@ -1013,13 +1030,14 @@ final class Pane: NSView, LocalProcessTerminalViewDelegate {
         guard Thread.isMainThread else { DispatchQueue.main.async { [weak self] in self?.processTerminated(source:source,exitCode:exitCode) }; return }
         guard !ended else { return }
         ended = true
+        terminal.protocols.reset(prompt:true)
         title = exitCode.map { localized("Exited · {0}", values: [String($0)]) } ?? localized("Exited · Unknown status")
         changed?()
         // Defer removal until the PTY delegate has finished updating its state.
         DispatchQueue.main.async { [weak self] in guard let self,!self.stopping else { return }; self.onExit?() }
     }
     override func menu(for event: NSEvent) -> NSMenu? { terminal.menu(for:event) }
-    override func draggingExited(_ sender: NSDraggingInfo?) { clearDropPreview() }
+    override func draggingExited(_ sender: NSDraggingInfo?) { terminal.protocols.exit(); clearDropPreview() }
     override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation { terminal.draggingEntered(sender) }
     override func draggingUpdated(_ sender: NSDraggingInfo) -> NSDragOperation { terminal.draggingUpdated(sender) }
     override func prepareForDragOperation(_ sender: NSDraggingInfo) -> Bool { terminal.prepareForDragOperation(sender) }
@@ -1086,7 +1104,7 @@ final class Workspace {
         if let maximizedLayout { return leaves(maximizedLayout) }
         return root.subviews.flatMap(leaves)
     }
-    var title: String { active?.title ?? "Shell" }
+    var title: String { active?.displayTitle ?? "Shell" }
     init(config: Configuration, startProcesses: Bool = true, saved: SavedTab? = nil, inheritedDirectory: String? = nil, adopting: Pane? = nil) {
         self.startProcesses = startProcesses
         if let adopting { panes.append(adopting); bind(adopting); mount(adopting,in:root); active = adopting }

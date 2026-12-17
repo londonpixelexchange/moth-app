@@ -50,7 +50,7 @@
 "All live panes in the current tab" = "Az aktuális lap összes futó panelje";
 "Allow VT100 double-width and double-height lines" = "Dupla szélességű és dupla magasságú VT100-sorok engedélyezése";
 "Allow terminal programs to send desktop notifications" = "A terminálban futó programok küldhessenek asztali értesítéseket";
-"Allow terminal programs to write to the clipboard (OSC 52)" = "A terminálban futó programok írhassanak a vágólapra (OSC 52)";
+"Allow terminal programs to write to the clipboard (OSC 52, OSC 5522)" = "A terminálban futó programok írhassanak a vágólapra (OSC 52, OSC 5522)";
 "Allows terminal programs to enlarge individual lines. Turning this off returns existing double-size lines to normal and ignores new size requests. Applies to all profiles without restarting their shells." = "Engedélyezi a terminálban futó programoknak az egyes sorok nagyítását. Kikapcsoláskor a dupla méretű sorok visszaállnak normál méretre, és a terminál figyelmen kívül hagyja az új méretkéréseket. Minden profilra érvényes a parancsértelmezők újraindítása nélkül.";
 "Always repeat held keys in Moth" = "Lenyomva tartott billentyűk ismétlése mindig a Mothban";
 "An available update waits for an update operation already in progress, and a manual check supersedes a pending launch result." = "Az elérhető frissítés megvárja a folyamatban lévő frissítési művelet végét. A kézi ellenőrzés felülírja az indításkori ellenőrzés még függőben lévő eredményét.";
@@ -1219,3 +1219,7 @@
 "The drop-down terminal remembers its size and position on each display until you close it." = "A legördülő terminál minden kijelzőn megjegyzi a méretét és a pozícióját, amíg be nem zárja.";
 "Notification thumbnails stay inside banners that show only a title." = "Az értesítések miniatűrjei a csak címet megjelenítő szalagokon belül maradnak.";
 "Corrected translations in Settings and release notes." = "Javítottuk a fordításokat a Beállításokban és a kiadási megjegyzésekben.";
+"Program status (OSC 7501), visibility reports (DEC 2033), multi-format clipboard support (OSC 5522) and drag-and-drop copying (OSC 72)." = "Programállapot (OSC 7501) · láthatósági jelentések (DEC 2033) · többformátumú vágólap (OSC 5522) · másolás húzással (OSC 72)";
+"Permission required" = "Engedély szükséges";
+"Question" = "Kérdés";
+"Authentication required" = "Hitelesítés szükséges";

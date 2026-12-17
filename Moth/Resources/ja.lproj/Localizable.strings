@@ -50,7 +50,7 @@
 "All live panes in the current tab" = "現在のタブの実行中の全ペイン";
 "Allow VT100 double-width and double-height lines" = "VT100 の倍幅行と倍高行を許可";
 "Allow terminal programs to send desktop notifications" = "ターミナルプログラムからのデスクトップ通知を許可";
-"Allow terminal programs to write to the clipboard (OSC 52)" = "ターミナルプログラムによるクリップボードへの書き込みを許可（OSC 52）";
+"Allow terminal programs to write to the clipboard (OSC 52, OSC 5522)" = "ターミナルプログラムによるクリップボードへの書き込みを許可（OSC 52, OSC 5522）";
 "Allows terminal programs to enlarge individual lines. Turning this off returns existing double-size lines to normal and ignores new size requests. Applies to all profiles without restarting their shells." = "ターミナルプログラムが個々の行を拡大できるようにします。オフにすると倍サイズの行は通常に戻り、新しいサイズ変更要求は無視されます。シェルを再起動せずに全プロファイルに適用されます。";
 "Always repeat held keys in Moth" = "Moth でキー長押し時に常にリピートする";
 "An available update waits for an update operation already in progress, and a manual check supersedes a pending launch result." = "利用可能な更新は進行中の更新処理が終わるまで待機します。手動の確認は保留中の起動時の確認結果より優先されます。";
@@ -1219,3 +1219,7 @@
 "The drop-down terminal remembers its size and position on each display until you close it." = "ドロップダウンターミナルは、閉じるまで各ディスプレイでのサイズと位置を記憶します。";
 "Notification thumbnails stay inside banners that show only a title." = "タイトルのみを表示するバナーで、通知のサムネールがバナー内に収まります。";
 "Corrected translations in Settings and release notes." = "設定とリリースノートの翻訳を修正しました。";
+"Program status (OSC 7501), visibility reports (DEC 2033), multi-format clipboard support (OSC 5522) and drag-and-drop copying (OSC 72)." = "プログラムの状態 (OSC 7501) · 表示状態の通知 (DEC 2033) · 複数形式に対応したクリップボード (OSC 5522) · ドラッグ＆ドロップによるコピー (OSC 72)";
+"Permission required" = "許可が必要です";
+"Question" = "質問";
+"Authentication required" = "認証が必要です";

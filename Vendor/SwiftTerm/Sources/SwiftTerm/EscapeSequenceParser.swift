@@ -364,6 +364,7 @@ public class EscapeSequenceParser {
     
     // buffers over several calls
     var _osc: cstring
+    private var oscLimit = Int.max
     var _apc: cstring
     var _pars: [Int]
     // Empty for the common semicolon-only form. After the first colon this
@@ -1176,6 +1177,7 @@ public class EscapeSequenceParser {
                     apc = []
                 } else {
                     osc = []
+                    oscLimit = Int.max
                 }
             case .oscPut:
                 var j = i
@@ -1190,7 +1192,22 @@ public class EscapeSequenceParser {
                             // Keep a large enough prefix to return the size error.
                             if apc.count < 65536 || !apc.starts(with:[0x32,0x35,0x61,0x31,0x3b]) { apc.append(c) }
                         } else {
-                            osc.append (c)
+                            // Retain one excess byte so the handler rejects the
+                            // entire packet even when ST arrives in a later feed.
+                            if osc.count < oscLimit {
+                                if osc.count == 32 && !osc.contains(59) {
+                                    // Discard an overlong selector through the terminator.
+                                    oscLimit = 0
+                                    osc = []
+                                } else if c == 59 && osc.count < 32 && !osc.contains(59) {
+                                    switch Self.parseInt(osc[...]) {
+                                    case 72, 5522: oscLimit = osc.count + 2 + 16384
+                                    case 7501: oscLimit = osc.count + 2 + 4096
+                                    default: break
+                                    }
+                                }
+                                if oscLimit != 0 { osc.append(c) }
+                            }
                         }
                     }
                     j += 1

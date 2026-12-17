@@ -50,7 +50,7 @@
 "All live panes in the current tab" = "Tất cả các khung đang chạy trong tab hiện tại";
 "Allow VT100 double-width and double-height lines" = "Cho phép các dòng VT100 có chiều rộng hoặc chiều cao gấp đôi";
 "Allow terminal programs to send desktop notifications" = "Cho phép các chương trình terminal gửi thông báo trên màn hình nền";
-"Allow terminal programs to write to the clipboard (OSC 52)" = "Cho phép các chương trình terminal ghi vào bảng nhớ tạm (OSC 52)";
+"Allow terminal programs to write to the clipboard (OSC 52, OSC 5522)" = "Cho phép các chương trình terminal ghi vào bảng nhớ tạm (OSC 52, OSC 5522)";
 "Allows terminal programs to enlarge individual lines. Turning this off returns existing double-size lines to normal and ignores new size requests. Applies to all profiles without restarting their shells." = "Cho phép các chương trình terminal phóng to từng dòng. Khi bạn tắt tùy chọn này, các dòng có kích cỡ gấp đôi sẽ trở về bình thường và các yêu cầu đổi kích cỡ mới sẽ bị bỏ qua. Áp dụng cho mọi hồ sơ mà không cần khởi động lại shell.";
 "Always repeat held keys in Moth" = "Luôn lặp lại phím được nhấn giữ trong Moth";
 "An available update waits for an update operation already in progress, and a manual check supersedes a pending launch result." = "Bản cập nhật có sẵn sẽ chờ thao tác cập nhật đang diễn ra hoàn tất. Việc kiểm tra thủ công sẽ thay thế kết quả kiểm tra lúc khởi chạy đang chờ xử lý.";
@@ -1219,3 +1219,7 @@
 "The drop-down terminal remembers its size and position on each display until you close it." = "Terminal thả xuống ghi nhớ kích thước và vị trí trên từng màn hình cho đến khi bạn đóng nó.";
 "Notification thumbnails stay inside banners that show only a title." = "Hình thu nhỏ của thông báo nằm gọn trong biểu ngữ chỉ hiển thị tiêu đề.";
 "Corrected translations in Settings and release notes." = "Đã sửa bản dịch trong phần Cài đặt và ghi chú phát hành.";
+"Program status (OSC 7501), visibility reports (DEC 2033), multi-format clipboard support (OSC 5522) and drag-and-drop copying (OSC 72)." = "Trạng thái chương trình (OSC 7501) · báo cáo khả năng hiển thị (DEC 2033) · bảng nhớ tạm đa định dạng (OSC 5522) · sao chép bằng cách kéo và thả (OSC 72)";
+"Permission required" = "Cần cấp quyền";
+"Question" = "Câu hỏi";
+"Authentication required" = "Cần xác thực";

@@ -50,7 +50,7 @@
 "All live panes in the current tab" = "Alla aktiva rutor på den aktuella fliken";
 "Allow VT100 double-width and double-height lines" = "Tillåt VT100-rader med dubbel bredd och dubbel höjd";
 "Allow terminal programs to send desktop notifications" = "Tillåt att terminalprogram skickar skrivbordsnotiser";
-"Allow terminal programs to write to the clipboard (OSC 52)" = "Tillåt att terminalprogram skriver till urklipp (OSC 52)";
+"Allow terminal programs to write to the clipboard (OSC 52, OSC 5522)" = "Tillåt att terminalprogram skriver till urklipp (OSC 52, OSC 5522)";
 "Allows terminal programs to enlarge individual lines. Turning this off returns existing double-size lines to normal and ignores new size requests. Applies to all profiles without restarting their shells." = "Tillåter terminalprogram att förstora enskilda rader. Om du stänger av funktionen återgår rader i dubbel storlek till normal storlek och nya storleksbegäranden ignoreras. Gäller alla profiler utan att deras skal startas om.";
 "Always repeat held keys in Moth" = "Upprepa alltid tangenter som hålls ned i Moth";
 "An available update waits for an update operation already in progress, and a manual check supersedes a pending launch result." = "En tillgänglig uppdatering väntar på en pågående uppdatering. En manuell sökning ersätter ett väntande resultat från starten.";
@@ -1219,3 +1219,7 @@
 "The drop-down terminal remembers its size and position on each display until you close it." = "Den nedfällbara terminalen kommer ihåg sin storlek och position på varje skärm tills du stänger den.";
 "Notification thumbnails stay inside banners that show only a title." = "Miniatyrer i notiser stannar inuti banderoller som bara visar en rubrik.";
 "Corrected translations in Settings and release notes." = "Korrigerade översättningar i Inställningar och versionsinformationen.";
+"Program status (OSC 7501), visibility reports (DEC 2033), multi-format clipboard support (OSC 5522) and drag-and-drop copying (OSC 72)." = "Programstatus (OSC 7501) · synlighetsrapporter (DEC 2033) · urklipp med stöd för flera format (OSC 5522) · kopiering med dra och släpp (OSC 72)";
+"Permission required" = "Behörighet krävs";
+"Question" = "Fråga";
+"Authentication required" = "Autentisering krävs";

@@ -50,7 +50,7 @@
 "All live panes in the current tab" = "Alle actieve panelen op het huidige tabblad";
 "Allow VT100 double-width and double-height lines" = "Sta regels van dubbele breedte en dubbele hoogte toe in VT100";
 "Allow terminal programs to send desktop notifications" = "Sta toe dat terminalprogramma’s meldingen op het bureaublad tonen";
-"Allow terminal programs to write to the clipboard (OSC 52)" = "Sta toe dat terminalprogramma’s naar het klembord schrijven (OSC 52)";
+"Allow terminal programs to write to the clipboard (OSC 52, OSC 5522)" = "Sta toe dat terminalprogramma’s naar het klembord schrijven (OSC 52, OSC 5522)";
 "Allows terminal programs to enlarge individual lines. Turning this off returns existing double-size lines to normal and ignores new size requests. Applies to all profiles without restarting their shells." = "Hiermee kunnen terminalprogramma’s afzonderlijke regels vergroten. Als je dit uitschakelt, krijgen bestaande regels van dubbele grootte weer hun normale afmetingen en worden nieuwe verzoeken om de grootte te wijzigen genegeerd. Dit geldt voor alle profielen zonder dat de shells opnieuw hoeven te worden gestart.";
 "Always repeat held keys in Moth" = "Herhaal ingedrukte toetsen altijd in Moth";
 "An available update waits for an update operation already in progress, and a manual check supersedes a pending launch result." = "Een beschikbare update wacht tot een lopende updatebewerking is voltooid. Een handmatige controle krijgt voorrang op een nog te verwerken resultaat van de controle bij het starten.";
@@ -1219,3 +1219,7 @@
 "The drop-down terminal remembers its size and position on each display until you close it." = "De uitklapbare terminal onthoudt zijn grootte en positie op elk beeldscherm totdat je hem sluit.";
 "Notification thumbnails stay inside banners that show only a title." = "Miniaturen van meldingen blijven binnen stroken die alleen een titel weergeven.";
 "Corrected translations in Settings and release notes." = "Vertalingen in de instellingen en de versienotities zijn gecorrigeerd.";
+"Program status (OSC 7501), visibility reports (DEC 2033), multi-format clipboard support (OSC 5522) and drag-and-drop copying (OSC 72)." = "Programmastatus (OSC 7501) · zichtbaarheidsmeldingen (DEC 2033) · klembord voor meerdere indelingen (OSC 5522) · kopiëren via slepen en neerzetten (OSC 72)";
+"Permission required" = "Toestemming vereist";
+"Question" = "Vraag";
+"Authentication required" = "Authenticatie vereist";

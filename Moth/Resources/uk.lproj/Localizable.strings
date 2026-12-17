@@ -50,7 +50,7 @@
 "All live panes in the current tab" = "Усі активні панелі поточної вкладки";
 "Allow VT100 double-width and double-height lines" = "Дозволити рядки подвійної ширини й висоти VT100";
 "Allow terminal programs to send desktop notifications" = "Дозволити програмам термінала надсилати сповіщення на робочий стіл";
-"Allow terminal programs to write to the clipboard (OSC 52)" = "Дозволити програмам термінала запис у буфер обміну (OSC 52)";
+"Allow terminal programs to write to the clipboard (OSC 52, OSC 5522)" = "Дозволити програмам термінала запис у буфер обміну (OSC 52, OSC 5522)";
 "Allows terminal programs to enlarge individual lines. Turning this off returns existing double-size lines to normal and ignores new size requests. Applies to all profiles without restarting their shells." = "Програми термінала можуть збільшувати окремі рядки. Після вимкнення рядки подвійного розміру повернуться до звичайного розміру, а нові запити на зміну розміру ігноруватимуться. Діє для всіх профілів без перезапуску оболонок.";
 "Always repeat held keys in Moth" = "Завжди повторювати натискання утримуваних клавіш у Moth";
 "An available update waits for an update operation already in progress, and a manual check supersedes a pending launch result." = "Доступне оновлення чекає завершення поточного оновлення. Ручна перевірка має пріоритет над очікуваним результатом перевірки під час запуску.";
@@ -1219,3 +1219,7 @@
 "The drop-down terminal remembers its size and position on each display until you close it." = "Спадний термінал запам’ятовує свій розмір і положення на кожному дисплеї, доки ви його не закриєте.";
 "Notification thumbnails stay inside banners that show only a title." = "Мініатюри сповіщень залишаються всередині банерів, у яких відображається лише заголовок.";
 "Corrected translations in Settings and release notes." = "Виправлено переклади в параметрах і примітках до випуску.";
+"Program status (OSC 7501), visibility reports (DEC 2033), multi-format clipboard support (OSC 5522) and drag-and-drop copying (OSC 72)." = "Стан програми (OSC 7501) · звіти про видимість (DEC 2033) · буфер обміну з підтримкою кількох форматів (OSC 5522) · копіювання перетягуванням (OSC 72)";
+"Permission required" = "Потрібен дозвіл";
+"Question" = "Запитання";
+"Authentication required" = "Потрібна автентифікація";

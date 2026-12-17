@@ -50,7 +50,7 @@
 "All live panes in the current tab" = "Tots els taulers amb una sessió en curs de la pestanya actual";
 "Allow VT100 double-width and double-height lines" = "Permet les línies VT100 d’amplada doble i d’alçada doble";
 "Allow terminal programs to send desktop notifications" = "Permet que els programes del terminal enviïn notificacions a l’escriptori";
-"Allow terminal programs to write to the clipboard (OSC 52)" = "Permet que els programes del terminal escriguin al porta-retalls (OSC 52)";
+"Allow terminal programs to write to the clipboard (OSC 52, OSC 5522)" = "Permet que els programes del terminal escriguin al porta-retalls (OSC 52, OSC 5522)";
 "Allows terminal programs to enlarge individual lines. Turning this off returns existing double-size lines to normal and ignores new size requests. Applies to all profiles without restarting their shells." = "Permet que els programes del terminal ampliïn línies individuals. Si desactives aquesta opció, les línies de mida doble existents recuperen la mida normal i s’ignoren les noves peticions de canvi de mida. S’aplica a tots els perfils sense reiniciar els intèrprets d’ordres.";
 "Always repeat held keys in Moth" = "Repeteix sempre les tecles mantingudes premudes al Moth";
 "An available update waits for an update operation already in progress, and a manual check supersedes a pending launch result." = "Si ja hi ha una actualització en curs, l’actualització disponible s’espera. Una comprovació manual substitueix el resultat pendent de la comprovació d’inici.";
@@ -1219,3 +1219,7 @@
 "The drop-down terminal remembers its size and position on each display until you close it." = "El terminal desplegable recorda la mida i la posició a cada pantalla fins que el tanquis.";
 "Notification thumbnails stay inside banners that show only a title." = "Les miniatures de les notificacions es mantenen dins dels bàners que només mostren un títol.";
 "Corrected translations in Settings and release notes." = "S’han corregit traduccions a la configuració i a les notes de la versió.";
+"Program status (OSC 7501), visibility reports (DEC 2033), multi-format clipboard support (OSC 5522) and drag-and-drop copying (OSC 72)." = "Estat del programa (OSC 7501) · informes de visibilitat (DEC 2033) · porta-retalls multiformat (OSC 5522) · arrossegar i deixar anar per copiar (OSC 72)";
+"Permission required" = "Cal permís";
+"Question" = "Pregunta";
+"Authentication required" = "Cal autenticació";

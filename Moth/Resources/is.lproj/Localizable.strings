@@ -50,7 +50,7 @@
 "All live panes in the current tab" = "Allir virkir reitir á núverandi flipa";
 "Allow VT100 double-width and double-height lines" = "Leyfa VT100-línur með tvöfaldri breidd og hæð";
 "Allow terminal programs to send desktop notifications" = "Leyfa útstöðvarforritum að senda tilkynningar á skjáborðið";
-"Allow terminal programs to write to the clipboard (OSC 52)" = "Leyfa útstöðvarforritum að skrifa á klippispjaldið (OSC 52)";
+"Allow terminal programs to write to the clipboard (OSC 52, OSC 5522)" = "Leyfa útstöðvarforritum að skrifa á klippispjaldið (OSC 52, OSC 5522)";
 "Allows terminal programs to enlarge individual lines. Turning this off returns existing double-size lines to normal and ignores new size requests. Applies to all profiles without restarting their shells." = "Leyfir útstöðvarforritum að stækka einstakar línur. Þegar slökkt er fara tvöfaldar línur í venjulega stærð og nýjar stærðarbeiðnir eru hunsaðar. Gildir um öll snið án þess að endurræsa skeljar.";
 "Always repeat held keys in Moth" = "Endurtaka alltaf áslátt í Moth þegar lykli er haldið niðri";
 "An available update waits for an update operation already in progress, and a manual check supersedes a pending launch result." = "Tiltæk uppfærsla bíður eftir uppfærslu sem er í gangi. Handvirk leit tekur fram yfir niðurstöðu ræsingarleitar sem enn er í bið.";
@@ -1219,3 +1219,7 @@
 "The drop-down terminal remembers its size and position on each display until you close it." = "Fellanlegi skjáhermirinn man stærð sína og staðsetningu á hverjum skjá þar til þú lokar honum.";
 "Notification thumbnails stay inside banners that show only a title." = "Smámyndir tilkynninga haldast innan borða sem sýna aðeins titil.";
 "Corrected translations in Settings and release notes." = "Þýðingar í stillingum og útgáfuupplýsingum voru leiðréttar.";
+"Program status (OSC 7501), visibility reports (DEC 2033), multi-format clipboard support (OSC 5522) and drag-and-drop copying (OSC 72)." = "Staða forrits (OSC 7501) · tilkynningar um sýnileika (DEC 2033) · klippispjald fyrir mörg snið (OSC 5522) · afritun með því að draga og sleppa (OSC 72)";
+"Permission required" = "Leyfi þarf";
+"Question" = "Spurning";
+"Authentication required" = "Auðkenningar krafist";

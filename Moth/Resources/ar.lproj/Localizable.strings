@@ -50,7 +50,7 @@
 "All live panes in the current tab" = "كل الأجزاء قيد التشغيل في علامة التبويب الحالية";
 "Allow VT100 double-width and double-height lines" = "السماح بأسطر VT100 مضاعفة العرض والارتفاع";
 "Allow terminal programs to send desktop notifications" = "السماح لبرامج الوحدة الطرفية بإرسال إشعارات إلى سطح المكتب";
-"Allow terminal programs to write to the clipboard (OSC 52)" = "السماح لبرامج الوحدة الطرفية بالكتابة إلى الحافظة (OSC 52)";
+"Allow terminal programs to write to the clipboard (OSC 52, OSC 5522)" = "السماح لبرامج الوحدة الطرفية بالكتابة إلى الحافظة (OSC 52, OSC 5522)";
 "Allows terminal programs to enlarge individual lines. Turning this off returns existing double-size lines to normal and ignores new size requests. Applies to all profiles without restarting their shells." = "يسمح لبرامج الوحدة الطرفية بتكبير أسطر منفردة. عند إيقافه، تعود الأسطر المضاعفة الحالية إلى حجمها الطبيعي وتُتجاهل طلبات الحجم الجديدة. يسري على جميع ملفات التعريف دون إعادة تشغيل جلسات Shell الخاصة بها.";
 "Always repeat held keys in Moth" = "تكرار المفاتيح المضغوطة مطولًا دائمًا في Moth";
 "An available update waits for an update operation already in progress, and a manual check supersedes a pending launch result." = "ينتظر التحديث المتاح انتهاء أي عملية تحديث جارية، ويحل البحث اليدوي محل أي نتيجة معلّقة من البحث عند بدء التشغيل.";
@@ -1219,3 +1219,7 @@
 "The drop-down terminal remembers its size and position on each display until you close it." = "تتذكر الوحدة الطرفية المنسدلة حجمها وموضعها على كل شاشة عرض إلى أن تغلقها.";
 "Notification thumbnails stay inside banners that show only a title." = "تبقى الصور المصغرة للإشعارات داخل اللافتات التي تعرض عنوانًا فقط.";
 "Corrected translations in Settings and release notes." = "صُحّحت ترجمات في الإعدادات وملاحظات الإصدار.";
+"Program status (OSC 7501), visibility reports (DEC 2033), multi-format clipboard support (OSC 5522) and drag-and-drop copying (OSC 72)." = "حالة البرنامج (OSC 7501) · تقارير الرؤية (DEC 2033) · حافظة متعددة التنسيقات (OSC 5522) · النسخ بالسحب والإفلات (OSC 72)";
+"Permission required" = "مطلوب إذن";
+"Question" = "سؤال";
+"Authentication required" = "المصادقة مطلوبة";

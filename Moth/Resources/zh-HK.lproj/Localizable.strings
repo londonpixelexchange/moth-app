@@ -50,7 +50,7 @@
 "All live panes in the current tab" = "目前標籤頁中所有執行中的窗格";
 "Allow VT100 double-width and double-height lines" = "允許使用 VT100 雙寬行和雙高行";
 "Allow terminal programs to send desktop notifications" = "允許終端機程式傳送桌面通知";
-"Allow terminal programs to write to the clipboard (OSC 52)" = "允許終端機程式寫入剪貼板（OSC 52）";
+"Allow terminal programs to write to the clipboard (OSC 52, OSC 5522)" = "允許終端機程式寫入剪貼板（OSC 52, OSC 5522）";
 "Allows terminal programs to enlarge individual lines. Turning this off returns existing double-size lines to normal and ignores new size requests. Applies to all profiles without restarting their shells." = "允許終端機程式放大單行。關閉此選項會將現有的雙倍大小行恢復為正常大小，並忽略新的大小調整請求。此設定適用於所有描述檔，無需重新啟動 Shell。";
 "Always repeat held keys in Moth" = "在 Moth 中永遠重複按住的鍵";
 "An available update waits for an update operation already in progress, and a manual check supersedes a pending launch result." = "可用更新會等待正在進行的更新操作完成，手動檢查會取代啟動時尚待處理的檢查結果。";
@@ -1219,3 +1219,7 @@
 "The drop-down terminal remembers its size and position on each display until you close it." = "下拉式終端機會記住其在每部顯示器上的大小和位置，直至你將其關閉。";
 "Notification thumbnails stay inside banners that show only a title." = "通知縮圖會保持在只顯示標題的橫額內。";
 "Corrected translations in Settings and release notes." = "已修正設定和版本說明中的翻譯。";
+"Program status (OSC 7501), visibility reports (DEC 2033), multi-format clipboard support (OSC 5522) and drag-and-drop copying (OSC 72)." = "程式狀態 (OSC 7501) · 可見性報告 (DEC 2033) · 多格式剪貼板 (OSC 5522) · 拖放複製 (OSC 72)";
+"Permission required" = "需要權限";
+"Question" = "問題";
+"Authentication required" = "需要認證";
