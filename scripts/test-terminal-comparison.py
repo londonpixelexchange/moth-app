@@ -23,6 +23,23 @@ worker=module('worker','terminal-comparison-worker.py')
 controller=module('controller','run-terminal-comparison.py')
 
 
+class CheckpointTests(unittest.TestCase):
+    def test_only_matching_completed_checkpoint_is_removed(self):
+        with tempfile.TemporaryDirectory() as folder:
+            out=Path(folder)
+            partial=out/'partial-results.json'
+            controller.save(partial,[1])
+            controller.finish_results(out,{'trials':[2]})
+            self.assertTrue(partial.exists())
+            with mock.patch.object(controller,'save',side_effect=OSError):
+                with self.assertRaises(OSError):
+                    controller.finish_results(out,{'trials':[1]})
+            self.assertTrue(partial.exists())
+            controller.finish_results(out,{'trials':[1]})
+            self.assertFalse(partial.exists())
+            self.assertEqual(json.loads((out/'results.json').read_text()),{'trials':[1]})
+
+
 class ResponseBarrierTests(unittest.TestCase):
     def setUp(self):
         self.master,self.slave=pty.openpty();tty.setraw(self.slave)
@@ -84,6 +101,57 @@ class TrialValidationTests(unittest.TestCase):
         for visibility in [{'failures':['covered'],'samples':[{}]},{'failures':[],'samples':[]}]:
             value=self.fixture();value['visibility']=visibility
             with self.assertRaises(ValueError):self.validate(value)
+
+class RepeatTests(unittest.TestCase):
+    def test_alternating_bursts_reset_and_wait_outside_timing(self):
+        data = {'grid_updates': b'grid', 'sparse_updates': b'row'}
+        result = {'payloads': {k: {'bytes': len(v), 'sha256': k} for k,v in data.items()}, 'stages': []}
+        events = []
+        def record(*args):
+            events.append(args[-1])
+        def reply(fd):
+            events.append('reply')
+            return '\x1b[3;7R'
+        ticks = iter(t for i in range(1, 21) for t in (0, i*1000000))
+        with mock.patch.object(worker, 'write_all', record), mock.patch.object(worker, 'barrier', reply), \
+                mock.patch.object(worker.time, 'sleep', record), mock.patch.object(worker.time, 'perf_counter_ns', lambda: next(ticks)):
+            worker.repeat_bursts(1, data, result, worker.Metrics,
+                                 [('repeated_grid_updates','grid_updates'), ('repeated_sparse_after_grid','sparse_updates')])
+        reset = b'\x1b[?1049l\x1b[0m\x1b[2J\x1b[H\x1b[?1049h\x1b[?25l'
+        self.assertEqual(events, [reset,'reply',.1,b'grid','reply',reset,'reply',.1,b'row','reply'] * 10)
+        grid, sparse = result['stages']
+        self.assertAlmostEqual(grid['seconds'], .010)
+        self.assertAlmostEqual(sparse['seconds'], .011)
+        for stage in result['stages']:
+            controller.validate_repeats(stage, result['payloads'])
+
+    def test_rejects_invalid_samples_and_aggregates(self):
+        name = 'repeated_grid_updates'
+        payload = {'bytes': 1048576, 'sha256': 'a'*64}
+        payloads = {name: dict(payload), 'grid_updates': payload}
+        stage = {'name': name, **payload, 'seconds': .5, 'mibPerSecond': 2,
+                 'sampleCount': 10, 'alternateScreen': True,
+                 'samples': [{'seconds': .5, 'response': '\x1b[3;7R'} for _ in range(10)]}
+        controller.validate_repeats(stage, payloads)
+        for changes in [{'seconds':0}, {'seconds':float('inf')}, {'seconds':float('nan')}, {'response':'wrong'}]:
+            bad = copy.deepcopy(stage)
+            bad['samples'][4].update(changes)
+            with self.subTest(changes=changes), self.assertRaises(ValueError):
+                controller.validate_repeats(bad, payloads)
+        for changes in [{'samples':stage['samples'][:-1]}, {'sampleCount':9}, {'seconds':1},
+                        {'mibPerSecond':3}, {'alternateScreen':False}]:
+            with self.subTest(changes=changes), self.assertRaises(ValueError):
+                controller.validate_repeats({**stage, **changes}, payloads)
+        payloads[name]['sha256'] = 'b'*64
+        with self.assertRaises(ValueError):
+            controller.validate_repeats(stage, payloads)
+
+    def test_protocol_two_requires_repeats(self):
+        trial = TrialValidationTests().fixture()
+        trial['protocolVersion'] = 2
+        with self.assertRaisesRegex(ValueError, 'Missing repeated'):
+            controller.validate_trial(trial, 'test', {'version':'1'}, 1)
+
 
 class RecoveryCleanupTests(unittest.TestCase):
     def test_stops_only_session_identified_by_owned_trial_record(self):

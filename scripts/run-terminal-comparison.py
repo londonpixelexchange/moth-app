@@ -310,6 +310,32 @@ def fresh_trial(adapter, app, folder, round_number, lines, capture):
             time.sleep(2)
 
 
+REPEATED_PAYLOADS = {
+    'repeated_sparse_updates': 'sparse_updates',
+    'repeated_grid_updates': 'grid_updates',
+    'repeated_sparse_after_grid': 'sparse_updates',
+}
+
+
+def validate_repeats(stage, payloads):
+    name = stage['name']
+    source = REPEATED_PAYLOADS[name]
+    if payloads[name] != payloads.get(source) or stage.get('alternateScreen') is not True:
+        raise ValueError('Repeated workload differs from original: ' + name)
+    samples = stage.get('samples', [])
+    if stage.get('sampleCount') != 10 or len(samples) != 10:
+        raise ValueError('Expected ten bursts: ' + name)
+    for sample in samples:
+        duration = sample.get('seconds')
+        if (sample.get('response') != '\x1b[3;7R' or type(duration) not in (int, float)
+                or not math.isfinite(duration) or duration <= 0):
+            raise ValueError('Invalid burst: ' + name)
+    median = statistics.median(sample['seconds'] for sample in samples)
+    if (stage.get('seconds') != median
+            or not math.isclose(stage['mibPerSecond'], stage['bytes'] / 1048576 / median)):
+        raise ValueError('Incorrect burst median or throughput: ' + name)
+
+
 def validate_trial(value, adapter, app_identity, round_number):
     if value.get('complete') is not True or value.get('error'):
         raise ValueError('Incomplete or failed cross-terminal trial')
@@ -318,6 +344,8 @@ def validate_trial(value, adapter, app_identity, round_number):
     if (value.get('cols'),value.get('rows'))!=(100,30):
         raise ValueError('Cross-terminal viewport differs')
     payloads=value['payloads'];stages=value['stages']
+    if value.get('protocolVersion') == 2 and not REPEATED_PAYLOADS.keys() <= payloads.keys():
+        raise ValueError('Missing repeated workload')
     expected=set(payloads)|{'idle_response','response_after_8k_output'}
     if len(stages)!=len(expected) or {s['name'] for s in stages}!=expected:
         raise ValueError('Missing or duplicate cross-terminal workload')
@@ -329,6 +357,8 @@ def validate_trial(value, adapter, app_identity, round_number):
             if stage['bytes']!=payloads[stage['name']]['bytes'] or stage['sha256']!=payloads[stage['name']]['sha256']:
                 raise ValueError('Incomplete or differing cross-terminal payload')
             if stage['response']!='\x1b[3;7R':raise ValueError('Invalid cursor-position acknowledgement')
+            if stage['name'] in REPEATED_PAYLOADS:
+                validate_repeats(stage, payloads)
         elif len(stage['samples'])!=100:raise ValueError('Incomplete response sample count')
     if value['visibility']['failures'] or not value['visibility']['samples']:
         raise ValueError('Invalid visibility/power observation')
@@ -351,6 +381,15 @@ def install_iterm_profile(out):
     return path,content
 
 
+def finish_results(out,report):
+    final=out/'results.json'
+    save(final,report)
+    checkpoint=out/'partial-results.json'
+    if checkpoint.is_file() and not checkpoint.is_symlink():
+        if json.loads(checkpoint.read_bytes())==json.loads(final.read_bytes())['trials']:
+            checkpoint.unlink()
+
+
 def main():
     parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--output',type=Path,required=True);parser.add_argument('--runs',type=int,default=5);parser.add_argument('--lines',type=int,default=65536);parser.add_argument('--moth-app',type=Path,default=ROOT/'Build/Moth.app');parser.add_argument('--baseline-app',type=Path);parser.add_argument('--apps',nargs='+',default=['moth-recovery']);parser.add_argument('--capture',action='store_true');parser.add_argument('--resume',action='store_true');parser.add_argument('--allow-dirty',action='store_true')
     args=parser.parse_args();out=args.output.resolve();out.mkdir(parents=True,exist_ok=True)
@@ -370,7 +409,7 @@ def main():
     # Build diagnostics from their current source; never silently reuse a stale helper.
     prepare_metrics()
     hardware=json.loads(run('/usr/sbin/system_profiler','SPHardwareDataType','-json'))['SPHardwareDataType'][0]
-    manifest={'protocolVersion':1,'scope':SCOPE,'apps':identities,'runs':args.runs,'lines':args.lines,'font':'Menlo Regular 14 pt','viewport':{'cols':100,'rows':30},'hardware':{k:hardware[k] for k in ('chip_type','machine_model','physical_memory','number_processors')},'osVersion':run('sw_vers','-productVersion'),'osBuild':run('sw_vers','-buildVersion'),'limitations':['DSR acknowledges stream processing, not GPU presentation or visual correctness of every output cell.',HISTORY_LIMITATION,'Main-process CPU/footprint exclude helpers, GPU processes and drawing after the parser barrier; diagnostic only.','App startup is excluded. Installed iTerm2/Terminal versions are compared with isolated official Ghostty/Alacritty releases.']}
+    manifest={'protocolVersion':2,'scope':SCOPE,'apps':identities,'runs':args.runs,'lines':args.lines,'font':'Menlo Regular 14 pt','viewport':{'cols':100,'rows':30},'hardware':{k:hardware[k] for k in ('chip_type','machine_model','physical_memory','number_processors')},'osVersion':run('sw_vers','-productVersion'),'osBuild':run('sw_vers','-buildVersion'),'limitations':['DSR acknowledges stream processing, not GPU presentation or visual correctness of every output cell.',HISTORY_LIMITATION,'Main-process CPU/footprint exclude helpers, GPU processes and drawing after the parser barrier; diagnostic only.','App startup is excluded. Installed iTerm2/Terminal versions are compared with isolated official Ghostty/Alacritty releases.']}
     manifest['harnessSHA256']={str(p.relative_to(ROOT)):hashlib.sha256(p.read_bytes()).hexdigest() for p in [Path(__file__).resolve(),WORKER,ROOT/'scripts/terminal-comparison-state.swift',METRICS]}
     manifest['cpuDiagnosticUnits']='seconds; proc_pid_rusage Mach ticks converted using mach_timebase_info (older reports omitted this conversion)'
     manifest.update(moth_manifest_fields(args.apps))
@@ -411,7 +450,7 @@ def main():
             metric='mibPerSecond' if 'mibPerSecond' in stages[0] else 'p50Milliseconds'
             values=[s[metric] for s in stages]
             rows.append({'app':name,'version':identities[name]['version'],'build':identities[name]['build'],'workload':workload,'metric':metric,'median':statistics.median(values),'min':min(values),'max':max(values),'runs':len(values)})
-    save(out/'results.json',{**manifest,'measuredAtUTC':datetime.datetime.now(datetime.timezone.utc).isoformat(),'trials':trials,'summary':rows})
+    finish_results(out,{**manifest,'measuredAtUTC':datetime.datetime.now(datetime.timezone.utc).isoformat(),'trials':trials,'summary':rows})
     with (out/'comparison.csv').open('w',newline='') as f:
         writer=csv.DictWriter(f,fieldnames=list(rows[0]));writer.writeheader();writer.writerows(rows)
     for row in rows:print(f"{row['app']} {row['workload']}: {row['median']:.3f} {row['metric']}")
