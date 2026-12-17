@@ -1218,3 +1218,4 @@
 "Choose from five drop-down terminal animations and adjust their speed." = "Valitse viidestä alasvetopäätteen animaatiosta ja säädä niiden nopeutta.";
 "The drop-down terminal remembers its size and position on each display until you close it." = "Alasvetopääte muistaa kokonsa ja sijaintinsa jokaisella näytöllä, kunnes suljet sen.";
 "Notification thumbnails stay inside banners that show only a title." = "Ilmoitusten pienoiskuvat pysyvät sellaisten bannereiden sisällä, joissa näkyy vain otsikko.";
+"Corrected translations in Settings and release notes." = "Korjattu käännöksiä asetuksissa ja julkaisutiedoissa.";

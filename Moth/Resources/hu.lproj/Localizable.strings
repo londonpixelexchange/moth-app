@@ -1218,3 +1218,4 @@
 "Choose from five drop-down terminal animations and adjust their speed." = "Válasszon a legördülő terminál öt animációja közül, és állítsa be a sebességüket.";
 "The drop-down terminal remembers its size and position on each display until you close it." = "A legördülő terminál minden kijelzőn megjegyzi a méretét és a pozícióját, amíg be nem zárja.";
 "Notification thumbnails stay inside banners that show only a title." = "Az értesítések miniatűrjei a csak címet megjelenítő szalagokon belül maradnak.";
+"Corrected translations in Settings and release notes." = "Javítottuk a fordításokat a Beállításokban és a kiadási megjegyzésekben.";

@@ -1218,3 +1218,4 @@
 "Choose from five drop-down terminal animations and adjust their speed." = "เลือกภาพเคลื่อนไหวของเทอร์มินัลแบบเลื่อนลงได้ห้าแบบ และปรับความเร็วได้";
 "The drop-down terminal remembers its size and position on each display until you close it." = "เทอร์มินัลแบบเลื่อนลงจะจดจำขนาดและตำแหน่งบนจอภาพแต่ละจอไว้จนกว่าคุณจะปิด";
 "Notification thumbnails stay inside banners that show only a title." = "ภาพย่อของการแจ้งเตือนจะอยู่ภายในแบนเนอร์ที่แสดงเฉพาะชื่อเรื่อง";
+"Corrected translations in Settings and release notes." = "แก้ไขคำแปลในการตั้งค่าและบันทึกประจำรุ่น";

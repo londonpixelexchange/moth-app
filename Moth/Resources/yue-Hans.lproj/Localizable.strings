@@ -1216,5 +1216,6 @@
 "Fold" = "折埋";
 "Power Down" = "熄屏";
 "Choose from five drop-down terminal animations and adjust their speed." = "从五款下拉终端机动画中选择，并调校动画速度。";
-"The drop-down terminal remembers its size and position on each display until you close it." = "下拉终端机会记住其在每部显示器上的大小和位置，直至你将其关闭。";
+"The drop-down terminal remembers its size and position on each display until you close it." = "下拉终端机会记住佢喺每部显示器上嘅大小同位置，直至你关闭佢为止。";
 "Notification thumbnails stay inside banners that show only a title." = "通知缩图会保持在只显示标题的横额内。";
+"Corrected translations in Settings and release notes." = "修正咗设定同版本说明入面嘅翻译。";

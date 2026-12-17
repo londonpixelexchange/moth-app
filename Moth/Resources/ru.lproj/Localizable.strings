@@ -1218,3 +1218,4 @@
 "Choose from five drop-down terminal animations and adjust their speed." = "Выберите одну из пяти анимаций выпадающего терминала и настройте скорость анимации.";
 "The drop-down terminal remembers its size and position on each display until you close it." = "Выпадающий терминал запоминает свой размер и положение на каждом дисплее, пока вы его не закроете.";
 "Notification thumbnails stay inside banners that show only a title." = "Миниатюры уведомлений остаются внутри баннеров, в которых отображается только заголовок.";
+"Corrected translations in Settings and release notes." = "Исправлены переводы в настройках и примечаниях к выпуску.";

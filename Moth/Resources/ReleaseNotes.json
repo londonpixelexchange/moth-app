@@ -1,5 +1,18 @@
 [
   {
+    "version": "0.38.1",
+    "build": 98,
+    "status": "released",
+    "sections": [
+      {
+        "title": "Fixed",
+        "items": [
+          "Corrected translations in Settings and release notes."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.38.0",
     "build": 97,
     "status": "released",

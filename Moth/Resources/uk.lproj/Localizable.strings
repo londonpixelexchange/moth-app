@@ -1218,3 +1218,4 @@
 "Choose from five drop-down terminal animations and adjust their speed." = "Виберіть одну з п’яти анімацій спадного термінала й налаштуйте її швидкість.";
 "The drop-down terminal remembers its size and position on each display until you close it." = "Спадний термінал запам’ятовує свій розмір і положення на кожному дисплеї, доки ви його не закриєте.";
 "Notification thumbnails stay inside banners that show only a title." = "Мініатюри сповіщень залишаються всередині банерів, у яких відображається лише заголовок.";
+"Corrected translations in Settings and release notes." = "Виправлено переклади в параметрах і примітках до випуску.";
