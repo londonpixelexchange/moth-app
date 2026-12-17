@@ -132,7 +132,22 @@ permissions in System Settings → Privacy & Security.
 
 Enable the drop-down terminal in Settings → Advanced. Its default global shortcut
 is Command-Control-Backtick. The `[dropDown]` configuration controls `enabled`,
-`shortcut` and `height` (a screen fraction from 0.2 to 1).
+`shortcut` and `height` (a screen fraction from 0.2 to 1). The terminal slides
+from the top by default. Set `direction` to `top`, `bottom`, `left` or `right`
+to change the entry and exit edge while keeping the same resting position.
+Set `animation` to `slide` for a symmetric slide, `glide` for a faster entrance
+with a gentle landing, or `fold` for accordion folds along the chosen edge.
+The other two options work in place. `fade` changes opacity and `powerDown`
+mimics an old television switching off.
+Set `speed` from 0.5 to 2 (1 takes 500 ms, or 220 ms for Fade). Set
+`animate = false` or enable Reduce Motion in macOS to show and hide the
+terminal instantly. At a shared
+display edge the slide is clipped to the selected screen.
+
+Move or resize the drop-down to set its resting position and size for that
+display. Hiding it keeps those adjustments until you close the window or quit
+Moth. Changing Screen height overrides the manual height on the next reveal
+while keeping your chosen width.
 
 The built-in session helper keeps PTYs running independently of the UI. Use
 **Moth → Quit and Keep Sessions**, then relaunch and choose **Recover Sessions**

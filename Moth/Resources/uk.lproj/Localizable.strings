@@ -1205,3 +1205,16 @@
 "Saved scrollback preserves emoji and spacing." = "У збереженій історії прокручування залишаються емодзі та пробіли.";
 "The pointer becomes an arrow when apps request mouse events. Hold Shift and drag to select text in Moth." = "Коли програма запитує події миші, вказівник миші стає стрілкою. Щоб виділити текст у Moth, перетягніть вказівник, утримуючи Shift.";
 "Programs can change colours, pointer shapes and text size, and add icons and buttons to notifications (OSC 21, 22, 66 and 99)." = "Програми можуть змінювати кольори, форму вказівника й розмір тексту, а також додавати іконки й кнопки до сповіщень (OSC 21, 22, 66 і 99).";
+"Animate appearance and dismissal" = "Анімувати появу й приховування";
+"From top" = "Згори";
+"From bottom" = "Знизу";
+"From left" = "Зліва";
+"From right" = "Справа";
+"Slide" = "Зсув";
+"Glide" = "Плавне ковзання";
+"Fade" = "Плавна поява та зникнення";
+"Fold" = "Складання";
+"Power Down" = "Вимкнення екрана";
+"Choose from five drop-down terminal animations and adjust their speed." = "Виберіть одну з п’яти анімацій спадного термінала й налаштуйте її швидкість.";
+"The drop-down terminal remembers its size and position on each display until you close it." = "Спадний термінал запам’ятовує свій розмір і положення на кожному дисплеї, доки ви його не закриєте.";
+"Notification thumbnails stay inside banners that show only a title." = "Мініатюри сповіщень залишаються всередині банерів, у яких відображається лише заголовок.";

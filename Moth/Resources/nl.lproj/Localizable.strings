@@ -1205,3 +1205,16 @@
 "Saved scrollback preserves emoji and spacing." = "Emoji en spaties blijven behouden in de opgeslagen scrolgeschiedenis.";
 "The pointer becomes an arrow when apps request mouse events. Hold Shift and drag to select text in Moth." = "De aanwijzer wordt een pijl wanneer een app om muisgebeurtenissen vraagt. Sleep met Shift ingedrukt om tekst in Moth te selecteren.";
 "Programs can change colours, pointer shapes and text size, and add icons and buttons to notifications (OSC 21, 22, 66 and 99)." = "Programma’s kunnen kleuren, aanwijzervorm en tekstgrootte wijzigen en pictogrammen en knoppen toevoegen aan meldingen (OSC 21, 22, 66 en 99).";
+"Animate appearance and dismissal" = "Tonen en verbergen animeren";
+"From top" = "Van boven";
+"From bottom" = "Van onderen";
+"From left" = "Van links";
+"From right" = "Van rechts";
+"Slide" = "Schuiven";
+"Glide" = "Glijden";
+"Fade" = "Vervagen";
+"Fold" = "Vouwen";
+"Power Down" = "Scherm uit";
+"Choose from five drop-down terminal animations and adjust their speed." = "Kies uit vijf animaties voor de uitklapbare terminal en pas de snelheid ervan aan.";
+"The drop-down terminal remembers its size and position on each display until you close it." = "De uitklapbare terminal onthoudt zijn grootte en positie op elk beeldscherm totdat je hem sluit.";
+"Notification thumbnails stay inside banners that show only a title." = "Miniaturen van meldingen blijven binnen stroken die alleen een titel weergeven.";

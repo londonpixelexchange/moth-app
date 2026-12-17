@@ -1205,3 +1205,16 @@
 "Saved scrollback preserves emoji and spacing." = "Tjákn og bil haldast þegar skrunsagan er vistuð.";
 "The pointer becomes an arrow when apps request mouse events. Hold Shift and drag to select text in Moth." = "Músarbendillinn breytist í ör þegar forrit biður um músaratburði. Haltu Shift niðri og dragðu til að velja texta í Moth.";
 "Programs can change colours, pointer shapes and text size, and add icons and buttons to notifications (OSC 21, 22, 66 and 99)." = "Forrit geta breytt litum, lögun bendils og textastærð og bætt táknum og hnöppum við tilkynningar (OSC 21, 22, 66 og 99).";
+"Animate appearance and dismissal" = "Nota hreyfingu þegar gluggi birtist og hverfur";
+"From top" = "Ofan frá";
+"From bottom" = "Neðan frá";
+"From left" = "Frá vinstri";
+"From right" = "Frá hægri";
+"Slide" = "Renna";
+"Glide" = "Renna mjúklega";
+"Fade" = "Dofna";
+"Fold" = "Brjóta saman";
+"Power Down" = "Slökknun skjás";
+"Choose from five drop-down terminal animations and adjust their speed." = "Veldu á milli fimm hreyfiáhrifa fellanlega skjáhermisins og stilltu hraða þeirra.";
+"The drop-down terminal remembers its size and position on each display until you close it." = "Fellanlegi skjáhermirinn man stærð sína og staðsetningu á hverjum skjá þar til þú lokar honum.";
+"Notification thumbnails stay inside banners that show only a title." = "Smámyndir tilkynninga haldast innan borða sem sýna aðeins titil.";

@@ -1205,3 +1205,16 @@
 "Saved scrollback preserves emoji and spacing." = "Zapisana historia przewijania zachowuje emoji i spacje.";
 "The pointer becomes an arrow when apps request mouse events. Hold Shift and drag to select text in Moth." = "Gdy aplikacja żąda zdarzeń myszy, wskaźnik myszy zmienia się w strzałkę. Przeciągnij z wciśniętym klawiszem Shift, aby zaznaczyć tekst w Moth.";
 "Programs can change colours, pointer shapes and text size, and add icons and buttons to notifications (OSC 21, 22, 66 and 99)." = "Programy mogą zmieniać kolory, kształt wskaźnika i rozmiar tekstu oraz dodawać ikony i przyciski do powiadomień (OSC 21, 22, 66 i 99).";
+"Animate appearance and dismissal" = "Animuj pokazywanie i ukrywanie";
+"From top" = "Z góry";
+"From bottom" = "Z dołu";
+"From left" = "Z lewej";
+"From right" = "Z prawej";
+"Slide" = "Przesunięcie";
+"Glide" = "Płynne przesunięcie";
+"Fade" = "Zanikanie";
+"Fold" = "Składanie";
+"Power Down" = "Wygaszenie ekranu";
+"Choose from five drop-down terminal animations and adjust their speed." = "Wybierz spośród pięciu animacji wysuwanego terminala i dostosuj ich szybkość.";
+"The drop-down terminal remembers its size and position on each display until you close it." = "Wysuwany terminal zapamiętuje swój rozmiar i położenie na każdym ekranie, dopóki go nie zamkniesz.";
+"Notification thumbnails stay inside banners that show only a title." = "Miniaturki powiadomień pozostają wewnątrz banerów, które wyświetlają tylko tytuł.";

@@ -1205,3 +1205,16 @@
 "Saved scrollback preserves emoji and spacing." = "Istoricul salvat păstrează emojiurile și spațiile.";
 "The pointer becomes an arrow when apps request mouse events. Hold Shift and drag to select text in Moth." = "Indicatorul devine o săgeată când o aplicație solicită evenimente de la maus. Trageți cu tasta Shift apăsată pentru a selecta text în Moth.";
 "Programs can change colours, pointer shapes and text size, and add icons and buttons to notifications (OSC 21, 22, 66 and 99)." = "Programele pot schimba culorile, forma indicatorului și dimensiunea textului și pot adăuga pictograme și butoane la notificări (OSC 21, 22, 66 și 99).";
+"Animate appearance and dismissal" = "Animează afișarea și ascunderea";
+"From top" = "De sus";
+"From bottom" = "De jos";
+"From left" = "Din stânga";
+"From right" = "Din dreapta";
+"Slide" = "Glisare";
+"Glide" = "Glisare lină";
+"Fade" = "Estompare";
+"Fold" = "Pliere";
+"Power Down" = "Stingerea ecranului";
+"Choose from five drop-down terminal animations and adjust their speed." = "Alegeți dintre cinci animații ale terminalului derulant și ajustați-le viteza.";
+"The drop-down terminal remembers its size and position on each display until you close it." = "Terminalul derulant își amintește dimensiunea și poziția pe fiecare ecran până când îl închideți.";
+"Notification thumbnails stay inside banners that show only a title." = "Miniaturile notificărilor rămân în interiorul bannerelor care afișează doar un titlu.";

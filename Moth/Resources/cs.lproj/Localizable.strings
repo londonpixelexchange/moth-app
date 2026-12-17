@@ -1205,3 +1205,16 @@
 "Saved scrollback preserves emoji and spacing." = "Uložená historie výstupu zachovává emoji a mezery.";
 "The pointer becomes an arrow when apps request mouse events. Hold Shift and drag to select text in Moth." = "Když aplikace požádá o události myši, ukazatel se změní na šipku. Tažením se Shiftem vyberete text v Moth.";
 "Programs can change colours, pointer shapes and text size, and add icons and buttons to notifications (OSC 21, 22, 66 and 99)." = "Programy mohou měnit barvy, tvar ukazatele a velikost textu a přidávat do oznámení ikony a tlačítka (OSC 21, 22, 66 a 99).";
+"Animate appearance and dismissal" = "Animovat zobrazení a skrytí";
+"From top" = "Shora";
+"From bottom" = "Zdola";
+"From left" = "Zleva";
+"From right" = "Zprava";
+"Slide" = "Posunutí";
+"Glide" = "Plynulý posun";
+"Fade" = "Postupné zobrazení a skrytí";
+"Fold" = "Skládání";
+"Power Down" = "Vypnutí obrazovky";
+"Choose from five drop-down terminal animations and adjust their speed." = "Vyberte si z pěti animací výsuvného terminálu a upravte jejich rychlost.";
+"The drop-down terminal remembers its size and position on each display until you close it." = "Výsuvný terminál si na každém monitoru pamatuje svou velikost a polohu, dokud ho nezavřete.";
+"Notification thumbnails stay inside banners that show only a title." = "Miniatury oznámení zůstávají uvnitř proužků, které zobrazují jen název.";

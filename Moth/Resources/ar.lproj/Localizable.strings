@@ -1205,3 +1205,16 @@
 "Saved scrollback preserves emoji and spacing." = "يحافظ سجل التمرير المحفوظ على الرموز التعبيرية والمسافات.";
 "The pointer becomes an arrow when apps request mouse events. Hold Shift and drag to select text in Moth." = "يتحول مؤشر الفأرة إلى سهم عندما يطلب تطبيق أحداث الفأرة. اضغط مع الاستمرار على Shift واسحب لتحديد النص في Moth.";
 "Programs can change colours, pointer shapes and text size, and add icons and buttons to notifications (OSC 21, 22, 66 and 99)." = "يمكن للبرامج تغيير الألوان وشكل المؤشر وحجم النص وإضافة أيقونات وأزرار إلى الإشعارات (OSC 21 و22 و66 و99).";
+"Animate appearance and dismissal" = "تحريك الظهور والاختفاء";
+"From top" = "من الأعلى";
+"From bottom" = "من الأسفل";
+"From left" = "من اليسار";
+"From right" = "من اليمين";
+"Slide" = "انزلاق";
+"Glide" = "انزلاق سلس";
+"Fade" = "تلاشٍ";
+"Fold" = "طيّ";
+"Power Down" = "انطفاء الشاشة";
+"Choose from five drop-down terminal animations and adjust their speed." = "اختر من بين خمس حركات للوحدة الطرفية المنسدلة واضبط سرعتها.";
+"The drop-down terminal remembers its size and position on each display until you close it." = "تتذكر الوحدة الطرفية المنسدلة حجمها وموضعها على كل شاشة عرض إلى أن تغلقها.";
+"Notification thumbnails stay inside banners that show only a title." = "تبقى الصور المصغرة للإشعارات داخل اللافتات التي تعرض عنوانًا فقط.";

@@ -1205,3 +1205,16 @@
 "Saved scrollback preserves emoji and spacing." = "L’historial desat conserva els emojis i els espais.";
 "The pointer becomes an arrow when apps request mouse events. Hold Shift and drag to select text in Moth." = "El punter es converteix en una fletxa quan una aplicació demana esdeveniments del ratolí. Arrossega amb Maj premuda per seleccionar text al Moth.";
 "Programs can change colours, pointer shapes and text size, and add icons and buttons to notifications (OSC 21, 22, 66 and 99)." = "Els programes poden canviar els colors, la forma del punter i la mida del text, i afegir icones i botons a les notificacions (OSC 21, 22, 66 i 99).";
+"Animate appearance and dismissal" = "Anima l’aparició i la desaparició";
+"From top" = "Des de dalt";
+"From bottom" = "Des de baix";
+"From left" = "Des de l’esquerra";
+"From right" = "Des de la dreta";
+"Slide" = "Lliscament";
+"Glide" = "Lliscament suau";
+"Fade" = "Esvaïment";
+"Fold" = "Plegat";
+"Power Down" = "Apagada de pantalla";
+"Choose from five drop-down terminal animations and adjust their speed." = "Tria entre cinc animacions del terminal desplegable i ajusta’n la velocitat.";
+"The drop-down terminal remembers its size and position on each display until you close it." = "El terminal desplegable recorda la mida i la posició a cada pantalla fins que el tanquis.";
+"Notification thumbnails stay inside banners that show only a title." = "Les miniatures de les notificacions es mantenen dins dels bàners que només mostren un títol.";

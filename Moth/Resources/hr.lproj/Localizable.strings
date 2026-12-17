@@ -1205,3 +1205,16 @@
 "Saved scrollback preserves emoji and spacing." = "Spremljena povijest pomicanja zadržava emotikone i razmake.";
 "The pointer becomes an arrow when apps request mouse events. Hold Shift and drag to select text in Moth." = "Pokazivač miša pretvara se u strelicu kada aplikacija zatraži događaje miša. Povucite uz pritisnut Shift za odabir teksta u Mothu.";
 "Programs can change colours, pointer shapes and text size, and add icons and buttons to notifications (OSC 21, 22, 66 and 99)." = "Programi mogu mijenjati boje, oblik pokazivača i veličinu teksta te dodavati ikone i gumbe obavijestima (OSC 21, 22, 66 i 99).";
+"Animate appearance and dismissal" = "Animiraj prikazivanje i skrivanje";
+"From top" = "Odozgo";
+"From bottom" = "Odozdo";
+"From left" = "Slijeva";
+"From right" = "Zdesna";
+"Slide" = "Klizanje";
+"Glide" = "Glatko klizanje";
+"Fade" = "Postupno pojavljivanje i nestajanje";
+"Fold" = "Sklapanje";
+"Power Down" = "Gašenje zaslona";
+"Choose from five drop-down terminal animations and adjust their speed." = "Odaberite između pet animacija padajućeg terminala i prilagodite njihovu brzinu.";
+"The drop-down terminal remembers its size and position on each display until you close it." = "Padajući terminal pamti svoju veličinu i položaj na svakom zaslonu dok ga ne zatvorite.";
+"Notification thumbnails stay inside banners that show only a title." = "Minijature obavijesti ostaju unutar natpisa koji prikazuju samo naslov.";
