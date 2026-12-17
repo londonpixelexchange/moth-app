@@ -24,6 +24,14 @@ class PerformanceGateTests(unittest.TestCase):
         baseline={**full,'trials':[t for t in full['trials'] if t['adapter']!='moth-metal'],'apps':{k:v for k,v in full['apps'].items() if k!='moth-metal'}}
         candidate={**full,'trials':[t for t in full['trials'] if t['adapter']=='moth-metal'],'apps':{'moth-metal':full['apps']['moth-metal']}}
         return candidate,baseline
+    def test_repeat_protocol_requires_matching_baseline(self):
+        candidate,baseline=self.cached_reports()
+        candidate['protocolVersion']=2
+        with self.assertRaisesRegex(ValueError,'protocolVersion'):
+            gate.evaluate(candidate,baseline=baseline)
+        baseline['protocolVersion']=2
+        self.assertEqual(gate.evaluate(candidate,baseline=baseline)['status'],'MET')
+
     def test_cached_baseline_is_explicit_and_uses_independent_samples(self):
         candidate,baseline=self.cached_reports();result=gate.evaluate(candidate,baseline=baseline)
         self.assertEqual(result['status'],'MET')

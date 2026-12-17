@@ -31,7 +31,7 @@ def evaluate(report,candidate='moth-metal',app=None,baseline=None):
         require(all(name in baseline.get('apps',{}) for name in COMPETITORS),'Cached baseline is missing competitors')
         provenance={'comparisonMode':'independent samples from cached competitor session','candidateMeasuredAtUTC':report.get('measuredAtUTC'),'baselineMeasuredAtUTC':baseline.get('measuredAtUTC'),'caveat':'Separate sessions may differ in unmeasured background activity; identical recorded hardware/protocol/power/thermal settings are required.'}
         report={**report,'apps':{**report['apps'],**{name:baseline['apps'][name] for name in COMPETITORS}},'trials':[{**t,'measurementSource':'candidate'} for t in report.get('trials',[]) if t.get('adapter')==candidate]+[{**t,'measurementSource':'cached baseline'} for t in baseline.get('trials',[]) if t.get('adapter') in COMPETITORS]}
-    require(report.get('protocolVersion')==1,'Unsupported comparison protocol')
+    require(report.get('protocolVersion') in (1, 2),'Unsupported comparison protocol')
     require(report.get('runs',0)>=5,'At least five complete rounds are required')
     names=(candidate,*COMPETITORS)
     require(all(name in report.get('apps',{}) for name in names),'Candidate, Ghostty and Alacritty must all be measured')

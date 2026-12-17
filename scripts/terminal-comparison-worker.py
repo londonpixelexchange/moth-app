@@ -73,6 +73,46 @@ def distribution(samples):
             'minMilliseconds':min(samples),'maxMilliseconds':max(samples)}
 
 
+def reset_screen(fd, alternate):
+    write_all(fd, b'\x1b[?1049l\x1b[0m\x1b[2J\x1b[H'
+              + (b'\x1b[?1049h' if alternate else b'') + b'\x1b[?25l')
+    barrier(fd)
+    time.sleep(.1)
+
+
+def time_burst(fd, payload, metrics):
+    before = metrics()
+    start = time.perf_counter_ns()
+    write_all(fd, payload)
+    response = barrier(fd)
+    seconds = (time.perf_counter_ns() - start) / 1e9
+    after = metrics()
+    return {'seconds': seconds, 'response': response,
+            'mainProcessCPUSecondsToParserBarrier': (after.cpu_ns - before.cpu_ns) / 1e9,
+            'mainProcessPhysicalBytesAtParserBarrier': after.physical_bytes}
+
+
+def repeat_bursts(fd, data, result, metrics, sequence):
+    # Keep each cycle together. Timing excludes the reset and settling interval.
+    samples = {name: [] for name, source in sequence}
+    for _ in range(10):
+        for name, source in sequence:
+            reset_screen(fd, True)
+            samples[name].append(time_burst(fd, data[source], metrics))
+    for name, source in sequence:
+        payload = result['payloads'][source]
+        result['payloads'][name] = dict(payload)
+        seconds = statistics.median(s['seconds'] for s in samples[name])
+        result['stages'].append({
+            'name': name, **payload, 'alternateScreen': True,
+            'sampleCount': len(samples[name]), 'samples': samples[name],
+            'seconds': seconds, 'mibPerSecond': payload['bytes'] / 1048576 / seconds,
+            'response': samples[name][-1]['response'],
+            'scope': 'Ten cycles of ' + ' then '.join(src for _, src in sequence)
+                     + ' with a screen reset and 100 ms pause before each burst.'
+        })
+
+
 class Metrics(ctypes.Structure):
     _fields_=[(name,ctypes.c_uint64) for name in ['cpu_ns','physical_bytes','resident_bytes','peak_physical_bytes','interrupt_wakeups','package_idle_wakeups','energy_nj']]+[('process_start_seconds',ctypes.c_double),('energy_supported',ctypes.c_int)]
 
@@ -80,7 +120,7 @@ class Metrics(ctypes.Structure):
 def main():
     parser=argparse.ArgumentParser();parser.add_argument('--folder',type=Path,required=True);parser.add_argument('--adapter',required=True);parser.add_argument('--lines',type=int,default=65536);parser.add_argument('--round',type=int,default=1)
     args=parser.parse_args();folder=args.folder;folder.mkdir(parents=True,exist_ok=True)
-    result={'protocolVersion':1,'workerPID':os.getpid(),'parentPID':os.getppid(),'tty':os.ttyname(1),'adapter':args.adapter,'round':args.round,'term':os.environ.get('TERM'),'stages':[],'complete':False}
+    result={'protocolVersion':2,'workerPID':os.getpid(),'parentPID':os.getppid(),'tty':os.ttyname(1),'adapter':args.adapter,'round':args.round,'term':os.environ.get('TERM'),'stages':[],'complete':False}
     fd=os.open('/dev/tty',os.O_RDWR);old=termios.tcgetattr(fd)
     try:
         tty.setraw(fd)
@@ -107,11 +147,19 @@ def main():
         names=list(data);offset=(args.round-1)%len(names);names=names[offset:]+names[:offset]
         for name in names:
             alternate=name not in ('plain_scrollback','ansi_scrollback')
-            write_all(fd,b'\x1b[?1049l\x1b[0m\x1b[2J\x1b[H'+(b'\x1b[?1049h' if alternate else b'')+b'\x1b[?25l');barrier(fd);time.sleep(.1)
+            reset_screen(fd, alternate)
             save(folder/'progress.json',{'phase':name})
-            before=metrics();start=time.perf_counter_ns();write_all(fd,data[name]);response=barrier(fd);elapsed=(time.perf_counter_ns()-start)/1e9;after=metrics()
-            result['stages'].append({'name':name,'bytes':len(data[name]),'sha256':result['payloads'][name]['sha256'],'seconds':elapsed,'mibPerSecond':len(data[name])/1048576/elapsed,'response':response,'mainProcessCPUSecondsToParserBarrier':(after.cpu_ns-before.cpu_ns)/1e9,'mainProcessPhysicalBytesAtParserBarrier':after.physical_bytes,'alternateScreen':alternate})
+            sample = time_burst(fd, data[name], metrics)
+            result['stages'].append({'name': name, **result['payloads'][name], **sample,
+                                     'mibPerSecond': len(data[name]) / 1048576 / sample['seconds'],
+                                     'alternateScreen': alternate})
             save(folder/'result.json',result)
+        save(folder/'progress.json', {'phase': 'repeated_sparse_updates'})
+        repeat_bursts(fd, data, result, metrics, [('repeated_sparse_updates', 'sparse_updates')])
+        save(folder/'progress.json', {'phase': 'repeated_grid_updates'})
+        repeat_bursts(fd, data, result, metrics, [('repeated_grid_updates', 'grid_updates'),
+                                                 ('repeated_sparse_after_grid', 'sparse_updates')])
+        save(folder/'result.json', result)
         for name,load in [('idle_response',b''),('response_after_8k_output',data['ansi_alternate'][:8192].rsplit(b'\r\n',1)[0]+b'\r\n\x1b[0m')]:
             samples=[]
             write_all(fd,b'\x1b[?1049h\x1b[0m\x1b[2J');barrier(fd)

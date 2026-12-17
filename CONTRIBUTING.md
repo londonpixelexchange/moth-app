@@ -204,6 +204,18 @@ protocol from Moth's internal legacy/offscreen suites; do not combine their
 throughput values into one comparison. Payload hashes, byte counts and cursor
 responses must match. Screenshots document the test windows outside timing.
 
+The individual `grid_updates` and `sparse_updates` timings remain separate.
+Protocol 2 also reports ten consecutive sparse bursts
+(`repeated_sparse_updates`), followed by ten cycles of a grid repaint
+(`repeated_grid_updates`) and a sparse burst (`repeated_sparse_after_grid`).
+Each burst uses the original payload, resets the alternate screen, waits for
+a cursor reply and settles for 100 ms before timing. The timed interval ends
+with another cursor reply. The JSON keeps all ten samples for each series.
+Throughput uses one payload's bytes divided by the median elapsed time.
+The summary aggregates those trial values across launches, so ten bursts in a
+single process count as one observation. Compare like workloads and protocols
+only. Earlier reports remain readable.
+
 Normal-screen history is requested at 10,000 lines where configuration permits;
 Apple Terminal retains its existing per-tab history policy. Ghostty rounds its
 line retention by page and also applies its default byte cap. Keep these caveats
