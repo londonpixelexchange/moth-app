@@ -50,7 +50,7 @@
 "All live panes in the current tab" = "ทุกบานหน้าต่างที่กำลังทำงานในแถบปัจจุบัน";
 "Allow VT100 double-width and double-height lines" = "อนุญาตให้ใช้บรรทัดที่กว้างสองเท่าและสูงสองเท่าของ VT100";
 "Allow terminal programs to send desktop notifications" = "อนุญาตให้โปรแกรมเทอร์มินัลส่งการแจ้งเตือนบนเดสก์ท็อป";
-"Allow terminal programs to write to the clipboard (OSC 52)" = "อนุญาตให้โปรแกรมเทอร์มินัลเขียนลงในคลิปบอร์ด (OSC 52)";
+"Allow terminal programs to write to the clipboard (OSC 52, OSC 5522)" = "อนุญาตให้โปรแกรมเทอร์มินัลเขียนลงในคลิปบอร์ด (OSC 52, OSC 5522)";
 "Allows terminal programs to enlarge individual lines. Turning this off returns existing double-size lines to normal and ignores new size requests. Applies to all profiles without restarting their shells." = "อนุญาตให้โปรแกรมเทอร์มินัลขยายขนาดแต่ละบรรทัด เมื่อปิดตัวเลือกนี้ บรรทัดที่มีขนาดสองเท่าจะกลับเป็นขนาดปกติและคำขอเปลี่ยนขนาดใหม่จะไม่มีผล ใช้กับทุกโปรไฟล์โดยไม่ต้องเริ่มการทำงานของเชลล์ใหม่";
 "Always repeat held keys in Moth" = "พิมพ์ปุ่มที่กดค้างซ้ำเสมอใน Moth";
 "An available update waits for an update operation already in progress, and a manual check supersedes a pending launch result." = "รายการอัปเดตที่มีให้ใช้งานจะรอให้การอัปเดตที่กำลังดำเนินอยู่เสร็จก่อน และการตรวจหาด้วยตนเองจะแทนที่ผลการตรวจหาตอนเปิดแอปที่ยังรออยู่";
@@ -1219,3 +1219,7 @@
 "The drop-down terminal remembers its size and position on each display until you close it." = "เทอร์มินัลแบบเลื่อนลงจะจดจำขนาดและตำแหน่งบนจอภาพแต่ละจอไว้จนกว่าคุณจะปิด";
 "Notification thumbnails stay inside banners that show only a title." = "ภาพย่อของการแจ้งเตือนจะอยู่ภายในแบนเนอร์ที่แสดงเฉพาะชื่อเรื่อง";
 "Corrected translations in Settings and release notes." = "แก้ไขคำแปลในการตั้งค่าและบันทึกประจำรุ่น";
+"Program status (OSC 7501), visibility reports (DEC 2033), multi-format clipboard support (OSC 5522) and drag-and-drop copying (OSC 72)." = "สถานะโปรแกรม (OSC 7501) · รายงานการมองเห็น (DEC 2033) · คลิปบอร์ดที่รองรับหลายรูปแบบ (OSC 5522) · การคัดลอกด้วยการลากแล้วปล่อย (OSC 72)";
+"Permission required" = "ต้องได้รับอนุญาต";
+"Question" = "คำถาม";
+"Authentication required" = "ต้องยืนยันตัวตน";

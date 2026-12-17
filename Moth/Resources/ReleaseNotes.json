@@ -1,5 +1,18 @@
 [
   {
+    "version": "0.39.0",
+    "build": 99,
+    "status": "released",
+    "sections": [
+      {
+        "title": "Added",
+        "items": [
+          "Program status (OSC 7501), visibility reports (DEC 2033), multi-format clipboard support (OSC 5522) and drag-and-drop copying (OSC 72)."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.38.1",
     "build": 98,
     "status": "released",

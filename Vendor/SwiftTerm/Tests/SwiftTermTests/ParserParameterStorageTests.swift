@@ -5,6 +5,22 @@ import Testing
 struct ParserParameterStorageTests {
     private let esc = "\u{1b}"
 
+    @Test func oversizedProtocolPacketsStayBoundedUntilTermination() {
+        let parser = EscapeSequenceParser()
+        func feed(_ text: String) { parser.parse(data:Array(text.utf8)[...]) }
+        for (selector,limit) in [("72",16384),("5522",16384),("7501",4096)] {
+            feed(esc+"]"+selector)
+            feed(";"+String(repeating:"A",count:65536))
+            feed("tail")
+            #expect(parser._osc.count == selector.utf8.count + 2 + limit)
+            feed("\u{7}")
+        }
+        feed(esc+"]"+String(repeating:"0",count:100)+"72;data")
+        #expect(parser._osc.isEmpty)
+        feed("\u{7}"+esc+"]52;"+String(repeating:"B",count:65536))
+        #expect(parser._osc.count == 65539)
+    }
+
     @Test func semicolonGroupsMatchBytewiseParsingAcrossEmptyLongAndColonParameters() {
         let fields = (0..<100).map { $0%7 == 0 ? "" : String($0*11) }
         let bodies = ["38;2;11;22;33",fields.joined(separator:";"),

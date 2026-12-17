@@ -45,6 +45,26 @@ reporting. Hold Shift to select text locally. Command-click to follow a link.
 Programs can request pointer shapes with OSC 22. The main and alternate
 screens each keep a stack of up to 16 shapes.
 
+Programs can use DEC private mode 2033 to pause drawing in a hidden tab or
+an occluded or minimised window. Each enable sends the current visibility,
+then Moth reports changes. `CSI ? 998 n` queries visibility once.
+
+OSC 7501 shows program status in the pane label and active pane's tab and
+window titles. Blocked tasks take priority, followed by errors, work in
+progress, completed tasks and idle tasks. A new OSC 133 prompt clears
+working and blocked records. This example shows progress for two seconds.
+
+```sh
+printf '\033]7501;state=working:app=build:progress=40\033\\' && sleep 2 && printf '\033]7501;state=clear\033\\'
+```
+
+Programs that opt into kitty drag and drop (OSC 72) can receive copies of
+text, images and file URLs. Hovering reports coordinates and available formats.
+Data becomes available only after a drop. Programs can also offer preloaded
+data for a drag started by the user. Moth uses a native drag badge and
+supports copy operations. Remote file and directory transfers, deferred
+drag data and custom drag images are unsupported.
+
 OSC 21 can set, query and reset the 256 palette entries and the foreground,
 background, cursor, cursor text and selection colours. For example, use
 `printf '\033]21;foreground=rgb:ff/aa/44\007'` to change the text colour and
@@ -122,8 +142,13 @@ base64 < icon.png | tr -d '\n' | fold -w 2048 |
 printf '\033]99;i=demo:p=buttons;✓\342\200\250✕\007'
 ```
 
-OSC 52 clipboard writes are separately enabled through
-`advanced.allowRemoteClipboard = true`.
+OSC 52 and kitty OSC 5522 clipboard writes require
+`advanced.allowRemoteClipboard = true`. OSC 5522 supports multiple MIME types,
+aliases and chunked transfers up to 64 MiB. Programs can list available formats.
+Reading content requires approval in the focused pane. When a program enables
+private mode 5522, Paste sends the format list and a single-use token valid
+for 30 seconds while the clipboard remains unchanged. Moth supports the
+system clipboard only and does not remember passwords.
 
 When a command requests access to Bluetooth, the camera or another protected
 resource, macOS may show Moth's name in the permission prompt. Allow access

@@ -986,7 +986,12 @@ open class TerminalView: NSView, NSTextInputClient, NSUserInterfaceValidations, 
             metalLifecycleObservers.append(center.addObserver(forName:name,object:NSApp,queue:.main) { [weak self] _ in self?.refreshMetalVisibility() })
         }
     }
+    public var terminalCellSize: CGSize {
+        CGSize(width: cellDimension.width, height: cellDimension.height)
+    }
+
     private func refreshMetalVisibility() {
+        terminal?.updateVisibility(metalDisplayVisible)
         if #available(macOS 12.0, *) {
             outputDisplayIntervalNanoseconds = Self.outputDisplayInterval(maximumFramesPerSecond:window?.screen?.maximumFramesPerSecond ?? 60)
         }

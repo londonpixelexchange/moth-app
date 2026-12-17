@@ -50,7 +50,7 @@
 "All live panes in the current tab" = "Tous les volets actifs de l’onglet actuel";
 "Allow VT100 double-width and double-height lines" = "Autoriser les lignes VT100 de largeur et de hauteur doubles";
 "Allow terminal programs to send desktop notifications" = "Autoriser les programmes du terminal à envoyer des notifications sur le bureau";
-"Allow terminal programs to write to the clipboard (OSC 52)" = "Autoriser les programmes du terminal à écrire dans le presse-papiers (OSC 52)";
+"Allow terminal programs to write to the clipboard (OSC 52, OSC 5522)" = "Autoriser les programmes du terminal à écrire dans le presse-papiers (OSC 52, OSC 5522)";
 "Allows terminal programs to enlarge individual lines. Turning this off returns existing double-size lines to normal and ignores new size requests. Applies to all profiles without restarting their shells." = "Autorise les programmes du terminal à agrandir des lignes individuelles. Désactivez cette option pour rétablir la taille normale des lignes déjà agrandies et ignorer les nouvelles demandes de redimensionnement. La modification s’applique à tous les profils sans redémarrer les shells.";
 "Always repeat held keys in Moth" = "Toujours répéter les touches maintenues dans Moth";
 "An available update waits for an update operation already in progress, and a manual check supersedes a pending launch result." = "Une mise à jour disponible attend la fin de l’opération de mise à jour en cours. Une vérification manuelle remplace tout résultat en attente de la vérification au lancement.";
@@ -1219,3 +1219,7 @@
 "The drop-down terminal remembers its size and position on each display until you close it." = "Le terminal déroulant mémorise sa taille et sa position sur chaque écran jusqu’à ce que vous le fermiez.";
 "Notification thumbnails stay inside banners that show only a title." = "Les vignettes des notifications restent à l’intérieur des bannières qui n’affichent qu’un titre.";
 "Corrected translations in Settings and release notes." = "Correction de traductions dans les réglages et les notes de version.";
+"Program status (OSC 7501), visibility reports (DEC 2033), multi-format clipboard support (OSC 5522) and drag-and-drop copying (OSC 72)." = "État du programme (OSC 7501) · rapports de visibilité (DEC 2033) · presse-papiers multiformat (OSC 5522) · copie par glisser-déposer (OSC 72)";
+"Permission required" = "Autorisation requise";
+"Question" = "Question";
+"Authentication required" = "Authentification requise";

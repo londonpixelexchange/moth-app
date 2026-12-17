@@ -50,7 +50,7 @@
 "All live panes in the current tab" = "Semua panel yang masih berjalan di tab saat ini";
 "Allow VT100 double-width and double-height lines" = "Izinkan baris VT100 dengan lebar dan tinggi ganda";
 "Allow terminal programs to send desktop notifications" = "Izinkan program terminal mengirim pemberitahuan desktop";
-"Allow terminal programs to write to the clipboard (OSC 52)" = "Izinkan program terminal menulis ke papan klip (OSC 52)";
+"Allow terminal programs to write to the clipboard (OSC 52, OSC 5522)" = "Izinkan program terminal menulis ke papan klip (OSC 52, OSC 5522)";
 "Allows terminal programs to enlarge individual lines. Turning this off returns existing double-size lines to normal and ignores new size requests. Applies to all profiles without restarting their shells." = "Mengizinkan program terminal memperbesar baris tertentu. Jika dimatikan, baris berukuran ganda yang ada akan kembali normal dan permintaan ukuran baru akan diabaikan. Berlaku untuk semua profil tanpa memulai ulang shell.";
 "Always repeat held keys in Moth" = "Selalu ulangi tombol yang ditahan di Moth";
 "An available update waits for an update operation already in progress, and a manual check supersedes a pending launch result." = "Pembaruan yang tersedia menunggu operasi pembaruan yang sedang berlangsung selesai. Pemeriksaan manual menggantikan hasil pemeriksaan saat peluncuran yang masih tertunda.";
@@ -1219,3 +1219,7 @@
 "The drop-down terminal remembers its size and position on each display until you close it." = "Terminal tarik turun mengingat ukuran dan posisinya di setiap layar hingga Anda menutupnya.";
 "Notification thumbnails stay inside banners that show only a title." = "Gambar mini pemberitahuan tetap berada di dalam banner yang hanya menampilkan judul.";
 "Corrected translations in Settings and release notes." = "Memperbaiki terjemahan di Pengaturan dan catatan rilis.";
+"Program status (OSC 7501), visibility reports (DEC 2033), multi-format clipboard support (OSC 5522) and drag-and-drop copying (OSC 72)." = "Status program (OSC 7501) · laporan visibilitas (DEC 2033) · papan klip multiformat (OSC 5522) · penyalinan dengan seret dan lepas (OSC 72)";
+"Permission required" = "Izin diperlukan";
+"Question" = "Pertanyaan";
+"Authentication required" = "Autentikasi diperlukan";

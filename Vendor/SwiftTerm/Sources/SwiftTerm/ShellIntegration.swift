@@ -19,6 +19,7 @@ extension Terminal {
         guard let marker = fields.first else { return }
         switch marker {
         case "A":
+            promptStarted?()
             historyBoundary?(.prompt)
             appendSemanticMark(prompt:true)
             shellState = .prompt; shellInputStart = nil

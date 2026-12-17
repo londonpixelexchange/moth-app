@@ -50,7 +50,7 @@
 "All live panes in the current tab" = "Nykyisen välilehden kaikki käynnissä olevat osiot";
 "Allow VT100 double-width and double-height lines" = "Salli VT100:n kaksinkertaisen levyiset ja korkuiset rivit";
 "Allow terminal programs to send desktop notifications" = "Salli pääteohjelmien lähettää työpöytäilmoituksia";
-"Allow terminal programs to write to the clipboard (OSC 52)" = "Salli pääteohjelmien kirjoittaa leikepöydälle (OSC 52)";
+"Allow terminal programs to write to the clipboard (OSC 52, OSC 5522)" = "Salli pääteohjelmien kirjoittaa leikepöydälle (OSC 52, OSC 5522)";
 "Allows terminal programs to enlarge individual lines. Turning this off returns existing double-size lines to normal and ignores new size requests. Applies to all profiles without restarting their shells." = "Pääteohjelmat voivat suurentaa yksittäisiä rivejä. Kun poistat tämän käytöstä, kaksinkertaisen kokoiset rivit palautuvat tavalliseen kokoon ja uudet koonmuutospyynnöt ohitetaan. Muutos koskee kaikkia profiileja eikä edellytä komentotulkkien uudelleenkäynnistystä.";
 "Always repeat held keys in Moth" = "Toista painettuina pidetyt näppäimet aina Mothissa";
 "An available update waits for an update operation already in progress, and a manual check supersedes a pending launch result." = "Saatavilla oleva päivitys odottaa käynnissä olevan päivitystoiminnon valmistumista. Manuaalinen tarkistus korvaa käynnistyksen yhteydessä tehdyn tarkistuksen odottavan tuloksen.";
@@ -1219,3 +1219,7 @@
 "The drop-down terminal remembers its size and position on each display until you close it." = "Alasvetopääte muistaa kokonsa ja sijaintinsa jokaisella näytöllä, kunnes suljet sen.";
 "Notification thumbnails stay inside banners that show only a title." = "Ilmoitusten pienoiskuvat pysyvät sellaisten bannereiden sisällä, joissa näkyy vain otsikko.";
 "Corrected translations in Settings and release notes." = "Korjattu käännöksiä asetuksissa ja julkaisutiedoissa.";
+"Program status (OSC 7501), visibility reports (DEC 2033), multi-format clipboard support (OSC 5522) and drag-and-drop copying (OSC 72)." = "Ohjelman tila (OSC 7501) · näkyvyysraportit (DEC 2033) · useita muotoja tukeva leikepöytä (OSC 5522) · kopiointi vetämällä ja pudottamalla (OSC 72)";
+"Permission required" = "Lupa tarvitaan";
+"Question" = "Kysymys";
+"Authentication required" = "Todennus vaaditaan";

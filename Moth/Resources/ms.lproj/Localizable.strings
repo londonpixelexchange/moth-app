@@ -50,7 +50,7 @@
 "All live panes in the current tab" = "Semua anak tetingkap yang sedang berjalan dalam tab semasa";
 "Allow VT100 double-width and double-height lines" = "Benarkan baris VT100 dengan lebar berganda dan tinggi berganda";
 "Allow terminal programs to send desktop notifications" = "Benarkan program terminal menghantar pemberitahuan desktop";
-"Allow terminal programs to write to the clipboard (OSC 52)" = "Benarkan program terminal menulis ke papan klip (OSC 52)";
+"Allow terminal programs to write to the clipboard (OSC 52, OSC 5522)" = "Benarkan program terminal menulis ke papan klip (OSC 52, OSC 5522)";
 "Allows terminal programs to enlarge individual lines. Turning this off returns existing double-size lines to normal and ignores new size requests. Applies to all profiles without restarting their shells." = "Membenarkan program terminal membesarkan baris secara individu. Jika anda menyahaktifkan pilihan ini, baris bersaiz ganda sedia ada kembali ke saiz biasa dan permintaan saiz baharu diabaikan. Seting ini digunakan pada semua profil tanpa memulakan semula shell.";
 "Always repeat held keys in Moth" = "Sentiasa ulang kekunci yang ditekan dan ditahan dalam Moth";
 "An available update waits for an update operation already in progress, and a manual check supersedes a pending launch result." = "Kemas kini yang tersedia menunggu operasi kemas kini yang sedang berjalan selesai. Semakan manual menggantikan hasil semakan pelancaran yang belum dipaparkan.";
@@ -1219,3 +1219,7 @@
 "The drop-down terminal remembers its size and position on each display until you close it." = "Terminal juntai bawah mengingati saiz dan kedudukannya pada setiap paparan sehingga anda menutupnya.";
 "Notification thumbnails stay inside banners that show only a title." = "Imej kecil pemberitahuan kekal di dalam sepanduk yang hanya menunjukkan tajuk.";
 "Corrected translations in Settings and release notes." = "Terjemahan dalam Seting dan nota keluaran telah dibetulkan.";
+"Program status (OSC 7501), visibility reports (DEC 2033), multi-format clipboard support (OSC 5522) and drag-and-drop copying (OSC 72)." = "Status program (OSC 7501) · laporan keterlihatan (DEC 2033) · papan klip berbilang format (OSC 5522) · salin dengan seret dan lepas (OSC 72)";
+"Permission required" = "Kebenaran diperlukan";
+"Question" = "Soalan";
+"Authentication required" = "Pengesahan diperlukan";

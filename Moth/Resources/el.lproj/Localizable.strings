@@ -50,7 +50,7 @@
 "All live panes in the current tab" = "Όλα τα ενεργά τμήματα στην τρέχουσα καρτέλα";
 "Allow VT100 double-width and double-height lines" = "Να επιτρέπονται γραμμές διπλού πλάτους και διπλού ύψους VT100";
 "Allow terminal programs to send desktop notifications" = "Να επιτρέπεται στα προγράμματα τερματικού να στέλνουν γνωστοποιήσεις στο γραφείο εργασίας";
-"Allow terminal programs to write to the clipboard (OSC 52)" = "Να επιτρέπεται στα προγράμματα τερματικού η εγγραφή στο πρόχειρο (OSC 52)";
+"Allow terminal programs to write to the clipboard (OSC 52, OSC 5522)" = "Να επιτρέπεται στα προγράμματα τερματικού η εγγραφή στο πρόχειρο (OSC 52, OSC 5522)";
 "Allows terminal programs to enlarge individual lines. Turning this off returns existing double-size lines to normal and ignores new size requests. Applies to all profiles without restarting their shells." = "Επιτρέπει στα προγράμματα τερματικού να μεγεθύνουν μεμονωμένες γραμμές. Αν απενεργοποιήσετε την επιλογή, οι υπάρχουσες γραμμές διπλού μεγέθους επανέρχονται στο κανονικό μέγεθος και τα νέα αιτήματα αλλαγής μεγέθους αγνοούνται. Ισχύει για όλα τα προφίλ χωρίς επανεκκίνηση των κελυφών τους.";
 "Always repeat held keys in Moth" = "Πάντα επανάληψη των παρατεταμένα πατημένων πλήκτρων στο Moth";
 "An available update waits for an update operation already in progress, and a manual check supersedes a pending launch result." = "Μια διαθέσιμη ενημέρωση περιμένει να ολοκληρωθεί η ενημέρωση που βρίσκεται σε εξέλιξη. Ο χειροκίνητος έλεγχος υπερισχύει ενός αποτελέσματος ελέγχου κατά την εκκίνηση που εκκρεμεί.";
@@ -1219,3 +1219,7 @@
 "The drop-down terminal remembers its size and position on each display until you close it." = "Το αναπτυσσόμενο τερματικό θυμάται το μέγεθος και τη θέση του σε κάθε οθόνη μέχρι να το κλείσετε.";
 "Notification thumbnails stay inside banners that show only a title." = "Οι μικρογραφίες γνωστοποιήσεων παραμένουν μέσα σε πλαίσια που εμφανίζουν μόνο τίτλο.";
 "Corrected translations in Settings and release notes." = "Διορθώθηκαν μεταφράσεις στις Ρυθμίσεις και στις σημειώσεις έκδοσης.";
+"Program status (OSC 7501), visibility reports (DEC 2033), multi-format clipboard support (OSC 5522) and drag-and-drop copying (OSC 72)." = "Κατάσταση προγράμματος (OSC 7501) · αναφορές ορατότητας (DEC 2033) · πρόχειρο πολλαπλών μορφών (OSC 5522) · αντιγραφή με μεταφορά και απόθεση (OSC 72)";
+"Permission required" = "Απαιτείται άδεια";
+"Question" = "Ερώτηση";
+"Authentication required" = "Απαιτείται έλεγχος ταυτότητας";

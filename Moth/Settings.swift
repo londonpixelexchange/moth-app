@@ -1364,7 +1364,7 @@ final class AppearancePanel: NSWindowController, NSTextFieldDelegate, NSTableVie
         note(localized("Empty disables logging. An existing absolute folder receives raw output logs for each pane. Logs can contain sensitive terminal output."),in:logging)
         let clipboard = group("Clipboard",in:page)
         check("advanced.copyOnSelect","Copy selected terminal text automatically",\.advanced.copyOnSelect,in:clipboard)
-        check("advanced.allowRemoteClipboard","Allow terminal programs to write to the clipboard (OSC 52)",\.advanced.allowRemoteClipboard,in:clipboard)
+        check("advanced.allowRemoteClipboard","Allow terminal programs to write to the clipboard (OSC 52, OSC 5522)",\.advanced.allowRemoteClipboard,in:clipboard)
         let reset = group("Reset",in:page)
         note(localized("Restore the default preferences. A backup of the current configuration is saved first."),in:reset)
         let resetButton = button("Reset All Preferences…") { [weak self] in self?.resetPreferences() }; resetButton.contentTintColor = .systemRed; register("resetPreferences",resetButton); reset.addArrangedSubview(resetButton)
@@ -1432,7 +1432,7 @@ private extension AppearancePanel {
             "bell.desktopNotifications":"osc 99 osc99 osc 777 osc777 notify banner",
             "window.opacity":"transparency transparent see through alpha", "window.glassMode":"blur vibrancy",
             "window.chromePosition":"tab bar location titlebar footer position", "window.padding":"margin inset spacing",
-            "advanced.gpuAcceleration":"gpu acceleration graphics rendering hardware custom shader editor effects", "advanced.allowRemoteClipboard":"pasteboard copy osc52",
+            "advanced.gpuAcceleration":"gpu acceleration graphics rendering hardware custom shader editor effects", "advanced.allowRemoteClipboard":"pasteboard copy osc52 osc5522",
             "advanced.copyOnSelect":"clipboard copy on selection", "advanced.sessionRecovery":"restore reopen resume persist crash",
             "advanced.workingDirectory":"startup folder cwd pwd", "optionAsMeta":"alt key escape",
             "scrollback":"history buffer length limit", "alternateScreenScrollback":"alternate screen history tmux",

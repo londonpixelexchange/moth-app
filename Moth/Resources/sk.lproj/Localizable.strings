@@ -50,7 +50,7 @@
 "All live panes in the current tab" = "Všetky aktívne panely aktuálnej karty";
 "Allow VT100 double-width and double-height lines" = "Povoliť riadky VT100 s dvojitou šírkou a výškou";
 "Allow terminal programs to send desktop notifications" = "Povoliť programom v termináli odosielať hlásenia na plochu";
-"Allow terminal programs to write to the clipboard (OSC 52)" = "Povoliť programom v termináli zápis do schránky (OSC 52)";
+"Allow terminal programs to write to the clipboard (OSC 52, OSC 5522)" = "Povoliť programom v termináli zápis do schránky (OSC 52, OSC 5522)";
 "Allows terminal programs to enlarge individual lines. Turning this off returns existing double-size lines to normal and ignores new size requests. Applies to all profiles without restarting their shells." = "Umožňuje programom v termináli zväčšovať jednotlivé riadky. Vypnutím vrátite riadky s dvojitou veľkosťou do normálneho stavu a ďalšie požiadavky na zmenu veľkosti sa budú ignorovať. Zmena platí pre všetky profily bez reštartovania shellov.";
 "Always repeat held keys in Moth" = "V aplikácii Moth vždy opakovať podržané klávesy";
 "An available update waits for an update operation already in progress, and a manual check supersedes a pending launch result." = "Dostupná aktualizácia počká na dokončenie prebiehajúcej operácie aktualizácie. Manuálna kontrola má prednosť pred doteraz nespracovaným výsledkom kontroly pri spustení.";
@@ -1219,3 +1219,7 @@
 "The drop-down terminal remembers its size and position on each display until you close it." = "Výsuvný terminál si na každom displeji pamätá svoju veľkosť a polohu, kým ho nezavriete.";
 "Notification thumbnails stay inside banners that show only a title." = "Miniatúry hlásení zostávajú vo vnútri bannerov, ktoré zobrazujú iba názov.";
 "Corrected translations in Settings and release notes." = "Opravené preklady v nastaveniach a poznámkach k vydaniu.";
+"Program status (OSC 7501), visibility reports (DEC 2033), multi-format clipboard support (OSC 5522) and drag-and-drop copying (OSC 72)." = "Stav programu (OSC 7501) · hlásenia o viditeľnosti (DEC 2033) · schránka pre viacero formátov (OSC 5522) · kopírovanie potiahnutím a pustením (OSC 72)";
+"Permission required" = "Vyžaduje sa povolenie";
+"Question" = "Otázka";
+"Authentication required" = "Vyžaduje sa overenie";

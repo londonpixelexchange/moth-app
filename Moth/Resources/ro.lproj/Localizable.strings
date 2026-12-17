@@ -50,7 +50,7 @@
 "All live panes in the current tab" = "Toate panourile în execuție din fila curentă";
 "Allow VT100 double-width and double-height lines" = "Permite linii VT100 cu lățime dublă și înălțime dublă";
 "Allow terminal programs to send desktop notifications" = "Permite programelor din terminal să trimită notificări pe desktop";
-"Allow terminal programs to write to the clipboard (OSC 52)" = "Permite programelor din terminal să scrie în clipboard (OSC 52)";
+"Allow terminal programs to write to the clipboard (OSC 52, OSC 5522)" = "Permite programelor din terminal să scrie în clipboard (OSC 52, OSC 5522)";
 "Allows terminal programs to enlarge individual lines. Turning this off returns existing double-size lines to normal and ignores new size requests. Applies to all profiles without restarting their shells." = "Permite programelor din terminal să mărească linii individuale. Dacă dezactivați opțiunea, liniile existente de dimensiune dublă revin la normal și noile solicitări de redimensionare sunt ignorate. Se aplică tuturor profilurilor fără repornirea shellurilor.";
 "Always repeat held keys in Moth" = "Repetă întotdeauna tastele menținute apăsate în Moth";
 "An available update waits for an update operation already in progress, and a manual check supersedes a pending launch result." = "O actualizare disponibilă așteaptă finalizarea actualizării aflate deja în curs. O verificare manuală înlocuiește rezultatul în așteptare al verificării de la lansare.";
@@ -1219,3 +1219,7 @@
 "The drop-down terminal remembers its size and position on each display until you close it." = "Terminalul derulant își amintește dimensiunea și poziția pe fiecare ecran până când îl închideți.";
 "Notification thumbnails stay inside banners that show only a title." = "Miniaturile notificărilor rămân în interiorul bannerelor care afișează doar un titlu.";
 "Corrected translations in Settings and release notes." = "S-au corectat traduceri în Configurări și în notele de lansare.";
+"Program status (OSC 7501), visibility reports (DEC 2033), multi-format clipboard support (OSC 5522) and drag-and-drop copying (OSC 72)." = "Starea programului (OSC 7501) · rapoarte de vizibilitate (DEC 2033) · clipboard cu mai multe formate (OSC 5522) · copiere prin glisare și fixare (OSC 72)";
+"Permission required" = "Este necesară permisiunea";
+"Question" = "Întrebare";
+"Authentication required" = "Este necesară autentificarea";

@@ -50,7 +50,7 @@
 "All live panes in the current tab" = "Vsa delujoča podokna v trenutnem zavihku";
 "Allow VT100 double-width and double-height lines" = "Dovoli vrstice dvojne širine in dvojne višine po standardu VT100";
 "Allow terminal programs to send desktop notifications" = "Dovoli programom v terminalu pošiljanje obvestil na namizje";
-"Allow terminal programs to write to the clipboard (OSC 52)" = "Dovoli programom v terminalu zapisovanje v odložišče (OSC 52)";
+"Allow terminal programs to write to the clipboard (OSC 52, OSC 5522)" = "Dovoli programom v terminalu zapisovanje v odložišče (OSC 52, OSC 5522)";
 "Allows terminal programs to enlarge individual lines. Turning this off returns existing double-size lines to normal and ignores new size requests. Applies to all profiles without restarting their shells." = "Programom v terminalu omogoča povečavo posameznih vrstic. Če možnost izklopite, se obstoječe vrstice dvojne velikosti povrnejo na običajno velikost, nove zahteve za spremembo velikosti pa se prezrejo. Velja za vse profile brez ponovnega zagona njihovih lupin.";
 "Always repeat held keys in Moth" = "V aplikaciji Moth vedno ponavljaj pridržane tipke";
 "An available update waits for an update operation already in progress, and a manual check supersedes a pending launch result." = "Razpoložljiva posodobitev počaka, da se posodobitev v teku konča. Ročno preverjanje ima prednost pred čakajočim rezultatom preverjanja ob zagonu.";
@@ -1219,3 +1219,7 @@
 "The drop-down terminal remembers its size and position on each display until you close it." = "Spustni terminal si zapomni svojo velikost in položaj na vsakem zaslonu, dokler ga ne zaprete.";
 "Notification thumbnails stay inside banners that show only a title." = "Sličice obvestil ostanejo znotraj pasic, ki prikazujejo le naslov.";
 "Corrected translations in Settings and release notes." = "Popravljeni so prevodi v nastavitvah in opombah ob izdaji.";
+"Program status (OSC 7501), visibility reports (DEC 2033), multi-format clipboard support (OSC 5522) and drag-and-drop copying (OSC 72)." = "Stanje programa (OSC 7501) · poročila o vidnosti (DEC 2033) · odložišče za več oblik zapisa (OSC 5522) · kopiranje z vlečenjem in spuščanjem (OSC 72)";
+"Permission required" = "Potrebno je dovoljenje";
+"Question" = "Vprašanje";
+"Authentication required" = "Potrebno je preverjanje pristnosti";

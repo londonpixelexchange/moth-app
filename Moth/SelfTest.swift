@@ -1268,6 +1268,14 @@ enum SelfTest {
             Task { @MainActor in await FeatureIntegrationChecks(app).previewDropDown() }
             return
         }
+        if CommandLine.arguments.contains("--protocols-only") {
+            var checks: [String:Bool] = [:]
+            terminalProtocolChecks(&checks)
+            let output = ProcessInfo.processInfo.environment["MOTH_TEST_RESULT"]!
+            try! JSONSerialization.data(withJSONObject:checks,options:[.prettyPrinted,.sortedKeys]).write(to:URL(fileURLWithPath:output))
+            app.windows.forEach { $0.stop() }
+            exit(checks.values.allSatisfy { $0 } ? 0 : 1)
+        }
         if CommandLine.arguments.contains("--features-only") { FeatureIntegrationChecks(app).run(); return }
         if CommandLine.arguments.contains("--renderer-queue-only") { TerminalRendererQueueChecks(app).run(); return }
         if CommandLine.arguments.contains("--glyphs-only") {
@@ -6464,6 +6472,7 @@ private final class FeatureIntegrationChecks {
     let historySentinel = "moth-saved-history-"+UUID().uuidString
     init(_ app: App) { self.app = app }
     func run() {
+        terminalProtocolChecks(&checks)
         inputMonitor = NSEvent.addLocalMonitorForEvents(matching:[.keyDown,.keyUp]) { _ in nil }
         do {
             try FileManager.default.createDirectory(at:directory,withIntermediateDirectories:true)
@@ -7064,4 +7073,143 @@ private final class FeatureIntegrationChecks {
         try? JSONSerialization.data(withJSONObject:checks,options:[.prettyPrinted,.sortedKeys]).write(to:URL(fileURLWithPath:output))
         print(checks); app.windows.forEach { $0.stop() }; exit(checks.values.allSatisfy{$0} ? 0:1)
     }
+}
+
+private func terminalProtocolChecks(_ checks: inout [String:Bool]) {
+    let view = DropCaptureView(frame:NSRect(x:0,y:0,width:640,height:400))
+    let board = NSPasteboard.withUniqueName()
+    defer { board.releaseGlobally() }
+    view.protocols.pasteboard = board
+    let esc = "\u{1b}", st = "\u{1b}\\", csi = "\u{1b}[?"
+    func osc(_ body: String) -> String { esc+"]"+body+st }
+    func b64(_ text: String) -> String { Data(text.utf8).base64EncodedString() }
+    func output() -> String {
+        defer { view.sent.removeAll() }
+        return String(decoding:view.sent,as:UTF8.self)
+    }
+    func feed(_ input: String) -> String {
+        view.feed(text:input)
+        return output()
+    }
+    let terminal = view.getTerminal()
+    terminal.updateVisibility(true)
+    checks["visibilityQueryDisabled"] = feed(csi+"2033$p"+csi+"998n") == csi+"2033;2$y"+csi+"999;1n"
+    checks["visibilityRepeatedEnable"] = feed(csi+"2033h"+csi+"2033h") == String(repeating:csi+"999;1n",count:2)
+    terminal.updateVisibility(false)
+    terminal.updateVisibility(false)
+    checks["visibilityDeduplicated"] = output() == csi+"999;2n"
+    checks["visibilityModeEnabled"] = feed(csi+"2033$p"+csi+"2033l") == csi+"2033;1$y"
+    terminal.updateVisibility(true)
+    checks["visibilityDisabled"] = output().isEmpty
+    checks["programStatusDetection"] = feed(osc("7501;?")) == osc("7501;"+ProgramStatus.capabilities)
+    _ = feed(osc("7501;state=working:id=build:app=make")+osc("7501;state=blocked:id=build/test:kind=auth:progress=42:title="+b64("Tests")))
+    let expectedStatus = "? "+localized("Authentication required")+" 42% make · Tests"
+    checks["programStatusInherited"] = view.protocols.summary == expectedStatus
+    _ = feed(osc("7501;state=error:id=build/test:msg="+b64("bad\ntext")))
+    checks["programStatusInvalid"] = view.protocols.summary == expectedStatus
+    _ = feed(osc("7501;state=clear:id=build"))
+    checks["programStatusSubtree"] = view.protocols.summary == nil
+    _ = feed(osc("7501;state=done:id=other")+osc("7501;state=working")+osc("133;A"))
+    checks["programStatusPrompt"] = view.protocols.summary == "✓ other"
+    _ = feed(osc("7501;state=working:progress=90:id=build")+osc("7501;state=working:id=build:title=VGVzdA"))
+    checks["programStatusReplace"] = view.protocols.summary == "◷ Test"
+    _ = feed(osc("7501;state=clear:id=a//b")+osc("7501;state=clear:id=a!")+osc("7501;state=clear:app="+String(repeating:"a",count:33)))
+    checks["programStatusInvalidIDCannotClearRoot"] = view.protocols.summary == "◷ Test"
+    _ = feed(esc+"[!p"+csi+"1049h"+csi+"1049l")
+    checks["programStatusSurvivesSoftReset"] = view.protocols.summary == "◷ Test"
+    let write = osc("5522;type=write:id=a")
+    let part = "5522;type=wdata:mime="+b64("text/plain")+";"
+    let finish = osc("5522;type=wdata")
+    view.advanced.allowRemoteClipboard = false
+    checks["clipboardWriteDenied"] = feed(write+finish) == osc("5522;type=write:status=EPERM:id=a")
+    view.advanced.allowRemoteClipboard = true
+    let alias = osc("5522;type=walias:mime="+b64("text/plain")+";"+b64("text/x-test"))
+    let reply = feed(write+osc(part+"Y")+osc(part+"WJj")+alias+finish)
+    checks["clipboardFragmentedWrite"] = reply == osc("5522;type=write:status=DONE:id=a") && board.string(forType:.string) == "abc"
+    _ = feed(csi+"5522h")
+    view.paste(view)
+    let aliasPassword = output().components(separatedBy:":pw=").dropFirst().first?.components(separatedBy:st).first ?? ""
+    let aliasRead = osc("5522;type=read:pw="+aliasPassword+":name="+b64("Paste event")+";"+b64("text/x-test"))
+    checks["clipboardAlias"] = feed(aliasRead).contains(";YWJj"+st)
+    _ = feed(csi+"5522l")
+    checks["clipboardAtomicFailure"] = feed(write+osc(part+"YQ")+finish+finish) == osc("5522;type=write:status=EINVAL:id=a") && board.string(forType:.string) == "abc"
+    checks["clipboardPrimary"] = feed(osc("5522;type=read:loc=primary;Lg==")) == osc("5522;type=read:status=ENOSYS")
+    let read = "5522;type=read"
+    checks["clipboardUnfocusedDenied"] = feed(osc(read+";"+b64("text/plain"))) == osc(read+":status=EPERM")
+    checks["pasteModeDetection"] = feed(csi+"5522$p"+csi+"5522h"+csi+"5522$p") == csi+"5522;2$y"+csi+"5522;1$y"
+    view.paste(view)
+    let event = output()
+    let password = event.components(separatedBy:":pw=").dropFirst().first?.components(separatedBy:st).first ?? ""
+    let request = osc(read+":pw="+password+":name="+b64("Paste event")+";"+b64("text/plain"))
+    checks["pasteGrantOnce"] = !password.isEmpty && feed(request).contains(";YWJj"+st) && feed(request) == osc(read+":status=EPERM")
+    view.paste(view)
+    let second = output().components(separatedBy:":pw=").dropFirst().first?.components(separatedBy:st).first ?? ""
+    let bytes = Data((0..<4096).map { UInt8(truncatingIfNeeded:$0) })
+    let binary = bytes.base64EncodedString()
+    let payload = (bytes+Data([1,2])).base64EncodedString()
+    let mime = b64("application/octet-stream")
+    let binaryPart = "5522;type=wdata:mime="+mime+";"
+    let firstChunk = osc(binaryPart+String(payload.prefix(5460)))
+    let packets = write+osc(part+"YWJj")+firstChunk+osc(binaryPart+String(payload.dropFirst(5460)))+finish
+    var offset = packets.startIndex
+    var replies = ""
+    while offset < packets.endIndex {
+        let end = packets.index(offset,offsetBy:137,limitedBy:packets.endIndex) ?? packets.endIndex
+        replies += feed(String(packets[offset..<end]))
+        offset = end
+    }
+    checks["clipboardMultiFormat"] = replies == osc("5522;type=write:status=DONE:id=a") && board.string(forType:.string) == "abc"
+    func binaryRead(_ token:String) -> String { osc(read+":pw="+token+":name="+b64("Paste event")+";"+mime) }
+    checks["pasteGrantChange"] = feed(binaryRead(second)) == osc(read+":status=EPERM")
+    view.paste(view)
+    let third = output().components(separatedBy:":pw=").dropFirst().first?.components(separatedBy:st).first ?? ""
+    let header = read+":status=DATA:mime="+mime+";"
+    let expected = osc(read+":status=OK")+osc(header+binary)+osc(header+"AQI=")+osc(read+":status=DONE")
+    checks["clipboardBinaryChunks"] = feed(binaryRead(third)) == expected
+    checks["clipboardEchoIgnored"] = feed(expected).isEmpty
+    if CommandLine.arguments.contains("--clipboard-limits") {
+        let chunk = osc(binaryPart+String(repeating:"A",count:4096))
+        for extra in 0...1 {
+            let change = board.changeCount
+            _ = feed(write)
+            for _ in 0..<(64*1024*1024/3072) { _ = feed(chunk) }
+            let tail = Data(count:64*1024*1024%3072+extra).base64EncodedString()
+            let result = feed(osc(binaryPart+tail)+finish)
+            if extra == 0 {
+                checks["clipboardAtLimit"] = result == osc("5522;type=write:status=DONE:id=a") && board.changeCount != change
+            } else {
+                checks["clipboardOverLimit"] = result == osc("5522;type=write:status=EFBIG:id=a") && board.changeCount == change
+            }
+        }
+    }
+    _ = feed(csi+"5522l")
+    checks["pasteModeDisabled"] = feed(csi+"5522$p") == csi+"5522;2$y"
+    _ = feed(write+osc(part+"YWJj")+finish)
+    view.readOnly = true
+    let beforeWrite = board.changeCount
+    _ = feed(write+finish)
+    checks["clipboardReadOnly"] = board.changeCount == beforeWrite
+    view.readOnly = false
+    _ = feed(osc("72;t=a:i=7:m=1;text/")+osc("72;i=8;plain"))
+    checks["dragMixedRoutes"] = !view.protocols.acceptsDrops
+    checks["dragDetection"] = feed(osc("72;t=q:i=17")) == osc("72;t=q:i=17;")
+    _ = feed(osc("72;t=a:i=5;text/plain"))
+    _ = view.protocols.hover(board,at:.zero,copy:true)
+    checks["dragHover"] = output().contains("72;t=m:i=5:")
+    checks["dragReadBeforeDrop"] = feed(osc("72;t=r:x=1")) == osc("72;t=R:x=1:i=5;EPERM")
+    _ = feed(osc("72;t=m:o=1;text/plain"))
+    checks["dragDrop"] = view.protocols.drop(board,at:.zero) && output().contains("72;t=M:i=5:")
+    checks["dragRead"] = feed(osc("72;t=r:x=1")).contains(":m=1;YWJj"+st)
+    _ = feed(osc("72;t=r:o=1"))
+    checks["dragRelease"] = feed(osc("72;t=r:x=1")).contains("EPERM")
+    _ = view.protocols.hover(board,at:.zero,copy:true)
+    _ = output()
+    view.protocols.exit()
+    checks["dragLeave"] = output().contains(":x=-1:y=-1;") && !view.protocols.drop(board,at:.zero)
+    checks["dragOfferRequiresGesture"] = feed(osc("72;t=o:x=1:i=8")+osc("72;t=o:o=1;text/plain")) == osc("72;t=E:i=8;EPERM")
+    _ = feed(csi+"5522h"+csi+"2033h"+esc+"c")
+    checks["protocolReset"] = !view.protocols.acceptsDrops && view.protocols.summary == nil && !terminal.pasteEvents && feed(csi+"2033$p") == csi+"2033;2$y"
+    view.replayingSession = true
+    let change = board.changeCount
+    checks["protocolReplay"] = feed(write+finish+osc("72;t=a")+osc("7501;state=error")).isEmpty && board.changeCount == change && !view.protocols.acceptsDrops && view.protocols.summary == nil
 }

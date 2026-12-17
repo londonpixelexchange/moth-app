@@ -50,7 +50,7 @@
 "All live panes in the current tab" = "Alle aktive ruder på det aktuelle faneblad";
 "Allow VT100 double-width and double-height lines" = "Tillad VT100-linjer med dobbelt bredde og dobbelt højde";
 "Allow terminal programs to send desktop notifications" = "Tillad, at terminalprogrammer sender notifikationer til skrivebordet";
-"Allow terminal programs to write to the clipboard (OSC 52)" = "Tillad, at terminalprogrammer skriver til udklipsholderen (OSC 52)";
+"Allow terminal programs to write to the clipboard (OSC 52, OSC 5522)" = "Tillad, at terminalprogrammer skriver til udklipsholderen (OSC 52, OSC 5522)";
 "Allows terminal programs to enlarge individual lines. Turning this off returns existing double-size lines to normal and ignores new size requests. Applies to all profiles without restarting their shells." = "Tillader terminalprogrammer at forstørre enkelte linjer. Hvis du slår funktionen fra, får linjer i dobbelt størrelse normal størrelse igen, og nye anmodninger om størrelse ignoreres. Gælder for alle profiler uden at genstarte deres skaller.";
 "Always repeat held keys in Moth" = "Gentag altid taster, der holdes nede i Moth";
 "An available update waits for an update operation already in progress, and a manual check supersedes a pending launch result." = "En tilgængelig opdatering venter på en igangværende opdatering. En manuel søgning erstatter et ventende resultat fra appens start.";
@@ -1219,3 +1219,7 @@
 "The drop-down terminal remembers its size and position on each display until you close it." = "Rullegardinsterminalen husker sin størrelse og placering på hver skærm, indtil du lukker den.";
 "Notification thumbnails stay inside banners that show only a title." = "Miniaturer i notifikationer bliver inden for bannere, der kun viser en titel.";
 "Corrected translations in Settings and release notes." = "Rettet oversættelser i Indstillinger og udgivelsesnoterne.";
+"Program status (OSC 7501), visibility reports (DEC 2033), multi-format clipboard support (OSC 5522) and drag-and-drop copying (OSC 72)." = "Programstatus (OSC 7501) · synlighedsrapporter (DEC 2033) · udklipsholder med flere formater (OSC 5522) · kopiering med træk og slip (OSC 72)";
+"Permission required" = "Tilladelse kræves";
+"Question" = "Spørgsmål";
+"Authentication required" = "Godkendelse kræves";

@@ -50,7 +50,7 @@
 "All live panes in the current tab" = "Geçerli sekmedeki çalışan tüm bölmeler";
 "Allow VT100 double-width and double-height lines" = "Çift genişlikte ve çift yükseklikte VT100 satırlarına izin ver";
 "Allow terminal programs to send desktop notifications" = "Terminal programlarının masaüstü bildirimleri göndermesine izin ver";
-"Allow terminal programs to write to the clipboard (OSC 52)" = "Terminal programlarının panoya yazmasına izin ver (OSC 52)";
+"Allow terminal programs to write to the clipboard (OSC 52, OSC 5522)" = "Terminal programlarının panoya yazmasına izin ver (OSC 52, OSC 5522)";
 "Allows terminal programs to enlarge individual lines. Turning this off returns existing double-size lines to normal and ignores new size requests. Applies to all profiles without restarting their shells." = "Terminal programlarının tek tek satırları büyütmesine izin verir. Bu seçeneği kapattığınızda çift boyutlu satırlar normale döner ve yeni boyut istekleri yok sayılır. Kabuklar yeniden başlatılmadan tüm profillere uygulanır.";
 "Always repeat held keys in Moth" = "Moth’ta basılı tutulan tuşları her zaman yinele";
 "An available update waits for an update operation already in progress, and a manual check supersedes a pending launch result." = "Bir güncelleme işlemi zaten sürüyorsa kullanılabilir güncelleme bekler. Elle başlatılan denetim, açılışta yapılan denetimin bekleyen sonucunun yerini alır.";
@@ -1219,3 +1219,7 @@
 "The drop-down terminal remembers its size and position on each display until you close it." = "Açılır terminal, siz kapatana kadar her ekrandaki boyutunu ve konumunu hatırlar.";
 "Notification thumbnails stay inside banners that show only a title." = "Bildirim küçük resimleri, yalnızca başlık gösteren afişlerin içinde kalır.";
 "Corrected translations in Settings and release notes." = "Ayarlar ve sürüm notlarındaki çeviriler düzeltildi.";
+"Program status (OSC 7501), visibility reports (DEC 2033), multi-format clipboard support (OSC 5522) and drag-and-drop copying (OSC 72)." = "Program durumu (OSC 7501) · görünürlük raporları (DEC 2033) · çok biçimli pano (OSC 5522) · sürükleyip bırakarak kopyalama (OSC 72)";
+"Permission required" = "İzin gerekiyor";
+"Question" = "Soru";
+"Authentication required" = "Kimlik doğrulaması gerekiyor";
