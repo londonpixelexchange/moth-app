@@ -269,6 +269,7 @@
 "Copy the current appearance and session defaults into a named profile." = "Sao chép giao diện hiện tại và các giá trị mặc định của phiên vào một hồ sơ có tên.";
 "Copying long lines after scrollback has accumulated no longer inserts newlines where text wraps at the window edge. Original line breaks are preserved." = "Khi lịch sử cuộn đã tích lũy, việc sao chép dòng dài không còn chèn ký tự xuống dòng tại nơi văn bản tự ngắt ở mép cửa sổ. Các dấu ngắt dòng gốc được giữ nguyên.";
 "Corner radius (pt)" = "Bán kính góc (điểm)";
+"Corrected translations for mouse pointer behaviour, session recovery warnings and font metrics." = "Đã sửa bản dịch cho hành vi của con trỏ chuột, cảnh báo khôi phục phiên và thông số phông chữ.";
 "Couldn’t Read Detached Sessions…" = "Không thể đọc các phiên đã tách…";
 "Couldn’t check for updates" = "Không thể kiểm tra bản cập nhật";
 "Couldn’t check for updates." = "Không thể kiểm tra bản cập nhật.";

@@ -269,6 +269,7 @@
 "Copy the current appearance and session defaults into a named profile." = "Copier l’apparence actuelle et les réglages de session par défaut dans un profil nommé.";
 "Copying long lines after scrollback has accumulated no longer inserts newlines where text wraps at the window edge. Original line breaks are preserved." = "Lorsque l’historique s’est rempli, copier de longues lignes n’insère plus de saut de ligne aux retours automatiques en bord de fenêtre. Les sauts de ligne d’origine sont conservés.";
 "Corner radius (pt)" = "Rayon des angles (pt)";
+"Corrected translations for mouse pointer behaviour, session recovery warnings and font metrics." = "Correction des traductions relatives au comportement du pointeur de la souris, aux avertissements de récupération de session et aux métriques de police.";
 "Couldn’t Read Detached Sessions…" = "Impossible de lire les sessions détachées…";
 "Couldn’t check for updates" = "Impossible de rechercher les mises à jour";
 "Couldn’t check for updates." = "Impossible de rechercher les mises à jour.";

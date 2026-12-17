@@ -269,6 +269,7 @@
 "Copy the current appearance and session defaults into a named profile." = "Kopieer de huidige weergave en standaardinstellingen voor sessies naar een profiel met een naam.";
 "Copying long lines after scrollback has accumulated no longer inserts newlines where text wraps at the window edge. Original line breaks are preserved." = "Bij het kopiëren van lange regels nadat de scrolgeschiedenis is gegroeid, worden geen regeleinden meer ingevoegd waar tekst aan de vensterrand doorloopt op de volgende regel. Oorspronkelijke regeleinden blijven behouden.";
 "Corner radius (pt)" = "Hoekstraal (pt)";
+"Corrected translations for mouse pointer behaviour, session recovery warnings and font metrics." = "Vertalingen voor het gedrag van de muisaanwijzer, waarschuwingen voor sessieherstel en lettertypemetrieken gecorrigeerd.";
 "Couldn’t Read Detached Sessions…" = "Losgekoppelde sessies kunnen niet worden gelezen…";
 "Couldn’t check for updates" = "Kan niet zoeken naar updates";
 "Couldn’t check for updates." = "Er kan niet naar updates worden gezocht.";

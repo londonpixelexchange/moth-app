@@ -269,6 +269,7 @@
 "Copy the current appearance and session defaults into a named profile." = "Kopier gjeldende utseende og standardinnstillinger for økter til en navngitt profil.";
 "Copying long lines after scrollback has accumulated no longer inserts newlines where text wraps at the window edge. Original line breaks are preserved." = "Når det er samlet opp historikk, settes det ikke lenger inn linjeskift ved vinduskanten når du kopierer lange linjer med automatisk tekstbryting. De opprinnelige linjeskiftene beholdes.";
 "Corner radius (pt)" = "Hjørneradius (pkt.)";
+"Corrected translations for mouse pointer behaviour, session recovery warnings and font metrics." = "Rettet oversettelser for musepekerens oppførsel, advarsler om gjenoppretting av økter og skriftmetrikk.";
 "Couldn’t Read Detached Sessions…" = "Kunne ikke lese frakoblede økter…";
 "Couldn’t check for updates" = "Kunne ikke se etter oppdateringer";
 "Couldn’t check for updates." = "Kunne ikke se etter oppdateringer.";

@@ -269,6 +269,7 @@
 "Copy the current appearance and session defaults into a named profile." = "คัดลอกลักษณะที่ปรากฏปัจจุบันและค่าเริ่มต้นของเซสชั่นลงในโปรไฟล์ที่ตั้งชื่อไว้";
 "Copying long lines after scrollback has accumulated no longer inserts newlines where text wraps at the window edge. Original line breaks are preserved." = "เมื่อมีประวัติการเลื่อนย้อนกลับสะสมอยู่ การคัดลอกบรรทัดยาวจะไม่แทรกตัวแบ่งบรรทัดตรงจุดที่ข้อความตัดขึ้นบรรทัดใหม่ที่ขอบหน้าต่างอีกต่อไป โดยจะคงตัวแบ่งบรรทัดเดิมไว้";
 "Corner radius (pt)" = "รัศมีมุม (จุด)";
+"Corrected translations for mouse pointer behaviour, session recovery warnings and font metrics." = "แก้ไขคำแปลสำหรับลักษณะการทำงานของตัวชี้เมาส์ คำเตือนการกู้คืนเซสชัน และเมตริกของฟอนต์";
 "Couldn’t Read Detached Sessions…" = "ไม่สามารถอ่านเซสชั่นที่แยกออกได้…";
 "Couldn’t check for updates" = "ไม่สามารถตรวจหารายการอัปเดตได้";
 "Couldn’t check for updates." = "ไม่สามารถตรวจหารายการอัปเดตได้";

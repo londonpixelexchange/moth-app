@@ -269,6 +269,7 @@
 "Copy the current appearance and session defaults into a named profile." = "Az aktuális megjelenés és a munkamenetek alapbeállításainak másolása elnevezett profilba.";
 "Copying long lines after scrollback has accumulated no longer inserts newlines where text wraps at the window edge. Original line breaks are preserved." = "Ha már van kimeneti előzmény, a hosszú sorok másolásakor a Moth nem szúr be új sorokat az ablak szélénél tördelt szövegbe. Az eredeti sortörések megmaradnak.";
 "Corner radius (pt)" = "Saroksugár (pont)";
+"Corrected translations for mouse pointer behaviour, session recovery warnings and font metrics." = "Javítottuk az egérmutató viselkedésére, a munkamenet-helyreállítási figyelmeztetésekre és a betűtípus-metrikákra vonatkozó fordításokat.";
 "Couldn’t Read Detached Sessions…" = "A leválasztott munkamenetek nem olvashatók…";
 "Couldn’t check for updates" = "Nem sikerült frissítéseket keresni";
 "Couldn’t check for updates." = "Nem sikerült frissítéseket keresni.";

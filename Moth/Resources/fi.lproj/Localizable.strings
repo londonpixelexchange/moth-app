@@ -269,6 +269,7 @@
 "Copy the current appearance and session defaults into a named profile." = "Kopioi nykyinen ulkoasu ja istunnon oletusasetukset nimettyyn profiiliin.";
 "Copying long lines after scrollback has accumulated no longer inserts newlines where text wraps at the window edge. Original line breaks are preserved." = "Pitkien rivien kopiointi vierityshistorian kerryttyä ei enää lisää rivinvaihtoja kohtiin, joissa teksti rivittyy ikkunan reunassa. Alkuperäiset rivinvaihdot säilyvät.";
 "Corner radius (pt)" = "Kulman säde (pt)";
+"Corrected translations for mouse pointer behaviour, session recovery warnings and font metrics." = "Korjattu käännökset, jotka koskevat hiiren osoittimen toimintaa, istunnon palautusvaroituksia ja fonttien metriikoita.";
 "Couldn’t Read Detached Sessions…" = "Irrotettuja istuntoja ei voitu lukea…";
 "Couldn’t check for updates" = "Päivityksiä ei voitu etsiä";
 "Couldn’t check for updates." = "Päivityksiä ei voitu etsiä.";

@@ -269,6 +269,7 @@
 "Copy the current appearance and session defaults into a named profile." = "現在の外観とセッションのデフォルト設定を名前付きプロファイルにコピーします。";
 "Copying long lines after scrollback has accumulated no longer inserts newlines where text wraps at the window edge. Original line breaks are preserved." = "履歴がたまった状態で長い行をコピーしても、ウインドウ端で折り返した位置に改行が入らなくなりました。元の改行は保持されます。";
 "Corner radius (pt)" = "角の半径（pt）";
+"Corrected translations for mouse pointer behaviour, session recovery warnings and font metrics." = "マウスポインタの動作、セッション復元の警告、フォントメトリクスに関する翻訳を修正しました。";
 "Couldn’t Read Detached Sessions…" = "切り離したセッションを読み込めませんでした…";
 "Couldn’t check for updates" = "アップデートを確認できませんでした";
 "Couldn’t check for updates." = "アップデートを確認できませんでした。";

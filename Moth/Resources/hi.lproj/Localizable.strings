@@ -269,6 +269,7 @@
 "Copy the current appearance and session defaults into a named profile." = "मौजूदा दिखावट और सत्र के डिफ़ॉल्ट विकल्प नाम वाली प्रोफ़ाइल में कॉपी करें।";
 "Copying long lines after scrollback has accumulated no longer inserts newlines where text wraps at the window edge. Original line breaks are preserved." = "स्क्रॉलबैक इतिहास इकट्ठा होने के बाद लंबी पंक्तियाँ कॉपी करते समय अब विंडो के किनारे पर अपने आप लिपटने वाले टेक्स्ट में नई पंक्ति के चिह्न नहीं जुड़ते। मूल पंक्ति विराम बने रहते हैं।";
 "Corner radius (pt)" = "कोने की त्रिज्या (pt)";
+"Corrected translations for mouse pointer behaviour, session recovery warnings and font metrics." = "माउस पॉइंटर के व्यवहार, सत्र पुनर्प्राप्ति चेतावनियों और फ़ॉन्ट मेट्रिक्स के अनुवाद ठीक किए गए।";
 "Couldn’t Read Detached Sessions…" = "अलग किए गए सत्र पढ़े नहीं जा सके…";
 "Couldn’t check for updates" = "अपडेट की जाँच नहीं हो सकी";
 "Couldn’t check for updates." = "अपडेट की जाँच नहीं हो सकी।";

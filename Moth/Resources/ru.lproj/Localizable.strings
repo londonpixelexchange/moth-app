@@ -269,6 +269,7 @@
 "Copy the current appearance and session defaults into a named profile." = "Скопируйте текущее оформление и настройки сеанса по умолчанию в именованный профиль.";
 "Copying long lines after scrollback has accumulated no longer inserts newlines where text wraps at the window edge. Original line breaks are preserved." = "После накопления истории прокрутки при копировании длинных строк больше не добавляются разрывы в местах переноса текста у края окна. Исходные разрывы строк сохраняются.";
 "Corner radius (pt)" = "Радиус скругления (пт)";
+"Corrected translations for mouse pointer behaviour, session recovery warnings and font metrics." = "Исправлены переводы, касающиеся поведения указателя мыши, предупреждений о восстановлении сеанса и метрик шрифтов.";
 "Couldn’t Read Detached Sessions…" = "Не удалось прочитать данные отсоединённых сеансов…";
 "Couldn’t check for updates" = "Не удалось проверить наличие обновлений";
 "Couldn’t check for updates." = "Не удалось проверить наличие обновлений.";

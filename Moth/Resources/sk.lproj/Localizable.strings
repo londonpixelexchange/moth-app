@@ -269,6 +269,7 @@
 "Copy the current appearance and session defaults into a named profile." = "Skopírovať aktuálny vzhľad a predvolené nastavenia relácií do pomenovaného profilu.";
 "Copying long lines after scrollback has accumulated no longer inserts newlines where text wraps at the window edge. Original line breaks are preserved." = "Pri kopírovaní dlhých riadkov po nahromadení histórie výstupu sa už nevkladajú nové riadky tam, kde sa text zalamuje na okraji okna. Pôvodné zalomenia riadkov sa zachovajú.";
 "Corner radius (pt)" = "Polomer zaoblenia rohov (b.)";
+"Corrected translations for mouse pointer behaviour, session recovery warnings and font metrics." = "Opravené preklady týkajúce sa správania ukazovateľa myši, upozornení na obnovenie relácie a metrík písma.";
 "Couldn’t Read Detached Sessions…" = "Odpojené relácie sa nepodarilo načítať…";
 "Couldn’t check for updates" = "Nepodarilo sa vyhľadať aktualizácie";
 "Couldn’t check for updates." = "Nepodarilo sa vyhľadať aktualizácie.";

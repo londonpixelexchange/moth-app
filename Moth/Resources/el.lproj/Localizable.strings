@@ -269,6 +269,7 @@
 "Copy the current appearance and session defaults into a named profile." = "Αντιγράψτε την τρέχουσα εμφάνιση και τις προεπιλογές συνεδρίας σε επώνυμο προφίλ.";
 "Copying long lines after scrollback has accumulated no longer inserts newlines where text wraps at the window edge. Original line breaks are preserved." = "Κατά την αντιγραφή μεγάλων γραμμών μετά τη συσσώρευση ιστορικού κύλισης, δεν προστίθενται πλέον αλλαγές γραμμής στα σημεία όπου το κείμενο αναδιπλώνεται στην άκρη του παραθύρου. Οι αρχικές αλλαγές γραμμής διατηρούνται.";
 "Corner radius (pt)" = "Ακτίνα γωνίας (στιγμές)";
+"Corrected translations for mouse pointer behaviour, session recovery warnings and font metrics." = "Διορθώθηκαν οι μεταφράσεις για τη συμπεριφορά του δείκτη του ποντικιού, τις προειδοποιήσεις ανάκτησης συνεδρίας και τις μετρικές γραμματοσειράς.";
 "Couldn’t Read Detached Sessions…" = "Αδυναμία ανάγνωσης αποσυνδεδεμένων συνεδριών…";
 "Couldn’t check for updates" = "Δεν ήταν δυνατός ο έλεγχος για ενημερώσεις";
 "Couldn’t check for updates." = "Δεν ήταν δυνατός ο έλεγχος για ενημερώσεις.";

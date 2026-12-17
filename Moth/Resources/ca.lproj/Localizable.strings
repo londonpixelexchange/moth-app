@@ -269,6 +269,7 @@
 "Copy the current appearance and session defaults into a named profile." = "Copia l’aspecte actual i els valors per omissió de la sessió en un perfil amb nom.";
 "Copying long lines after scrollback has accumulated no longer inserts newlines where text wraps at the window edge. Original line breaks are preserved." = "En copiar línies llargues després d’acumular historial de desplaçament, ja no s’insereixen salts de línia als punts on el text s’ajusta a la vora de la finestra. Es conserven els salts de línia originals.";
 "Corner radius (pt)" = "Radi de les cantonades (pt)";
+"Corrected translations for mouse pointer behaviour, session recovery warnings and font metrics." = "S'han corregit les traduccions del comportament del punter del ratolí, dels avisos de recuperació de la sessió i de les mètriques del tipus de lletra.";
 "Couldn’t Read Detached Sessions…" = "No s’han pogut llegir les sessions desconnectades…";
 "Couldn’t check for updates" = "No s’han pogut cercar actualitzacions";
 "Couldn’t check for updates." = "No s’han pogut cercar actualitzacions.";

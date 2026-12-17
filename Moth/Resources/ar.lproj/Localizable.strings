@@ -269,6 +269,7 @@
 "Copy the current appearance and session defaults into a named profile." = "انسخ المظهر الحالي وإعدادات الجلسة الافتراضية إلى ملف تعريف مسمّى.";
 "Copying long lines after scrollback has accumulated no longer inserts newlines where text wraps at the window edge. Original line breaks are preserved." = "لم يعد نسخ الأسطر الطويلة بعد تراكم سجل التمرير يدرج فواصل أسطر في مواضع التفاف النص عند حافة النافذة. تُحفظ فواصل الأسطر الأصلية.";
 "Corner radius (pt)" = "نصف قطر الزاوية (بالنقاط)";
+"Corrected translations for mouse pointer behaviour, session recovery warnings and font metrics." = "تم تصحيح ترجمات سلوك مؤشر الماوس وتحذيرات استعادة الجلسة ومقاييس الخط.";
 "Couldn’t Read Detached Sessions…" = "تعذّرت قراءة الجلسات المفصولة…";
 "Couldn’t check for updates" = "تعذّر البحث عن تحديثات";
 "Couldn’t check for updates." = "تعذّر البحث عن تحديثات.";

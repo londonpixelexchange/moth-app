@@ -269,6 +269,7 @@
 "Copy the current appearance and session defaults into a named profile." = "Afrita núverandi útlit og sjálfgefnar setustillingar í nefnt snið.";
 "Copying long lines after scrollback has accumulated no longer inserts newlines where text wraps at the window edge. Original line breaks are preserved." = "Þegar úttakssagan hefur lengst bætast ekki lengur við línuskil þar sem texti brotnar við gluggajaðar þegar langar línur eru afritaðar. Upprunaleg línuskil haldast.";
 "Corner radius (pt)" = "Hornradíus (pt)";
+"Corrected translations for mouse pointer behaviour, session recovery warnings and font metrics." = "Leiðréttar þýðingar fyrir hegðun músarbendils, viðvaranir um endurheimt lotu og leturmælingar.";
 "Couldn’t Read Detached Sessions…" = "Ekki tókst að lesa aftengdar setur…";
 "Couldn’t check for updates" = "Ekki tókst að leita að uppfærslum";
 "Couldn’t check for updates." = "Ekki tókst að leita að uppfærslum.";

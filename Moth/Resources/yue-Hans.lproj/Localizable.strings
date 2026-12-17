@@ -269,6 +269,7 @@
 "Copy the current appearance and session defaults into a named profile." = "将目前外观同工作阶段预设值复制到有名称嘅描述档。";
 "Copying long lines after scrollback has accumulated no longer inserts newlines where text wraps at the window edge. Original line breaks are preserved." = "累积咗回卷记录之后复制长行，唔会再喺视窗边缘自动换行嘅位置插入换行符号。原有换行符号会保留。";
 "Corner radius (pt)" = "圆角半径（点）";
+"Corrected translations for mouse pointer behaviour, session recovery warnings and font metrics." = "已经修正咗鼠标指针行为、会话恢复警告同字体度量嘅翻译。";
 "Couldn’t Read Detached Sessions…" = "无法读取已分离嘅工作阶段…";
 "Couldn’t check for updates" = "无法检查更新";
 "Couldn’t check for updates." = "无法检查更新。";

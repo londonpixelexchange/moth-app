@@ -269,6 +269,7 @@
 "Copy the current appearance and session defaults into a named profile." = "Kopirajte trenutni videz in privzete nastavitve sej v poimenovani profil.";
 "Copying long lines after scrollback has accumulated no longer inserts newlines where text wraps at the window edge. Original line breaks are preserved." = "Pri kopiranju dolgih vrstic po kopičenju zgodovine pomikanja se na mestih, kjer se besedilo prelomi ob robu okna, ne vstavljajo več nove vrstice. Izvirni prelomi vrstic se ohranijo.";
 "Corner radius (pt)" = "Polmer vogala (točke)";
+"Corrected translations for mouse pointer behaviour, session recovery warnings and font metrics." = "Popravljeni prevodi za delovanje kazalca miške, opozorila o obnovitvi seje in metrike pisave.";
 "Couldn’t Read Detached Sessions…" = "Odklopljenih sej ni bilo mogoče prebrati…";
 "Couldn’t check for updates" = "Ni bilo mogoče preveriti, ali so na voljo posodobitve";
 "Couldn’t check for updates." = "Ni bilo mogoče preveriti, ali so na voljo posodobitve.";

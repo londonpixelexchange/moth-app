@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.37.1
+
+### Fixed
+
+- Corrected translations for mouse pointer behaviour, session recovery warnings and font metrics.
+
 ## 0.37.0
 
 ### Added

@@ -269,6 +269,7 @@
 "Copy the current appearance and session defaults into a named profile." = "Copiați aspectul curent și configurările implicite ale sesiunii într-un profil denumit.";
 "Copying long lines after scrollback has accumulated no longer inserts newlines where text wraps at the window edge. Original line breaks are preserved." = "La copierea liniilor lungi după acumularea istoricului de derulare nu se mai inserează întreruperi de linie acolo unde textul trece automat pe rândul următor la marginea ferestrei. Se păstrează întreruperile de linie inițiale.";
 "Corner radius (pt)" = "Raza colțurilor (pt)";
+"Corrected translations for mouse pointer behaviour, session recovery warnings and font metrics." = "Au fost corectate traducerile pentru comportamentul cursorului mouse-ului, avertismentele de recuperare a sesiunii și metricile fonturilor.";
 "Couldn’t Read Detached Sessions…" = "Nu s-au putut citi sesiunile detașate…";
 "Couldn’t check for updates" = "Nu s-au putut căuta actualizări";
 "Couldn’t check for updates." = "Nu s-au putut căuta actualizări.";

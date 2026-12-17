@@ -269,6 +269,7 @@
 "Copy the current appearance and session defaults into a named profile." = "Salin penampilan semasa dan seting lalai sesi ke profil bernama.";
 "Copying long lines after scrollback has accumulated no longer inserts newlines where text wraps at the window edge. Original line breaks are preserved." = "Menyalin baris panjang selepas sejarah skrol terkumpul tidak lagi menyisipkan baris baharu apabila teks dibalut di tepi tetingkap. Pemisah baris asal dikekalkan.";
 "Corner radius (pt)" = "Jejari penjuru (pt)";
+"Corrected translations for mouse pointer behaviour, session recovery warnings and font metrics." = "Membetulkan terjemahan untuk tingkah laku penuding tetikus, amaran pemulihan sesi dan metrik fon.";
 "Couldn’t Read Detached Sessions…" = "Tidak Dapat Membaca Sesi yang Ditanggalkan…";
 "Couldn’t check for updates" = "Tidak dapat menyemak kemas kini";
 "Couldn’t check for updates." = "Tidak dapat menyemak kemas kini.";

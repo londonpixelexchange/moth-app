@@ -269,6 +269,7 @@
 "Copy the current appearance and session defaults into a named profile." = "Geçerli görünümü ve saptanmış oturum ayarlarını adlandırılmış bir profile kopyalayın.";
 "Copying long lines after scrollback has accumulated no longer inserts newlines where text wraps at the window edge. Original line breaks are preserved." = "Geri kaydırma geçmişi biriktikten sonra uzun satırları kopyalarken artık metnin pencere kenarında alt satıra geçtiği yerlere satır sonları eklenmiyor. Özgün satır sonları korunuyor.";
 "Corner radius (pt)" = "Köşe yarıçapı (pt)";
+"Corrected translations for mouse pointer behaviour, session recovery warnings and font metrics." = "Fare imlecinin davranışı, oturum kurtarma uyarıları ve yazı tipi metriklerine ilişkin çeviriler düzeltildi.";
 "Couldn’t Read Detached Sessions…" = "Ayrılmış Oturumlar Okunamadı…";
 "Couldn’t check for updates" = "Güncellemeler denetlenemedi";
 "Couldn’t check for updates." = "Güncellemeler denetlenemedi.";
