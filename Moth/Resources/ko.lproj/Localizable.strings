@@ -1218,3 +1218,4 @@
 "Choose from five drop-down terminal animations and adjust their speed." = "다섯 가지 드롭다운 터미널 애니메이션 중에서 선택하고 속도를 조절할 수 있습니다.";
 "The drop-down terminal remembers its size and position on each display until you close it." = "드롭다운 터미널을 닫을 때까지 각 디스플레이에서의 크기와 위치가 기억됩니다.";
 "Notification thumbnails stay inside banners that show only a title." = "제목만 표시하는 배너에서 알림 썸네일이 배너 안에 유지됩니다.";
+"Corrected translations in Settings and release notes." = "설정 및 릴리스 노트의 번역을 수정했습니다.";

@@ -1214,7 +1214,8 @@
 "Glide" = "流暢滑動";
 "Fade" = "淡入淡出";
 "Fold" = "摺疊";
-"Power Down" = "屏幕熄滅";
+"Power Down" = "螢幕熄滅";
 "Choose from five drop-down terminal animations and adjust their speed." = "從五款下拉式終端機動畫中選擇，並調校其速度。";
 "The drop-down terminal remembers its size and position on each display until you close it." = "下拉式終端機會記住其在每部顯示器上的大小和位置，直至你將其關閉。";
 "Notification thumbnails stay inside banners that show only a title." = "通知縮圖會保持在只顯示標題的橫額內。";
+"Corrected translations in Settings and release notes." = "已修正設定和版本說明中的翻譯。";

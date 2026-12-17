@@ -1218,3 +1218,4 @@
 "Choose from five drop-down terminal animations and adjust their speed." = "5種類のドロップダウンターミナルのアニメーションから選択し、速度を調整できます。";
 "The drop-down terminal remembers its size and position on each display until you close it." = "ドロップダウンターミナルは、閉じるまで各ディスプレイでのサイズと位置を記憶します。";
 "Notification thumbnails stay inside banners that show only a title." = "タイトルのみを表示するバナーで、通知のサムネールがバナー内に収まります。";
+"Corrected translations in Settings and release notes." = "設定とリリースノートの翻訳を修正しました。";

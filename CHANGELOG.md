@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.38.1
+
+### Fixed
+
+- Corrected translations in Settings and release notes.
+
 ## 0.38.0
 
 ### Added
