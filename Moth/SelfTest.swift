@@ -4904,13 +4904,24 @@ private final class LinkOpeningChecks: TerminalViewDelegate {
             _ = osc(99,"i=job:p=buttons;Open\u{2028}閉じる")
             guard let job = notices.last, job.icon == data else { checks[key] = false; continue }
             let content = UNMutableNotificationContent()
+            content.title = job.title
             let file = NoticeImage.attach(job,to:content)
             checks[key] = file != nil && content.attachments.count == 1
+            checks[key+"TitleOnly"] = content.title == localized("Notification") && content.body == job.title
             if let file { try? FileManager.default.removeItem(at:file) }
             _ = osc(99,"i=other:g=cache;Another")
             checks[key+"Cache"] = notices.last?.icon == data
         }
         if let job = notices.first(where:{ $0.id == "job" }) {
+            let content = UNMutableNotificationContent()
+            content.title = job.title
+            content.body = "Done"
+            let file = NoticeImage.attach(job,to:content)
+            checks["osc99PreservesMessage"] = file != nil && content.title == job.title && content.body == "Done"
+            if let file { try? FileManager.default.removeItem(at:file) }
+            content.body = ""
+            checks["osc99PlainTitle"] = NoticeImage.attach(TerminalNotice(title:job.title),to:content) == nil
+                && content.title == job.title && content.body.isEmpty
             let center = TerminalNotifications()
             let category = center.category(for:job.buttons)
             checks["osc99Buttons"] = category.actions.map(\.title) == ["Open","閉じる"]

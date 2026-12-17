@@ -288,6 +288,13 @@ enum NoticeImage {
         catch { return nil }
         do {
             content.attachments = [try UNNotificationAttachment(identifier:"icon",url:url)]
+            // In a one-line banner macOS can draw the thumbnail below the rounded edge.
+            // Give the attachment a two-line layout without inventing a message.
+            if content.body.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty,
+               !content.title.isEmpty {
+                content.body = content.title
+                content.title = localized("Notification")
+            }
             return url
         } catch {
             try? FileManager.default.removeItem(at:url)
