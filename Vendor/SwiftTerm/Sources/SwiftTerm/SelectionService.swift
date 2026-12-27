@@ -314,6 +314,30 @@ class SelectionService: CustomDebugStringConvertible {
         setActiveAndNotify()
     }
 
+    // Drag endpoints are exclusive and refer to stored rows, including scrollback.
+    func selectDisplayRows(from first:Int, through last:Int) {
+        guard first >= 0, first <= last, last < terminal.displayBuffer.lines.count else { return }
+        selectionMode = .character
+        pivot = Position(col:0,row:first)
+        let single = terminal.displayBuffer.lines[last].renderMode == .single
+        pivotExtend(bufferPosition:Position(col:single ? terminal.cols : max(1,terminal.cols / 2),row:last))
+    }
+
+    func selectDisplayWord(at hit:Position) {
+        let buffer = terminal.displayBuffer
+        guard hit.row >= 0, hit.row < buffer.lines.count else { return }
+        let line = buffer.lines[hit.row]
+        guard hit.col >= 0, hit.col < line.count else { return }
+        let col = hit.col > 0 && line[hit.col].width == 0 ? hit.col - 1 : hit.col
+        let origin = Position(col:col,row:hit.row)
+        selectWordOrExpression(at:origin,in:buffer)
+        selectionMode = .character
+        if !hasSelectionRange {
+            pivot = origin
+            pivotExtend(bufferPosition:Position(col:min(terminal.cols,col+max(1,Int(line[col].width))),row:hit.row))
+        }
+    }
+
     private func character (at position: Position, in buffer: Buffer) -> Character
     {
         let cell = buffer.getChar (atBufferRelative: position)
