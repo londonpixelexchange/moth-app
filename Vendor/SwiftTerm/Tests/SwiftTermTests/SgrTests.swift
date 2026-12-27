@@ -4,6 +4,24 @@ import Testing
 final class SgrTests {
     private let esc = "\u{1b}"
 
+    @Test func underlineStylesAndIndependentResets() {
+        let (term, _) = TerminalTestHarness.makeTerminal(cols: 10, rows: 2)
+        for style in 1...5 {
+            term.feed(text: "\(esc)[4:\(style);58:2::241:104:133mX")
+        }
+        term.feed(text: "\(esc)[59mY\(esc)[21;58;5;45mZ\(esc)[24m.")
+        let line = term.buffer.lines[0]
+        for col in 0..<5 {
+            #expect(line[col].attribute.underlineStyle.rawValue == col + 1)
+            #expect(line[col].attribute.underlineColor == .trueColor(red:241, green:104, blue:133))
+        }
+        #expect(line[5].attribute.underlineColor == nil)
+        #expect(line[5].attribute.underlineStyle == .dashed)
+        #expect(line[6].attribute.underlineStyle == .double)
+        #expect(line[6].attribute.underlineColor == .ansi256(code:45))
+        #expect(!line[7].attribute.style.contains(.underline))
+    }
+
     @Test func testBoldItalicUnderline() {
         let (terminal, _) = TerminalTestHarness.makeTerminal(cols: 5, rows: 1)
         terminal.feed(text: "\(esc)[1;3;4mX")
