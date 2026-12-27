@@ -439,6 +439,7 @@
 "First public release" = "Ensimmäinen julkinen julkaisu";
 "Fit entire picture" = "Sovita koko kuva";
 "Fixed" = "Korjattu";
+"Fixed security issues in terminal output processing." = "Korjattu päätteen tulosteen käsittelyyn liittyviä tietoturvaongelmia.";
 "Fixed a crash when synchronized terminal output starts after a pane is resized." = "Korjattu kaatuminen, joka ilmeni synkronoidun päätetulostuksen alkaessa osion koon muuttamisen jälkeen.";
 "Fixes" = "Korjaukset";
 "Font" = "Fontti";

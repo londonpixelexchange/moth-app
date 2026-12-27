@@ -439,6 +439,7 @@
 "First public release" = "Prima versiune publică";
 "Fit entire picture" = "Încadrează întreaga imagine";
 "Fixed" = "Remediat";
+"Fixed security issues in terminal output processing." = "Au fost remediate probleme de securitate la procesarea datelor de ieșire ale terminalului.";
 "Fixed a crash when synchronized terminal output starts after a pane is resized." = "S-a remediat o închidere neașteptată care survenea la începerea afișării sincronizate în terminal după redimensionarea unui panou.";
 "Fixes" = "Remedieri";
 "Font" = "Font";

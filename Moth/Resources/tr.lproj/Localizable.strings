@@ -439,6 +439,7 @@
 "First public release" = "Herkese açık ilk sürüm";
 "Fit entire picture" = "Resmin tamamını sığdır";
 "Fixed" = "Düzeltildi";
+"Fixed security issues in terminal output processing." = "Terminal çıktısının işlenmesiyle ilgili güvenlik sorunları giderildi.";
 "Fixed a crash when synchronized terminal output starts after a pane is resized." = "Bölme yeniden boyutlandırıldıktan sonra eşzamanlı terminal çıktısı başladığında oluşan bir çökme düzeltildi.";
 "Fixes" = "Düzeltmeler";
 "Font" = "Yazı Tipi";

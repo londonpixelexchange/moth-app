@@ -439,6 +439,7 @@
 "First public release" = "첫 공개 릴리스";
 "Fit entire picture" = "전체 사진 맞추기";
 "Fixed" = "수정 사항";
+"Fixed security issues in terminal output processing." = "터미널 출력 처리와 관련된 보안 문제를 수정했습니다.";
 "Fixed a crash when synchronized terminal output starts after a pane is resized." = "패널 크기를 조절한 후 동기화된 터미널 출력이 시작될 때 앱이 충돌하는 문제를 수정했습니다.";
 "Fixes" = "수정 사항";
 "Font" = "서체";

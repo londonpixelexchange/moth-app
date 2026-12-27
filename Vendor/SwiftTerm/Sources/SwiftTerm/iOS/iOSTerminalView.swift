@@ -126,7 +126,18 @@ open class TerminalView: UIScrollView, UITextInputTraits, UIKeyInput, UIScrollVi
      * If a client application has not indicated any use for mouse events, then this setting
      * does not do anything, and selection and panning are still processed.
      */
-    public var allowMouseReporting: Bool = true
+    public var allowMouseReporting: Bool = true {
+        didSet { updateTapGestures() }
+    }
+    private var selectionTaps = [UITapGestureRecognizer]()
+    private var reportingTaps: Bool {
+        allowMouseReporting && terminal != nil && terminal.mouseMode != .off
+    }
+
+    private func updateTapGestures() {
+        // Deliver each click immediately instead of waiting for a selection gesture.
+        for tap in selectionTaps { tap.isEnabled = !reportingTaps }
+    }
     
     /**
      * If set, this turns Option-letter keystrokes into an escape + keystroke combination
@@ -257,6 +268,7 @@ open class TerminalView: UIScrollView, UITextInputTraits, UIKeyInput, UIScrollVi
         setupKeyboardButtonColors()
         setupDisplayUpdates ();
         setupOptions ()
+        terminal.registerOscHandler(code:21) { [weak self] in self?.dynamicColors($0) }
         setupProgressBar()
         setupGestures ()
         setupAccessoryView ()
@@ -347,7 +359,61 @@ open class TerminalView: UIScrollView, UITextInputTraits, UIKeyInput, UIScrollVi
         link.isPaused = true
     }
     
+    private var textBlinkTimer:Timer?
+    private(set) var textBlinkVisible = true
+    public var allowsTextBlink = true {
+        didSet {
+            guard oldValue != allowsTextBlink else { return }
+            if !allowsTextBlink { stopTextBlink() }
+            setNeedsDisplay(bounds)
+        }
+    }
+
+    private func stopTextBlink() {
+        textBlinkTimer?.invalidate()
+        textBlinkTimer = nil
+        textBlinkVisible = true
+    }
+
+    override open func didMoveToWindow() {
+        super.didMoveToWindow()
+        if window == nil { stopTextBlink() }
+        else { setNeedsDisplay(bounds) }
+    }
+
+    // Check only rows already being painted. Idle terminals need no timer.
+    func observeBlink(in line:BufferLine) {
+        guard textBlinkTimer == nil, allowsTextBlink, window != nil,
+              !UIAccessibility.isReduceMotionEnabled, line.hasBlink(inFirst:terminal.cols) else { return }
+        let timer = Timer(timeInterval:0.5,repeats:true) { [weak self] timer in
+            guard let self else { timer.invalidate(); return }
+            self.tickTextBlink()
+        }
+        timer.tolerance = 0.025
+        textBlinkTimer = timer
+        RunLoop.main.add(timer,forMode:.common)
+    }
+
+    private func tickTextBlink() {
+        let lines = terminal.displayBuffer.lines
+        let height = cellDimension.height
+        let first = max(0,Int(floor(bounds.minY/height)))
+        let end = min(lines.count,Int(ceil(bounds.maxY/height)))
+        guard first < end, window != nil, !isHidden, !UIAccessibility.isReduceMotionEnabled else {
+            stopTextBlink()
+            setNeedsDisplay(bounds)
+            return
+        }
+        let rows = (first..<end).filter { lines[$0].hasBlink(inFirst:terminal.cols) }
+        guard !rows.isEmpty else { stopTextBlink(); return }
+        textBlinkVisible.toggle()
+        for row in rows {
+            setNeedsDisplay(CGRect(x:0,y:CGFloat(row)*height,width:bounds.width,height:height))
+        }
+    }
+
     public func updateUiClosed() {
+        stopTextBlink()
         self.link.invalidate()
     }
     
@@ -366,22 +432,23 @@ open class TerminalView: UIScrollView, UITextInputTraits, UIKeyInput, UIScrollVi
     }
 
     @objc open override func copy(_ sender: Any?) {
-        UIPasteboard.general.string = selection.getSelectedText()
+        guard selection.active else { return }
+        let text = selection.getSelectedText()
+        guard !text.isEmpty else { return }
+        UIPasteboard.general.string = text
         selection.selectNone()
         disableSelectionPanGesture()
     }
         
     @objc open override func selectAll(_ sender: Any?) {
-        selection.selectAll()
+        selection.selectDisplayRows(from:0,through:terminal.displayBuffer.lines.count-1)
         enableSelectionPanGesture()
     }
     
     /// Invoked when the user has long-pressed and then clicked "Select"
     @objc public override func select (_ sender: Any?)  {
         if let loc = lastLongSelect {
-            selection.selectWordOrExpression(at: Position (col: loc.col, row: loc.row), in: terminal.displayBuffer)
-            selection.selectionMode = .character
-            enableSelectionPanGesture()
+            selectAt(loc)
             DispatchQueue.main.async {
                 self.showContextMenu(forRegion:  self.makeContextMenuRegionForSelection(), pos: loc)
             }
@@ -404,9 +471,9 @@ open class TerminalView: UIScrollView, UITextInputTraits, UIKeyInput, UIScrollVi
     ) -> Bool {
         switch action {
         case #selector(copy(_:)):
-            return selection.active
+            return selection.active && selection.hasSelectionRange
         case #selector(paste(_:)):
-            return true
+            return UIPasteboard.general.hasStrings
         case #selector(select(_:)):
             return !selection.active
         case #selector(selectAll(_:)):
@@ -452,25 +519,61 @@ open class TerminalView: UIScrollView, UITextInputTraits, UIKeyInput, UIScrollVi
         CGRect (origin: point, size: CGSize (width: cellDimension.width, height: cellDimension.height))
     }
                     
+    func columnWidth(at row:Int) -> CGFloat {
+        let lines = terminal.displayBuffer.lines
+        let doubled = row >= 0 && row < lines.count && lines[row].renderMode != .single
+        return cellDimension.width * (doubled ? 2 : 1)
+    }
+
     func makeContextMenuRegionForSelection () -> CGRect {
-        let width = selection.isMultiLine ? frame.width : CGFloat(selection.end.col-selection.start.col)*cellDimension.width
+        let width = selection.isMultiLine ? frame.width : CGFloat(selection.end.col-selection.start.col)*columnWidth(at:selection.start.row)
         
-        return CGRect (x: CGFloat (selection.start.col)*cellDimension.width,
+        return CGRect (x: selection.isMultiLine ? 0 : CGFloat(selection.start.col)*columnWidth(at:selection.start.row),
                        y: CGFloat (selection.start.row)*cellDimension.height,
                        width: width,
                        height: CGFloat (selection.end.row-selection.start.row+1)*cellDimension.height)
     }
     
+    private var heldWord: (start: Position, end: Position)?
+
+    private func selectAt(_ hit: Position) {
+        selection.selectDisplayWord(at:hit)
+        enableSelectionPanGesture()
+    }
+
     @objc func longPress (_ gestureRecognizer: UILongPressGestureRecognizer)
     {
-         if gestureRecognizer.state == .began {
-             let _ = self.becomeFirstResponder()
-             let tapLocation = gestureRecognizer.location(in: gestureRecognizer.view)
-             let tapRegion = makeContextMenuRegionForTap (point: tapLocation)
-             
-             showContextMenu (forRegion: tapRegion,
-                              pos: calculateTapHit (gesture: gestureRecognizer).grid)
-          }
+        let hit = calculateTapHit(gesture:gestureRecognizer).grid
+        switch gestureRecognizer.state {
+        case .began:
+            guard isFirstResponder || becomeFirstResponder() else { return }
+            heldWord = nil
+            let lines = terminal.displayBuffer.lines
+            guard hit.row >= 0, hit.row < lines.count, hit.col < lines[hit.row].count else { return }
+            let cell = lines[hit.row][hit.col]
+            let continuation = hit.col > 0 && lines[hit.row][hit.col-1].width == 2
+            if !continuation && (cell.code == 0 || terminal.getCharacter(for:cell).isWhitespace) {
+                selection.selectNone()
+                return
+            }
+            selectAt(hit)
+            heldWord = (selection.start, selection.end)
+        case .changed:
+            guard let word = heldWord, selection.active, hit.row < terminal.displayBuffer.lines.count else { return }
+            if Position.compare(hit,word.start) == .before {
+                selection.pivot = word.end
+                selection.pivotExtend(bufferPosition:hit)
+            } else {
+                selection.pivot = word.start
+                selection.pivotExtend(bufferPosition: Position.compare(hit,word.end) == .before
+                    ? word.end : Position(col:hit.col+1,row:hit.row))
+            }
+        case .ended:
+            heldWord = nil
+            let point = gestureRecognizer.location(in:self)
+            showContextMenu(forRegion:makeContextMenuRegionForTap(point:point),pos:hit)
+        default: heldWord = nil
+        }
     }
     
     /// This controls whether the backspace should send ^? or ^H, the default is ^?
@@ -508,18 +611,20 @@ open class TerminalView: UIScrollView, UITextInputTraits, UIKeyInput, UIScrollVi
         }
 
         let point = gesture.location(in: self)
-        let col = Int (point.x / cellDimension.width)
         let row = Int (point.y / cellDimension.height)
+        let width = columnWidth(at:row)
+        let col = Int(point.x / width)
+        let columns = width > cellDimension.width ? max(1,terminal.cols/2) : terminal.cols
         if row < 0 {
             return (Position(col: 0, row: 0), toInt (point))
         }
-        return (Position(col: min (max (0, col), terminal.cols-1), row: row), toInt (point))
+        return (Position(col: min (max (0, col), columns-1), row: row), toInt (point))
     }
 
     func encodeFlags (release: Bool) -> Int
     {
         let encodedFlags = terminal.encodeButton(
-            button: 1,
+            button: 0,
             release: release,
             shift: false,
             meta: false,
@@ -552,32 +657,87 @@ open class TerminalView: UIScrollView, UITextInputTraits, UIKeyInput, UIScrollVi
         contentOffset.y = max(0, CGFloat(lines) - bottomVisibleLine) * cellDimension.height
     }
     
+    /// Optional plain-text link resolver. The offset is in UTF-16 units.
+    public var resolveTextLink: ((String, Int) -> String?)?
+
+    private func textLink(row: Int, column: Int) -> String? {
+        guard let resolveTextLink else { return nil }
+        let lines = terminal.displayBuffer.lines
+        var remaining = 4096
+        func scan(_ direction: Int) -> [Character]? {
+            var result = [Character]()
+            var r = row, c = direction < 0 ? column - 1 : column
+            while true {
+                if c < 0 {
+                    guard r > 0, lines[r].isWrapped else { break }
+                    r -= 1
+                    c = min(lines[r].count, terminal.cols) - 1
+                } else if c >= min(lines[r].count, terminal.cols) {
+                    guard r + 1 < lines.count, lines[r + 1].isWrapped else { break }
+                    r += 1
+                    c = 0
+                }
+                guard c >= 0, c < lines[r].count else { break }
+                let cell = lines[r][c]
+                c += direction
+                remaining -= 1
+                guard remaining >= 0 else { return nil }
+                if cell.width == 0 { continue }
+                guard cell.code != 0, cell.getPayload() == nil else { break }
+                let character = terminal.getCharacter(for:cell)
+                if character.isWhitespace { break }
+                result.append(character)
+            }
+            return result
+        }
+        guard let right = scan(1), !right.isEmpty, let left = scan(-1) else { return nil }
+        let prefix = String(left.reversed())
+        return resolveTextLink(prefix + String(right), prefix.utf16.count)
+    }
+
     @objc func singleTap (_ gestureRecognizer: UITapGestureRecognizer)
     {
-        if isFirstResponder {
+        if isFirstResponder || reportingTaps {
             guard gestureRecognizer.view != nil else { return }
                  
             if gestureRecognizer.state != .ended {
                 return
             }
             
-            if allowMouseReporting && terminal.mouseMode.sendButtonPress() {
+            if selection.active {
+                selection.selectNone()
+                disableSelectionPanGesture()
+                UIMenuController.shared.hideMenu()
+                return
+            }
+            if reportingTaps {
+                if !isFirstResponder { _ = becomeFirstResponder() }
                 sharedMouseEvent(gestureRecognizer: gestureRecognizer, release: false)
 
-                if terminal.mouseMode.sendButtonRelease() {
+                if terminal.mouseMode != .x10 {
                     sharedMouseEvent(gestureRecognizer: gestureRecognizer, release: true)
                 }
             } else {
-                if selection.active {
-                    selection.selectNone()
-                    disableSelectionPanGesture()
-                }
                 if UIMenuController.shared.isMenuVisible {
                     UIMenuController.shared.hideMenu()
                 } else {
                     let location = gestureRecognizer.location(in: gestureRecognizer.view)
                     let tapLoc = calculateTapHit(gesture: gestureRecognizer).grid
                     let displayBuffer = terminal.displayBuffer
+                    if displayBuffer.lines.count > tapLoc.row, tapLoc.row >= 0, tapLoc.col >= 0, tapLoc.col < terminal.cols {
+                        let line = displayBuffer.lines[tapLoc.row]
+                        guard tapLoc.col < line.count else { return }
+                        let column = tapLoc.col > 0 && line[tapLoc.col].width == 0 ? tapLoc.col - 1 : tapLoc.col
+                        if let payload = line[column].getPayload() as? String, let separator = payload.firstIndex(of:";") {
+                            let url = String(payload[payload.index(after:separator)...])
+                            terminalDelegate?.requestOpenLink(source:self,link:url,params:[:])
+                            return
+                        }
+                        if let url = textLink(row:tapLoc.row,column:column) {
+                            terminalDelegate?.requestOpenLink(source:self,link:url,params:[:])
+                            return
+                        }
+                    }
                     let cursorRow = displayBuffer.y + displayBuffer.yDisp
                     if abs (tapLoc.col-displayBuffer.x) < 4 && abs (tapLoc.row - cursorRow) < 2 {
                         showContextMenu (forRegion: makeContextMenuRegionForTap (point: location), pos: tapLoc)
@@ -607,9 +767,7 @@ open class TerminalView: UIScrollView, UITextInputTraits, UIKeyInput, UIScrollVi
             return
         } else {
             let hit = calculateTapHit(gesture: gestureRecognizer).grid
-            selection.selectWordOrExpression(at: hit, in: terminal.displayBuffer)
-            selection.selectionMode = .character
-            enableSelectionPanGesture()
+            selectAt(hit)
             showContextMenu (forRegion: makeContextMenuRegionForSelection(), pos: hit)
             queuePendingDisplay()
         }
@@ -632,7 +790,8 @@ open class TerminalView: UIScrollView, UITextInputTraits, UIKeyInput, UIScrollVi
             return
         } else {
             let hit = calculateTapHit(gesture: gestureRecognizer).grid
-            selection.select(row: hit.row)
+            guard hit.row < terminal.displayBuffer.lines.count else { return }
+            selection.selectDisplayRows(from:hit.row,through:hit.row)
             enableSelectionPanGesture()
             showContextMenu (forRegion: makeContextMenuRegionForSelection(), pos: hit)
             queuePendingDisplay()
@@ -866,7 +1025,7 @@ open class TerminalView: UIScrollView, UITextInputTraits, UIKeyInput, UIScrollVi
     func setupGestures ()
     {
         let longPress = UILongPressGestureRecognizer (target: self, action: #selector(longPress(_:)))
-        longPress.minimumPressDuration = 0.7
+        longPress.minimumPressDuration = 0.45
         addGestureRecognizer(longPress)
         
         let singleTap = UITapGestureRecognizer (target: self, action: #selector(singleTap(_:)))
@@ -882,6 +1041,8 @@ open class TerminalView: UIScrollView, UITextInputTraits, UIKeyInput, UIScrollVi
 
         singleTap.require(toFail: doubleTap)
         doubleTap.require(toFail: tripleTap)
+        selectionTaps = [doubleTap, tripleTap]
+        updateTapGestures()
     }
     
     var _inputAccessory: UIView?
@@ -954,6 +1115,8 @@ open class TerminalView: UIScrollView, UITextInputTraits, UIKeyInput, UIScrollVi
      * and will have this reflected into the underlying's terminal `foregroundColor` and
      * `backgroundColor`
      */
+    var colorDefaults: [String:UIColor?] = [:]
+    var selectionInk:UIColor?
     public var nativeForegroundColor: UIColor {
         get { _nativeFg }
         set {
@@ -1070,7 +1233,15 @@ open class TerminalView: UIScrollView, UITextInputTraits, UIKeyInput, UIScrollVi
     }
     
     func scale (image: UIImage, size: CGSize) -> UIImage {
+        guard image.size.width.isFinite, image.size.height.isFinite,
+              image.size.width > 0, image.size.height > 0,
+              size.width.isFinite, size.height.isFinite,
+              size.width > 0, size.height > 0,
+              size.width <= 32_768, size.height <= 32_768 else {
+            return image
+        }
         UIGraphicsBeginImageContext(size)
+        defer { UIGraphicsEndImageContext() }
         
         let srcRatio = image.size.height/image.size.width
         let scaledRatio = size.width/size.height
@@ -1086,14 +1257,29 @@ open class TerminalView: UIScrollView, UITextInputTraits, UIKeyInput, UIScrollVi
         }
         image.draw (in: dstRect)
         
-        let ret = UIGraphicsGetImageFromCurrentImageContext() ?? image
-        UIGraphicsEndImageContext()
-        return ret
+        return UIGraphicsGetImageFromCurrentImageContext() ?? image
     }
     
     func drawImageInStripe (image: TTImage, srcY: CGFloat, width: CGFloat, srcHeight: CGFloat, dstHeight: CGFloat, size: CGSize) -> TTImage? {
-        let srcRect = CGRect(x: 0, y: CGFloat(srcY), width: image.size.width, height: srcHeight)
-        guard let cropCG = image.cgImage?.cropping(to: srcRect) else {
+        guard image.size.width.isFinite, image.size.height.isFinite,
+              image.size.width > 0, image.size.height > 0,
+              srcY.isFinite, width.isFinite, srcHeight.isFinite, dstHeight.isFinite,
+              size.width.isFinite, size.height.isFinite,
+              width > 0, srcHeight > 0, dstHeight > 0,
+              size.width > 0, size.height > 0,
+              size.width <= 32_768, size.height <= 32_768 else {
+            return nil
+        }
+        guard let source = image.cgImage else {
+            return nil
+        }
+        let scaleX = CGFloat(source.width) / image.size.width
+        let scaleY = CGFloat(source.height) / image.size.height
+        let srcRect = CGRect(x: 0,
+                             y: srcY * scaleY,
+                             width: image.size.width * scaleX,
+                             height: srcHeight * scaleY).integral
+        guard let cropCG = source.cropping(to: srcRect) else {
             return nil
         }
         let uicrop = UIImage (cgImage: cropCG)
@@ -1101,6 +1287,7 @@ open class TerminalView: UIScrollView, UITextInputTraits, UIKeyInput, UIScrollVi
         let destRect = CGRect(x: 0, y: 0, width: width, height: dstHeight)
         
         UIGraphicsBeginImageContextWithOptions(size, false, 0.0)
+        defer { UIGraphicsEndImageContext() }
         guard let ctx = UIGraphicsGetCurrentContext() else {
             return nil
         }
@@ -1109,9 +1296,7 @@ open class TerminalView: UIScrollView, UITextInputTraits, UIKeyInput, UIScrollVi
 
         uicrop.draw(in: destRect)
         
-        let stripe = UIGraphicsGetImageFromCurrentImageContext()
-        UIGraphicsEndImageContext()
-        return stripe
+        return UIGraphicsGetImageFromCurrentImageContext()
     }
 
     open func scrolled(source terminal: Terminal, yDisp: Int) {
@@ -1719,6 +1904,7 @@ open class TerminalView: UIScrollView, UITextInputTraits, UIKeyInput, UIScrollVi
     }
     
     open func mouseModeChanged(source: Terminal) {
+        updateTapGestures()
         if source.mouseMode != .off {
             enableMousePanGesture()
         } else {

@@ -439,6 +439,7 @@
 "First public release" = "Πρώτη δημόσια έκδοση";
 "Fit entire picture" = "Προσαρμογή ολόκληρης εικόνας";
 "Fixed" = "Διορθώθηκαν";
+"Fixed security issues in terminal output processing." = "Διορθώθηκαν προβλήματα ασφαλείας κατά την επεξεργασία της εξόδου του τερματικού.";
 "Fixed a crash when synchronized terminal output starts after a pane is resized." = "Διορθώθηκε κατάρρευση κατά την έναρξη συγχρονισμένης εξόδου τερματικού μετά από αλλαγή μεγέθους ενός τμήματος.";
 "Fixes" = "Διορθώσεις";
 "Font" = "Γραμματοσειρά";

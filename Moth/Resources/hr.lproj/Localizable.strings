@@ -439,6 +439,7 @@
 "First public release" = "Prvo javno izdanje";
 "Fit entire picture" = "Prikaži cijelu sliku";
 "Fixed" = "Ispravljeno";
+"Fixed security issues in terminal output processing." = "Ispravljeni su sigurnosni problemi pri obradi izlaza terminala.";
 "Fixed a crash when synchronized terminal output starts after a pane is resized." = "Ispravljeno je rušenje pri pokretanju sinkroniziranog izlaza terminala nakon promjene veličine okna.";
 "Fixes" = "Ispravci";
 "Font" = "Font";

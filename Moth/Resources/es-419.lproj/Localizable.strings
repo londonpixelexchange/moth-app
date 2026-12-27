@@ -439,6 +439,7 @@
 "First public release" = "Primera versión pública";
 "Fit entire picture" = "Ajustar imagen completa";
 "Fixed" = "Correcciones";
+"Fixed security issues in terminal output processing." = "Se corrigieron problemas de seguridad al procesar la salida de la terminal.";
 "Fixed a crash when synchronized terminal output starts after a pane is resized." = "Se corrigió un cierre inesperado que se producía cuando la salida sincronizada del terminal comenzaba después de cambiar el tamaño de un panel.";
 "Fixes" = "Correcciones";
 "Font" = "Tipo de letra";

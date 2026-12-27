@@ -364,6 +364,10 @@ public class EscapeSequenceParser {
     
     // buffers over several calls
     var _osc: cstring
+    static let maximumRetainedOscBytes = 1024 * 1024
+    private let maximumOscBytes: Int
+    private let maximumApcBytes: Int
+    private var stringDiscarded = false
     private var oscLimit = Int.max
     var _apc: cstring
     var _pars: [Int]
@@ -409,8 +413,11 @@ public class EscapeSequenceParser {
     // for each control/escape byte.
     let table: TransitionTable
     
-    init (terminal: Terminal? = nil)
+    init (terminal: Terminal? = nil, maximumOscBytes: Int = 65 * 1024 * 1024,
+          maximumApcBytes: Int = 65 * 1024 * 1024)
     {
+        self.maximumOscBytes = max(0, maximumOscBytes)
+        self.maximumApcBytes = max(0, maximumApcBytes)
         self.terminal = terminal
         table = EscapeSequenceParser.vt500Transitions
         _osc = []
@@ -526,6 +533,7 @@ public class EscapeSequenceParser {
             case 0x45: terminal.cmdNextLine()                   // E
             case 0x48: terminal.cmdTabSet()                     // H
             case 0x4d: terminal.reverseIndex()                  // M
+            case 0x3c: break                                    // ESC < returns to ANSI mode, already active
             case 0x3d: terminal.cmdKeypadApplicationMode()      // =
             case 0x3e: terminal.cmdKeypadNumericMode()          // >
             case 0x63: terminal.cmdReset()                      // c
@@ -807,6 +815,9 @@ public class EscapeSequenceParser {
         var dcs = -1
         var osc = self._osc
         var apc = self._apc
+        // Keep fragmented input uniquely owned across feeds.
+        self._osc = []
+        self._apc = []
         var collect = self._collect
         var pars = self._pars
         var separators = self._paramSeparators
@@ -1167,6 +1178,7 @@ public class EscapeSequenceParser {
                 dcs = -1
                 resetPrintState(on:printTarget,version:printVersion)
             case .oscStart:
+                stringDiscarded = false
                 asciiRowContext = nil
                 if ~print != 0 {
                     printHandler (data[print..<i])
@@ -1183,10 +1195,14 @@ public class EscapeSequenceParser {
                 var j = i
                 while j < end {
                     let c = data[j]
-                    if c == ControlCodes.BEL || c == ControlCodes.CAN || c == ControlCodes.ESC {
+                    if c == ControlCodes.BEL || c == ControlCodes.CAN || c == ControlCodes.SUB || c == ControlCodes.ESC {
                         break
-                    } else if c >= 0x20 {
-                        if currentState == .apcString {
+                    } else if c >= 0x20 && !stringDiscarded {
+                        if currentState == .apcString ? apc.count >= maximumApcBytes : osc.count >= maximumOscBytes {
+                            stringDiscarded = true
+                            apc = []
+                            osc = []
+                        } else if currentState == .apcString {
                             // Bound Glyph Protocol control strings before an
                             // unterminated or oversized request can grow storage.
                             // Keep a large enough prefix to return the size error.

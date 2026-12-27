@@ -26,7 +26,9 @@ struct CompactBufferLineTests {
     func check(_ line: BufferLine,_ reference: ReferenceBufferLineModel) {
         #expect(line.count == reference.count)
         #expect(equal(line.getData(),reference.getData()))
-        #expect(line.getTrimmedLength() == reference.getTrimmedLength())
+        // The old dense model counts the missing second cell of a wide glyph
+        // in the last column. Reflow can only copy cells that exist.
+        #expect(line.getTrimmedLength() == min(reference.count, reference.getTrimmedLength()))
         #expect(line.hasAnyContent() == reference.hasAnyContent())
         #expect(line.isWrapped == reference.isWrapped)
         #expect(String(describing:line.renderMode) == String(describing:reference.renderMode))

@@ -11,6 +11,31 @@ import Testing
 @testable import SwiftTerm
 
 final class SelectionTests: TerminalDelegate {
+    @Test func doubleWidthSelectionEndsAtVisibleEdge() {
+        let term = Terminal(delegate:self,options:TerminalOptions(cols:12,rows:4))
+        term.feed(text:"\u{1b}<\u{1b}#6abcdef")
+        let selection = SelectionService(terminal:term)
+        selection.selectDisplayRows(from:0,through:0)
+        #expect(selection.end.col == 6)
+        #expect(selection.getSelectedText() == "abcdef")
+    }
+
+    @Test func touchSelectionUsesStoredRowsAndIncludesLastColumn() {
+        let term = Terminal(delegate:self,options:TerminalOptions(cols:12,rows:4))
+        term.feed(text:"abc.12345678\r\nhello world!\r\nline three\r\nline four\r\nline five")
+        let selection = SelectionService(terminal:term)
+        selection.selectDisplayRows(from:0,through:0)
+        #expect(selection.getSelectedText() == "abc.12345678")
+        selection.selectDisplayWord(at:Position(col:3,row:0))
+        #expect(selection.getSelectedText() == "abc.12345678")
+        selection.selectDisplayWord(at:Position(col:11,row:1))
+        #expect(selection.getSelectedText() == "!")
+        selection.selectDisplayWord(at:Position(col:2,row:1))
+        #expect(selection.getSelectedText() == "hello")
+        selection.selectDisplayRows(from:0,through:term.displayBuffer.lines.count-1)
+        #expect(selection.getSelectedText() == "abc.12345678\nhello world!\nline three\nline four\nline five")
+    }
+
     func send(source: Terminal, data: ArraySlice<UInt8>) {
         print ("here")
     }

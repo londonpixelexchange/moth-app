@@ -439,6 +439,7 @@
 "First public release" = "Перший публічний випуск";
 "Fit entire picture" = "Показати зображення повністю";
 "Fixed" = "Виправлено";
+"Fixed security issues in terminal output processing." = "Виправлено проблеми безпеки під час обробки виводу термінала.";
 "Fixed a crash when synchronized terminal output starts after a pane is resized." = "Виправлено збій під час запуску синхронізованого виведення термінала після зміни розміру панелі.";
 "Fixes" = "Виправлення";
 "Font" = "Шрифт";

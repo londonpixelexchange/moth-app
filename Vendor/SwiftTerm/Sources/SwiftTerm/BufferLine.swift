@@ -874,13 +874,13 @@ public final class BufferLine: CustomDebugStringConvertible {
     {
         if let denseCells {
             for i in denseCells.indices.reversed() {
-                if denseCells[i].code != 0 { return i + Int(denseCells[i].width) }
+                if denseCells[i].code != 0 { return min(count, i + Int(denseCells[i].width)) }
             }
         } else if usesASCIIStorage {
             for i in (0..<prefixLength).reversed() { if asciiCells[i] != 0 { return i+1 } }
         } else {
             for i in (0..<prefixLength).reversed() {
-                if compactCells[i].code != 0 { return i + Int(compactCells[i].logicalWidth) }
+                if compactCells[i].code != 0 { return min(count, i + Int(compactCells[i].logicalWidth)) }
             }
         }
         return 0
@@ -892,8 +892,11 @@ public final class BufferLine: CustomDebugStringConvertible {
     ///  - srcCol: the column index in the other buffer line
     ///  - dstCol: the destination in this buffer line
     ///  - len: the number of elements to copy
-    public func copyFrom (_ src: BufferLine, srcCol: Int, dstCol: Int, len: Int)
+    public func copyFrom (_ src: BufferLine, srcCol: Int, dstCol: Int, len requested: Int)
     {
+        guard srcCol >= 0, dstCol >= 0 else { return }
+        let len = min(requested, src.count - srcCol, count - dstCol)
+        guard len > 0 else { return }
         renderRevision &+= 1
         data.replaceSubrange(dstCol..<(dstCol+len), with: src.data [srcCol..<(srcCol+len)])
     }
