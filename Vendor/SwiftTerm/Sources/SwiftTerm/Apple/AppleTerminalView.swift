@@ -661,6 +661,13 @@ extension TerminalView {
     
     //
     // Shared by text and geometric cells, including inverse, bright and faint colours.
+    private func hidesForeground(_ attr:Attribute) -> Bool {
+        #if os(iOS) || os(visionOS)
+        if attr.style.contains(.invisible) { return true }
+        #endif
+        return attr.style.contains(.blink) && !textBlinkVisible
+    }
+
     func cellColors(_ attribute: Attribute) -> (foreground: TTColor, background: TTColor) {
         let fg = attribute.fg, bg = attribute.bg, flags = attribute.style
         let isBold = flags.contains(.bold), inverse = flags.contains(.inverse)
@@ -1137,11 +1144,7 @@ extension TerminalView {
                 let background = isColumnSelected(selectionColumns, column: col, width: width)
                     ? selectedTextBackgroundColor : colors.background
                 if background.cgColor.alpha > 0 { cellBackgrounds.append(CellBackgroundRenderItem(column: bidi?.visual(col) ?? col, columnWidth: width, color: background)) }
-                #if os(macOS)
-                let hide = attr.style.contains(.blink) && !textBlinkVisible
-                #else
-                let hide = false
-                #endif
+                let hide = hidesForeground(attr)
                 if !isSpace, !hide, let rects = blockRects {
                     blockElements.append(BlockElementRenderItem(column: bidi?.visual(col) ?? col, columnWidth: width, rects: rects, foregroundColor: colors.foreground))
                 }
@@ -1171,9 +1174,7 @@ extension TerminalView {
             let selected = isColumnSelected(selectionColumns, column: col, width: width)
             if selected {
                 currentAttributes[.selectionBackgroundColor] = selectedTextBackgroundColor
-                #if os(macOS)
                 if let selectionInk { currentAttributes[.foregroundColor] = selectionInk }
-                #endif
             }
             
             if let bidi {
@@ -1184,11 +1185,7 @@ extension TerminalView {
             }
             let character = ch.code == 0 ? " " : terminal.getCharacter(for: ch)
 
-            #if os(macOS)
-            let hideBlink = attr.style.contains(.blink) && !textBlinkVisible
-            #else
-            let hideBlink = false
-            #endif
+            let hideBlink = hidesForeground(attr)
             var runKey = CellRunKey(attribute:attr,url:hasUrl,selected:selected,hidden:hideBlink)
             #if os(macOS)
             if !unicodeFonts.isEmpty,let scalar = character.unicodeScalars.first,
@@ -1373,8 +1370,16 @@ extension TerminalView {
         #if os(macOS)
         let metrics = decorationMetrics(backingScaleFactor())
         #else
-        let metrics = TerminalDecorationMetrics(scale:backingScaleFactor(),cellWidth:cellDimension.width,
-                                                underlinePosition:fontSet.underlinePosition(),underlineThickness:fontSet.underlineThickness())
+        let scale = backingScaleFactor()
+        let descent = ceil(CTFontGetDescent(fontSet.normal) + CTFontGetLeading(fontSet.normal))
+        let thickness = max(1 / scale,round(scale * fontSet.underlineThickness()) / scale)
+        // Leave room for the second stroke and the trough of a curly underline.
+        let double = run.attributes[NSAttributedString.Key("SwiftTermUnderlineStyle")] as? Int == Attribute.UnderlineStyle.double.rawValue
+        let inset = double ? 1 + thickness * 1.5 : thickness * 2
+        let position = min(0,max(fontSet.underlinePosition(),inset - descent))
+        let metrics = TerminalDecorationMetrics(scale:scale,cellWidth:cellDimension.width,
+            underlinePosition:position,underlineThickness:thickness,strike:CTFontGetXHeight(fontSet.normal)/2,
+            strikeWidth:thickness,bottom:-descent,top:cellDimension.height-descent)
         #endif
         let left = CGFloat(run.startColumn)*metrics.cellWidth
         #if os(macOS)
@@ -1589,6 +1594,9 @@ extension TerminalView {
             if row >= displayBuffer.lines.count {
                 continue
             }
+            #if os(iOS) || os(visionOS)
+            observeBlink(in:displayBuffer.lines[row])
+            #endif
             let renderMode = displayBuffer.lines [row].renderMode
             let lineOffset = calcLineOffset(forRow: row)
             let lineOrigin = CGPoint(x: 0, y: frame.height - lineOffset)
