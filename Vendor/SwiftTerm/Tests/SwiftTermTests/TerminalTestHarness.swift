@@ -5,6 +5,8 @@ final class TerminalTestDelegate: TerminalDelegate {
     private(set) var sentData: [[UInt8]] = []
     var cellSizeInPixelsValue: (width: Int, height: Int)? = nil
 
+    func clearSentData() { sentData.removeAll() }
+
     func showCursor(source: Terminal) {}
     func hideCursor(source: Terminal) {}
     func setTerminalTitle(source: Terminal, title: String) {}

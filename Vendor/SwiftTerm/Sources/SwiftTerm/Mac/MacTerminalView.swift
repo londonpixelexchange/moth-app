@@ -2077,7 +2077,13 @@ open class TerminalView: NSView, NSTextInputClient, NSUserInterfaceValidations, 
     }
     
     func scale (image: NSImage, size: CGSize) -> NSImage {
-        
+        guard image.size.width.isFinite, image.size.height.isFinite,
+              image.size.width > 0, image.size.height > 0,
+              size.width.isFinite, size.height.isFinite,
+              size.width > 0, size.height > 0,
+              size.width <= 32_768, size.height <= 32_768 else {
+            return image
+        }
         let scaledImg = TTImage (size: CGSize (width: size.width, height: size.height))
         let srcRatio = image.size.height/image.size.width
         let scaledRatio = size.width/size.height
@@ -2099,9 +2105,20 @@ open class TerminalView: NSView, NSTextInputClient, NSUserInterfaceValidations, 
     }
     
     func drawImageInStripe (image: TTImage, srcY: CGFloat, width: CGFloat, srcHeight: CGFloat, dstHeight: CGFloat, size: CGSize) -> TTImage? {
+        guard image.size.width.isFinite, image.size.height.isFinite,
+              image.size.width > 0, image.size.height > 0,
+              srcY.isFinite, width.isFinite, srcHeight.isFinite, dstHeight.isFinite,
+              size.width.isFinite, size.height.isFinite,
+              width > 0, srcHeight > 0, dstHeight > 0,
+              size.width > 0, size.height > 0,
+              size.width <= 32_768, size.height <= 32_768 else {
+            return nil
+        }
+        let pixelsWide = max(1, Int(size.width.rounded(.up)))
+        let pixelsHigh = max(1, Int(size.height.rounded(.up)))
         guard let bitmapImage = NSBitmapImageRep (
                 bitmapDataPlanes: nil,
-                pixelsWide: Int(size.width), pixelsHigh: Int(size.height),
+                pixelsWide: pixelsWide, pixelsHigh: pixelsHigh,
                 bitsPerSample: 8, samplesPerPixel: 4,
                 hasAlpha: true, isPlanar: false,
                 colorSpaceName: NSColorSpaceName.calibratedRGB, bytesPerRow: 0, bitsPerPixel: 0) else {
@@ -2236,8 +2253,6 @@ open class TerminalView: NSView, NSTextInputClient, NSUserInterfaceValidations, 
             return nil
         case .sendToBack:
             return nil
-        case .resizeTo(_):
-            return nil
         case .restoreMaximizedWindow:
             return nil
         case .undoFullScreen:
@@ -2266,6 +2281,12 @@ open class TerminalView: NSView, NSTextInputClient, NSUserInterfaceValidations, 
         case .reportWindowTitle:
             return nil
         case .reportTerminalWindowPixelDimension:
+            return nil
+        default:
+            // WindowManipulationCommand defines two cases named `resizeTo`
+            // (`resizeTo(cols:rows:)` and `resizeTo(lines:)`). Matching
+            // `case .resizeTo(_):` only covers one of them and traps at
+            // runtime on the other; `default:` handles both safely.
             return nil
         }
     }
