@@ -58,6 +58,16 @@ final class HistoryTests {
         #expect(terminal.options.scrollback == 1000)
     }
     
+    @Test func linkEndsBeforeCursorInScrollback() {
+        let delegate = TestDelegate()
+        let term = Terminal(delegate: delegate, options: TerminalOptions(cols: 30, rows: 5, scrollback: 50))
+        term.feed(text: String(repeating: "line\r\n", count: 10))
+        term.feed(text: "\u{1b}]8;;https://example.org\u{7}X\u{1b}]8;;\u{7}")
+        let line = term.buffer.lines[term.buffer.yBase + term.buffer.y]
+        #expect(line[0].getPayload() as? String == ";https://example.org")
+        #expect(!line[1].hasPayload)
+    }
+
     @Test func testHistorySizeBufferLength() {
         let delegate = TestDelegate()
         let options = TerminalOptions(cols: 80, rows: 25, scrollback: 100)

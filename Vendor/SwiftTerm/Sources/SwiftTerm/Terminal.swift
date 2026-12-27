@@ -2294,10 +2294,10 @@ open class Terminal {
                     if hlt.start.row <= buffer.y+buffer.yBase {
                         for y in hlt.start.row...(buffer.y+buffer.yBase) {
                             let line = buffer.lines [y]
-                            let startCol = y == hlt.start.row ? min (hlt.start.col, cols-1) : 0
-                            let endCol = y == buffer.y ? min (buffer.x, cols-1) : (marginMode ? buffer.marginRight : cols-1)
+                            let startCol = y == hlt.start.row ? min(hlt.start.col, cols) : 0
+                            let endCol = y == buffer.y + buffer.yBase ? min(buffer.x, cols) : (marginMode ? buffer.marginRight + 1 : cols)
                             if endCol > startCol {
-                                for x in startCol...endCol {
+                                for x in startCol..<endCol {
                                     var cd = line [x]
                                     cd.setPayload(atom: urlToken)
                                     line [x] = cd
