@@ -1922,7 +1922,7 @@ extension TerminalView {
                 
                 context.saveGState ()
                 let start = CGPoint (
-                    x: CGFloat (drawStart ? start.col : end.col) * cellDimension.width,
+                    x: CGFloat(drawStart ? start.col : end.col) * columnWidth(at:row),
                     y: lineOrigin)
                 let end = CGPoint(x: start.x, y: start.y + cellDimension.height)
                 
