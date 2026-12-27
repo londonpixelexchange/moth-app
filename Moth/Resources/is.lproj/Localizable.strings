@@ -439,6 +439,7 @@
 "First public release" = "Fyrsta opinbera útgáfan";
 "Fit entire picture" = "Laga alla myndina að glugga";
 "Fixed" = "Lagfært";
+"Fixed security issues in terminal output processing." = "Öryggisvandamál við vinnslu úttaks úr skjáhermi voru lagfærð.";
 "Fixed a crash when synchronized terminal output starts after a pane is resized." = "Lagað var hrun þegar samstillt úttak hófst eftir stærðarbreytingu reits.";
 "Fixes" = "Lagfæringar";
 "Font" = "Letur";

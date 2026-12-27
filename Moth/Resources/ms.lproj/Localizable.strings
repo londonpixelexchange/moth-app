@@ -439,6 +439,7 @@
 "First public release" = "Keluaran awam pertama";
 "Fit entire picture" = "Muatkan seluruh gambar";
 "Fixed" = "Dibetulkan";
+"Fixed security issues in terminal output processing." = "Masalah keselamatan semasa memproses output terminal telah dibetulkan.";
 "Fixed a crash when synchronized terminal output starts after a pane is resized." = "Ranapan yang berlaku apabila output terminal disegerakkan bermula selepas saiz anak tetingkap diubah telah dibetulkan.";
 "Fixes" = "Pembetulan";
 "Font" = "Fon";

@@ -1,5 +1,18 @@
 [
   {
+    "version": "0.40.0",
+    "build": 100,
+    "status": "released",
+    "sections": [
+      {
+        "title": "Fixed",
+        "items": [
+          "Fixed security issues in terminal output processing."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.39.0",
     "build": 99,
     "status": "released",

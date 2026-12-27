@@ -439,6 +439,7 @@
 "First public release" = "First public release";
 "Fit entire picture" = "Fit entire picture";
 "Fixed" = "Fixed";
+"Fixed security issues in terminal output processing." = "Fixed security issues in terminal output processing.";
 "Fixed a crash when synchronized terminal output starts after a pane is resized." = "Fixed a crash when synchronized terminal output starts after a pane is resized.";
 "Fixes" = "Fixes";
 "Font" = "Font";

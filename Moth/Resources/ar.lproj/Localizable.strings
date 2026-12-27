@@ -439,6 +439,7 @@
 "First public release" = "أول إصدار عام";
 "Fit entire picture" = "احتواء الصورة بالكامل";
 "Fixed" = "الإصلاحات";
+"Fixed security issues in terminal output processing." = "تم إصلاح مشكلات أمنية في معالجة مخرجات الطرفية.";
 "Fixed a crash when synchronized terminal output starts after a pane is resized." = "أُصلح عطل كان يحدث عند بدء الإخراج المتزامن للوحدة الطرفية بعد تغيير حجم جزء.";
 "Fixes" = "إصلاحات";
 "Font" = "خط";

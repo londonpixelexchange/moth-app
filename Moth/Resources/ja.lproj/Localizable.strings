@@ -439,6 +439,7 @@
 "First public release" = "初の一般公開版";
 "Fit entire picture" = "画像全体を収める";
 "Fixed" = "修正";
+"Fixed security issues in terminal output processing." = "ターミナル出力の処理に関するセキュリティ上の問題を修正しました。";
 "Fixed a crash when synchronized terminal output starts after a pane is resized." = "ペインのサイズ変更後に同期出力が始まるとクラッシュする問題を修正しました。";
 "Fixes" = "修正";
 "Font" = "フォント";

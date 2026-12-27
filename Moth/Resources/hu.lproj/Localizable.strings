@@ -439,6 +439,7 @@
 "First public release" = "Első nyilvános kiadás";
 "Fit entire picture" = "Teljes kép megjelenítése";
 "Fixed" = "Javított hibák";
+"Fixed security issues in terminal output processing." = "Kijavítottuk a terminál kimenetének feldolgozásával kapcsolatos biztonsági hibákat.";
 "Fixed a crash when synchronized terminal output starts after a pane is resized." = "Javítottuk az összeomlást, amely egy panel átméretezése után a szinkronizált terminálkimenet indításakor jelentkezett.";
 "Fixes" = "Javítások";
 "Font" = "Betűtípus";

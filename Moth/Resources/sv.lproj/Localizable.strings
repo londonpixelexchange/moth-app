@@ -439,6 +439,7 @@
 "First public release" = "Första offentliga utgåvan";
 "Fit entire picture" = "Anpassa hela bilden";
 "Fixed" = "Åtgärdat";
+"Fixed security issues in terminal output processing." = "Säkerhetsproblem vid bearbetning av terminalutdata har åtgärdats.";
 "Fixed a crash when synchronized terminal output starts after a pane is resized." = "Åtgärdade en krasch när synkroniserade terminalutdata började efter att en ruta ändrat storlek.";
 "Fixes" = "Rättningar";
 "Font" = "Typsnitt";
