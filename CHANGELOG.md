@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.40.0
+
+### Security
+
+- Applied [SwiftTerm security fixes](https://github.com/migueldeicaza/SwiftTerm/security/advisories) for status requests, inline images, window commands and scrollback reflow. These changes address crashes, hangs, excessive memory use and out-of-bounds reads.
+- Kitty graphics accepts image data directly from programs. File and shared-memory transfers are disabled by default.
+
+### Fixed
+
+- Hyperlinks in scrollback end at the correct character and preserve explicit underline styles and colours.
+- Partial redraws no longer clip text on the right side of a row.
+- The terminal accepts the ANSI mode restoration sequence (`ESC <`).
+
 ## 0.39.0
 
 ### Added

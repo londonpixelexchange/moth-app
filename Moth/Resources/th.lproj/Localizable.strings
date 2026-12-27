@@ -439,6 +439,7 @@
 "First public release" = "รุ่นแรกที่เผยแพร่สู่สาธารณะ";
 "Fit entire picture" = "แสดงรูปภาพทั้งภาพให้พอดี";
 "Fixed" = "สิ่งที่แก้ไข";
+"Fixed security issues in terminal output processing." = "แก้ไขปัญหาด้านความปลอดภัยในการประมวลผลเอาต์พุตของเทอร์มินัล";
 "Fixed a crash when synchronized terminal output starts after a pane is resized." = "แก้ไขปัญหาแอปหยุดทำงานเมื่อเริ่มส่งข้อมูลออกของเทอร์มินัลแบบซิงโครไนซ์หลังจากปรับขนาดบานหน้าต่าง";
 "Fixes" = "การแก้ไข";
 "Font" = "แบบอักษร";

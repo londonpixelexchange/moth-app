@@ -439,6 +439,7 @@
 "First public release" = "Rilis publik pertama";
 "Fit entire picture" = "Paskan seluruh gambar";
 "Fixed" = "Diperbaiki";
+"Fixed security issues in terminal output processing." = "Memperbaiki masalah keamanan dalam pemrosesan keluaran terminal.";
 "Fixed a crash when synchronized terminal output starts after a pane is resized." = "Memperbaiki masalah yang menyebabkan app macet saat keluaran terminal yang diselaraskan dimulai setelah ukuran panel diubah.";
 "Fixes" = "Perbaikan";
 "Font" = "Font";

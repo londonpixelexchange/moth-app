@@ -439,6 +439,7 @@
 "First public release" = "Eerste openbare versie";
 "Fit entire picture" = "Pas hele afbeelding in";
 "Fixed" = "Opgelost";
+"Fixed security issues in terminal output processing." = "Beveiligingsproblemen bij het verwerken van terminaluitvoer zijn verholpen.";
 "Fixed a crash when synchronized terminal output starts after a pane is resized." = "Een crash bij het starten van gesynchroniseerde terminaluitvoer na een formaatwijziging van een paneel is verholpen.";
 "Fixes" = "Correcties";
 "Font" = "Lettertype";

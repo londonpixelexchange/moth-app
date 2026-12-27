@@ -439,6 +439,7 @@
 "First public release" = "Prvá verejná verzia";
 "Fit entire picture" = "Prispôsobiť celý obrázok";
 "Fixed" = "Opravené";
+"Fixed security issues in terminal output processing." = "Opravené bezpečnostné problémy pri spracovaní výstupu terminálu.";
 "Fixed a crash when synchronized terminal output starts after a pane is resized." = "Opravené zlyhanie pri spustení synchronizovaného výstupu terminálu po zmene veľkosti panela.";
 "Fixes" = "Opravy";
 "Font" = "Písmo";

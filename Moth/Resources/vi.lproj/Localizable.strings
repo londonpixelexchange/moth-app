@@ -439,6 +439,7 @@
 "First public release" = "Bản phát hành công khai đầu tiên";
 "Fit entire picture" = "Vừa toàn bộ ảnh";
 "Fixed" = "Đã sửa";
+"Fixed security issues in terminal output processing." = "Đã khắc phục các vấn đề bảo mật khi xử lý đầu ra của thiết bị đầu cuối.";
 "Fixed a crash when synchronized terminal output starts after a pane is resized." = "Đã khắc phục sự cố khiến ứng dụng thoát khi đầu ra đồng bộ của terminal bắt đầu sau khi đổi kích cỡ khung.";
 "Fixes" = "Bản sửa lỗi";
 "Font" = "Phông chữ";

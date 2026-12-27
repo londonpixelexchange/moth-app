@@ -439,6 +439,7 @@
 "First public release" = "首個公開版本";
 "Fit entire picture" = "完整顯示圖片";
 "Fixed" = "已修正";
+"Fixed security issues in terminal output processing." = "修正了處理終端機輸出時的安全性問題。";
 "Fixed a crash when synchronized terminal output starts after a pane is resized." = "修正了調整窗格大小後開始同步終端機輸出時發生當機的問題。";
 "Fixes" = "修正";
 "Font" = "字體";
