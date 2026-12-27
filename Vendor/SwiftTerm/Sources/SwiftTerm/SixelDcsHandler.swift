@@ -10,26 +10,55 @@ import Foundation
 // then calls into the front-end to attach the parsed image
 // into its internal representation to display the image.
 class SixelDcsHandler : DcsHandler {
+    static let maximumInputBytes = 32 * 1024 * 1024
+    static let maximumPixelBytes = 64 * 1024 * 1024
+    static let maximumPixels = maximumPixelBytes / 4
+    static let maximumPixelWrites = 4 * maximumPixels
+
+    // Keep the limits local to Sixel. Tests can use smaller values to check
+    // each boundary without allocating a full-size bitmap.
+    struct Limits: Sendable {
+        let maximumInputBytes: Int
+        let maximumPixels: Int
+        let maximumPixelWrites: Int
+
+        static let `default` = Limits()
+
+        init(maximumInputBytes: Int = SixelDcsHandler.maximumInputBytes,
+             maximumPixels: Int = SixelDcsHandler.maximumPixels,
+             maximumPixelWrites: Int = SixelDcsHandler.maximumPixelWrites) {
+            precondition(maximumInputBytes >= 0)
+            precondition(maximumPixels > 0 && maximumPixels <= Int.max / 4)
+            precondition(maximumPixelWrites >= 0)
+            self.maximumInputBytes = maximumInputBytes
+            self.maximumPixels = maximumPixels
+            self.maximumPixelWrites = maximumPixelWrites
+        }
+    }
+
+    private let limits: Limits
     var data: [UInt8]
-    private var rejected = false
+    private var remainingWrites = 0
+    private(set) var invalid = false
     private let maximumDimension = 16384
-    private let maximumPixels = 16*1024*1024
-    private let maximumPayload = 32*1024*1024
     unowned var terminal: Terminal
 
-    public init (terminal: Terminal)
+    init (terminal: Terminal, limits: Limits = .default)
     {
         self.terminal = terminal
+        self.limits = limits
         data = []
     }
     
     func hook (collect: cstring, parameters: [Int],  flag: UInt8)
     {
-        data = []; rejected = false
+        data = []; invalid = false
+        remainingWrites = limits.maximumPixelWrites
+        pixels = []; palette = [:]
     }
     
     func put (data : ArraySlice<UInt8>) {
-        guard !rejected,data.count <= maximumPayload-self.data.count else { rejected = true; return }
+        guard !invalid,data.count <= limits.maximumInputBytes-self.data.count else { self.data = []; invalid = true; return }
         self.data.append(contentsOf:data)
     }
     
@@ -43,7 +72,7 @@ class SixelDcsHandler : DcsHandler {
             
             let digit = Int(c) - 48
             if let existing = result {
-                guard existing <= (Int.max-digit)/10 else { rejected = true; return nil }
+                guard existing <= (Int.max-digit)/10 else { invalid = true; return nil }
                 result = 10 * existing + digit
             } else {
                 result = digit
@@ -66,7 +95,7 @@ class SixelDcsHandler : DcsHandler {
                 break
             }
             
-            guard result.count < 8 else { rejected = true; break }
+            guard result.count < 8 else { invalid = true; break }
             result.append(next)
         }
         return result
@@ -85,7 +114,7 @@ class SixelDcsHandler : DcsHandler {
     let poundChar: UInt8 = 0x23 /* # */
     
     func unhook () {
-        guard !rejected else { return }
+        guard !invalid else { return }
         var p = 0
         palette = [Int: UInt32]()
         x = 0
@@ -112,7 +141,7 @@ class SixelDcsHandler : DcsHandler {
             }
             let oldP = p
             sizePixels(&p, colorindex)
-            guard !rejected else { return }
+            guard !invalid else { return }
             // stop if there is no advancement
             if p <= oldP {
                 break
@@ -121,7 +150,7 @@ class SixelDcsHandler : DcsHandler {
         
         // Allocate the buffer, and parse again, this time
         // plotting the data into the pixels buffer
-        guard maxX > 0,maxY > 0,maxX <= maximumDimension,maxY <= maximumDimension,maxX <= maximumPixels/maxY else { return }
+        guard maxX > 0,maxY > 0,maxX <= maximumDimension,maxY <= maximumDimension,maxX <= limits.maximumPixels/maxY else { invalid = true; return }
         pixels = Array.init(repeating: 0, count: maxX*maxY*4)
         p = skipped
         x = 0
@@ -149,7 +178,7 @@ class SixelDcsHandler : DcsHandler {
             // read pixel data for color at index
             let oldP = p
             readPixels(&p, colorindex)
-            guard !rejected else { return }
+            guard !invalid else { return }
             
             // stop if there is no advancement
             if p <= oldP {
@@ -196,7 +225,7 @@ class SixelDcsHandler : DcsHandler {
     // or -1 to mean transparent
     private func sizePixels(_ p: inout Int, _ color: Int) {
         func write(sixel: Int) {
-            guard x < maximumDimension,y < maximumDimension else { rejected = true; return }
+            guard x < maximumDimension,y < maximumDimension else { invalid = true; return }
             if (sixel & 32) != 0 {
                 maxY = max (y&+6, maxY)
             }
@@ -232,7 +261,7 @@ class SixelDcsHandler : DcsHandler {
                     // ignore repeat
                     continue
                 }
-                guard value <= maximumDimension else { rejected = true; return }
+                guard value <= maximumDimension else { invalid = true; return }
                 reps = value
 
             // "$"  (dollar sign) character moves the sixel "cursor" to the "beginning of the current (same) line
@@ -243,14 +272,17 @@ class SixelDcsHandler : DcsHandler {
             // (hyphen or minus sign) character moves the sixel "cursor" to the "beginning of the next line
             case 45:
                 y = y &+ 6
-                guard y <= maximumDimension else { rejected = true; return }
+                guard y <= maximumDimension else { invalid = true; return }
                 maxX = max (maxX, x)
                 x = 0
                 
             case 63...126:
+                // Account for repeated overdraw as well as the final bitmap size.
+                guard reps <= remainingWrites / 6 else { invalid = true; return }
+                remainingWrites -= reps * 6
                 for _ in 0..<reps {
                     write(sixel: Int(c) - 63)
-                    if rejected { return }
+                    if invalid { return }
                 }
                 // back to not repeating
                 reps = 1
@@ -287,9 +319,9 @@ class SixelDcsHandler : DcsHandler {
             while k < 6 {
                 let on = (sixel & (1 << k)) != 0
                 if on {
-                    guard x < maxX,y+k < maxY else { rejected = true; return }
+                    guard x < maxX,y+k < maxY else { invalid = true; return }
                     let s = ((y &+ k)*maxX &+ x) * 4
-                    guard s >= 0,s+3 < pixels.count else { rejected = true; return }
+                    guard s >= 0,s+3 < pixels.count else { invalid = true; return }
                     pixels[s]   = UInt8 (rgba >> 24)
                     pixels[s &+ 1] = UInt8 ((rgba >> 16) & 0xff)
                     pixels[s &+ 2] = UInt8 ((rgba >> 8) & 0xff)
@@ -312,7 +344,7 @@ class SixelDcsHandler : DcsHandler {
                     // ignore repeat
                     continue
                 }
-                guard value <= maximumDimension else { rejected = true; return }
+                guard value <= maximumDimension else { invalid = true; return }
                 reps = value
 
             // "$"  (dollar sign) character moves the sixel "cursor" to the "beginning of the current (same) line
@@ -327,7 +359,7 @@ class SixelDcsHandler : DcsHandler {
             case 63...126:
                 for _ in 0..<reps {
                     write(sixel: Int(c) - 63)
-                    if rejected { return }
+                    if invalid { return }
                 }
                 // back to not repeating
                 reps = 1
