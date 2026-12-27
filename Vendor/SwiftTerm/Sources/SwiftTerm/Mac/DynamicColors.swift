@@ -1,5 +1,9 @@
+#if os(macOS) || os(iOS) || os(visionOS)
 #if os(macOS)
 import AppKit
+#else
+import UIKit
+#endif
 
 extension TerminalView {
     private static func parseDynamicColor(_ value: String) -> Color? {
@@ -46,7 +50,7 @@ extension TerminalView {
             let key = String(fields[0])
             let value = fields.count == 2 ? String(fields[1]) : nil
             let index = Int(key).flatMap { terminal.ansiColors.indices.contains($0) && String($0) == key ? $0 : nil }
-            let current: NSColor?
+            let current: TTColor?
             switch key {
             case "foreground": current = nativeForegroundColor
             case "background": current = nativeBackgroundColor
@@ -62,14 +66,14 @@ extension TerminalView {
                     }
                     continue
                 }
-                current = NSColor.make(color:terminal.ansiColors[index])
+                current = TTColor.make(color:terminal.ansiColors[index])
             }
             if value == "?" {
                 let color = index.map { terminal.ansiColors[$0] } ?? current?.getTerminalColor()
                 replies.append(key + "=" + (color?.formatAsXcolor() ?? ""))
                 continue
             }
-            let next: NSColor?
+            let next: TTColor?
             if let value {
                 if value.isEmpty {
                     guard index == nil else { continue }
@@ -81,7 +85,7 @@ extension TerminalView {
                         changed = true
                         continue
                     }
-                    next = NSColor.make(color:color)
+                    next = TTColor.make(color:color)
                 }
                 if colorDefaults[key] == nil { colorDefaults[key] = .some(current) }
             } else if let index {

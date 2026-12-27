@@ -268,6 +268,7 @@ open class TerminalView: UIScrollView, UITextInputTraits, UIKeyInput, UIScrollVi
         setupKeyboardButtonColors()
         setupDisplayUpdates ();
         setupOptions ()
+        terminal.registerOscHandler(code:21) { [weak self] in self?.dynamicColors($0) }
         setupProgressBar()
         setupGestures ()
         setupAccessoryView ()
@@ -358,7 +359,61 @@ open class TerminalView: UIScrollView, UITextInputTraits, UIKeyInput, UIScrollVi
         link.isPaused = true
     }
     
+    private var textBlinkTimer:Timer?
+    private(set) var textBlinkVisible = true
+    public var allowsTextBlink = true {
+        didSet {
+            guard oldValue != allowsTextBlink else { return }
+            if !allowsTextBlink { stopTextBlink() }
+            setNeedsDisplay(bounds)
+        }
+    }
+
+    private func stopTextBlink() {
+        textBlinkTimer?.invalidate()
+        textBlinkTimer = nil
+        textBlinkVisible = true
+    }
+
+    override open func didMoveToWindow() {
+        super.didMoveToWindow()
+        if window == nil { stopTextBlink() }
+        else { setNeedsDisplay(bounds) }
+    }
+
+    // Check only rows already being painted. Idle terminals need no timer.
+    func observeBlink(in line:BufferLine) {
+        guard textBlinkTimer == nil, allowsTextBlink, window != nil,
+              !UIAccessibility.isReduceMotionEnabled, line.hasBlink(inFirst:terminal.cols) else { return }
+        let timer = Timer(timeInterval:0.5,repeats:true) { [weak self] timer in
+            guard let self else { timer.invalidate(); return }
+            self.tickTextBlink()
+        }
+        timer.tolerance = 0.025
+        textBlinkTimer = timer
+        RunLoop.main.add(timer,forMode:.common)
+    }
+
+    private func tickTextBlink() {
+        let lines = terminal.displayBuffer.lines
+        let height = cellDimension.height
+        let first = max(0,Int(floor(bounds.minY/height)))
+        let end = min(lines.count,Int(ceil(bounds.maxY/height)))
+        guard first < end, window != nil, !isHidden, !UIAccessibility.isReduceMotionEnabled else {
+            stopTextBlink()
+            setNeedsDisplay(bounds)
+            return
+        }
+        let rows = (first..<end).filter { lines[$0].hasBlink(inFirst:terminal.cols) }
+        guard !rows.isEmpty else { stopTextBlink(); return }
+        textBlinkVisible.toggle()
+        for row in rows {
+            setNeedsDisplay(CGRect(x:0,y:CGFloat(row)*height,width:bounds.width,height:height))
+        }
+    }
+
     public func updateUiClosed() {
+        stopTextBlink()
         self.link.invalidate()
     }
     
@@ -1060,6 +1115,8 @@ open class TerminalView: UIScrollView, UITextInputTraits, UIKeyInput, UIScrollVi
      * and will have this reflected into the underlying's terminal `foregroundColor` and
      * `backgroundColor`
      */
+    var colorDefaults: [String:UIColor?] = [:]
+    var selectionInk:UIColor?
     public var nativeForegroundColor: UIColor {
         get { _nativeFg }
         set {
