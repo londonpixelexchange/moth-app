@@ -217,6 +217,16 @@ public final class Buffer {
     private var _cols: Int
     private var _rows: Int
     
+    var growsHistory = false
+
+    // Extend the ring only when appending or reflowing would evict history.
+    func reserveHistory(_ required: Int, screenRows: Int) {
+        guard growsHistory, hasScrollback, required > lines.maxLength else { return }
+        let capacity = min(Int(Int32.max), max(required, lines.maxLength * 2))
+        scrollback = capacity - screenRows
+        lines.maxLength = capacity
+    }
+
     var scrollback: Int?
     
     var lines : CircularBufferLineList {
@@ -448,6 +458,7 @@ public final class Buffer {
         if marginLeft >= marginRight {
             marginLeft = marginRight
         }
+        if growsHistory { reserveHistory(lines.count + max(0,rows - newRows),screenRows:rows) }
         let newMaxLength = getCorrectBufferLength(newRows)
         if newMaxLength > lines.maxLength {
             lines.maxLength = newMaxLength
@@ -1012,6 +1023,7 @@ public final class Buffer {
                 continue
             }
             let linesToAdd = destLineLengths.count - wrappedLines.count
+            if growsHistory { reserveHistory(lines.count + countToInsert + max(0,linesToAdd),screenRows:newRows) }
 
             var trimmedLines: Int
             if yBase == 0 && self.y != lines.count - 1 {

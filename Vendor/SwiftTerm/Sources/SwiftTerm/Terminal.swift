@@ -344,6 +344,11 @@ open class Terminal {
     
     // The current buffers
     var normalBuffer, altBuffer: Buffer
+    /// Grow the main history ring on demand. Alternate screens retain their own policy.
+    public var growsHistory: Bool {
+        get { normalBuffer.growsHistory }
+        set { normalBuffer.growsHistory = newValue }
+    }
     /**
      * Returns the active buffer (either the normal buffer or the alternative buffer)
      */
@@ -878,7 +883,9 @@ open class Terminal {
     }
     
     public func resetNormalBuffer() {
+        let growing = growsHistory
         normalBuffer = Buffer(cols: cols, rows: rows, tabStopWidth: tabStopWidth, scrollback: options.scrollback)
+        normalBuffer.growsHistory = growing
         normalBuffer.scroll = { [weak self] wrapped in self?.scroll(isWrapped: wrapped) }
 
         normalBuffer.fillViewportRows()
@@ -1478,6 +1485,7 @@ open class Terminal {
 
     func consumeASCIIRows(_ data: ArraySlice<UInt8>,from start: Int,firstEnd: Int?,context: borrowing ASCIIRowContext) -> Int {
         let buffer = context.buffer,cols = context.cols,rows = context.rows,base = context.buffer.yBase
+        if buffer.growsHistory { buffer.reserveHistory(buffer.lines.count+1,screenRows:rows) }
         if !buffer.lines.isFull {
             return appendASCIIRows(data,from:start,firstEnd:firstEnd,firstCSI:nil,context:context)
         }
@@ -1499,6 +1507,7 @@ open class Terminal {
     func consumeColoredASCIIRows(_ data: ArraySlice<UInt8>,from start: Int,firstCSI: FastCSI) -> Int {
         guard data.endIndex-start >= 512,let context = asciiRowContext() else { return start }
         let buffer = context.buffer,base = context.buffer.yBase,rows = context.rows,cols = context.cols
+        if buffer.growsHistory { buffer.reserveHistory(buffer.lines.count+1,screenRows:rows) }
         if !buffer.lines.isFull {
             return appendASCIIRows(data,from:start,firstEnd:nil,firstCSI:firstCSI,context:context)
         }
@@ -1550,6 +1559,7 @@ open class Terminal {
         }
         guard let continuation = buffer.ordinaryRunContext()?.continuation else { return start }
         let attribute = curAttr,blank = eraseAttr()
+        if buffer.growsHistory { buffer.reserveHistory(buffer.lines.count+1,screenRows:rows) }
         if !buffer.lines.isFull {
             // While history is growing the last character stays on the
             // preceding line after CRLF. Use the normal push operation so
@@ -5844,6 +5854,7 @@ open class Terminal {
         } else if buffer.scrollTop == 0 {
             if buffer.hasScrollback { buffer.lines[topRow].compactForHistory() }
             // Determine whether the buffer is going to be trimmed after insertion.
+            if buffer.growsHistory { buffer.reserveHistory(buffer.lines.count+1,screenRows:rows) }
             let willBufferBeTrimmed = buffer.lines.isFull
 
             // Insert the line using the fastest method
