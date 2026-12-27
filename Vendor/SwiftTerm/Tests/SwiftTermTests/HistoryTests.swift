@@ -68,6 +68,44 @@ final class HistoryTests {
         #expect(!line[1].hasPayload)
     }
 
+    @Test func sixSessionsKeepIndependentHistoryAcrossResizeAndLimitChanges() {
+        let delegate = TestDelegate()
+        let sessions = (0..<6).map { index in
+            let terminal = Terminal(delegate:delegate,options:TerminalOptions(cols:80,rows:24,scrollback:10000))
+            terminal.growsHistory = index.isMultiple(of:2)
+            terminal.feed(text:"session-\(index)\r\n")
+            return terminal
+        }
+        let block = String(repeating:"0123456789abcdef\r\n",count:1000)
+        for _ in 0..<12 {
+            for terminal in sessions { terminal.feed(text:block) }
+        }
+        for (index, terminal) in sessions.enumerated() {
+            #expect(terminal.historyRows == (index.isMultiple(of:2) ? 12002 : 10024))
+            terminal.resize(cols:44,rows:21)
+            if terminal.growsHistory {
+                #expect(terminal.buffer.translateBufferLineToString(lineIndex:0,trimRight:true) == "session-\(index)")
+            }
+            terminal.growsHistory = false
+            terminal.changeHistorySize(500)
+            #expect(terminal.historyRows == 521)
+        }
+    }
+
+    @Test func growingHistorySurvivesReflowAndCanBeLimitedAgain() {
+        let delegate = TestDelegate()
+        let terminal = Terminal(delegate: delegate, options: TerminalOptions(cols: 80, rows: 24, scrollback: 50))
+        terminal.growsHistory = true
+        terminal.feed(text: "START\r\n" + String(repeating: "1234567890abcdef\r\n", count: 1000))
+        #expect(terminal.historyRows == 1002)
+        terminal.resize(cols: 10, rows: 12)
+        #expect(terminal.historyRows > 2000)
+        #expect(terminal.buffer.translateBufferLineToString(lineIndex: 0, trimRight: true) == "START")
+        terminal.growsHistory = false
+        terminal.changeHistorySize(50)
+        #expect(terminal.historyRows == 62)
+    }
+
     @Test func testHistorySizeBufferLength() {
         let delegate = TestDelegate()
         let options = TerminalOptions(cols: 80, rows: 25, scrollback: 100)
