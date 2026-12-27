@@ -749,8 +749,10 @@ extension TerminalView {
         }
 
         if withUrl {
-            nsattr [.underlineStyle] = NSUnderlineStyle.single.rawValue | NSUnderlineStyle.patternDash.rawValue
-            nsattr [.underlineColor] = fgColor
+            if !flags.contains(.underline) {
+                nsattr [.underlineStyle] = NSUnderlineStyle.single.rawValue | NSUnderlineStyle.patternDash.rawValue
+                nsattr [.underlineColor] = fgColor
+            }
             
             // Add to cache
             if urlAttributes.count >= 4096 { urlAttributes.removeAll(keepingCapacity: true) }
@@ -1381,7 +1383,7 @@ extension TerminalView {
         let antialias = true
         #endif
         drawTerminalRunDecoration(run.attributes,from:CGPoint(x:left,y:0),toX:CGFloat(run.endColumn)*metrics.cellWidth,
-                                  patternOffset:left,metrics:metrics,defaultColor:nativeForegroundColor.cgColor,antialias:antialias,in:currentContext)
+                                  patternOffset:left,metrics:metrics,defaultColor:(run.attributes[.foregroundColor] as? TTColor ?? nativeForegroundColor).cgColor,antialias:antialias,in:currentContext)
     }
 
     private func alignToPixel(_ value: CGFloat, scale: CGFloat, rule: FloatingPointRoundingRule) -> CGFloat {
@@ -1597,7 +1599,7 @@ extension TerminalView {
             case .doubledDown:
                 context.saveGState()
                 let pivot = lineOrigin.y
-                let lineRect = CGRect (origin: CGPoint (x: 0, y: lineOrigin.y), size: CGSize (width: dirtyRect.width, height: cellDimension.height))
+                let lineRect = CGRect (origin: CGPoint (x: 0, y: lineOrigin.y), size: CGSize (width: bounds.width, height: cellDimension.height))
                 context.clip(to: [lineRect])
                 // Debug aid
                 //  context.setFillColor(CGColor(red: 0, green: Double (row)/25.0, blue: 0, alpha: 1))
@@ -1610,7 +1612,7 @@ extension TerminalView {
             case .doubledTop:
                 context.saveGState()
                 let pivot = lineOrigin.y + cellDimension.height
-                let lineRect = CGRect (origin: CGPoint (x: 0, y: lineOrigin.y), size: CGSize (width: dirtyRect.width, height: cellDimension.height))
+                let lineRect = CGRect (origin: CGPoint (x: 0, y: lineOrigin.y), size: CGSize (width: bounds.width, height: cellDimension.height))
 
                 context.clip(to: [lineRect])
                 
@@ -1633,7 +1635,7 @@ extension TerminalView {
             // repro: fill 300 lines, then clear screen then repeatedly output commands
             // that produce 3-5 lines of text: while we send AppKit the right boundary,
             // AppKit still send everything.  
-            let lineRect = CGRect (origin: lineOrigin, size: CGSize (width: dirtyRect.width, height: cellDimension.height))
+            let lineRect = CGRect (origin: lineOrigin, size: CGSize (width: bounds.width, height: cellDimension.height))
             
             if !lineRect.intersects(dirtyRect) {
                 //print ("Skipping row \(row) because it does nto intersect")
