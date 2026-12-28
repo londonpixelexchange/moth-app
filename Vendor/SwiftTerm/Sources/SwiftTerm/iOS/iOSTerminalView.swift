@@ -274,9 +274,23 @@ open class TerminalView: UIScrollView, UITextInputTraits, UIKeyInput, UIScrollVi
         setupAccessoryView ()
     }
 
+    // The run loop retains even a paused display link. Its target must not
+    // keep the view and all of the terminal's scrollback alive.
+    @MainActor private final class DisplayTarget: NSObject {
+        weak var view: TerminalView?
+
+        @objc func step(_ link: CADisplayLink) { view?.updateDisplay() }
+    }
+
+    deinit {
+        link?.invalidate()
+    }
+
     func setupDisplayUpdates ()
     {
-        link = CADisplayLink(target: self, selector: #selector(step))
+        let target = DisplayTarget()
+        target.view = self
+        link = CADisplayLink(target: target, selector: #selector(DisplayTarget.step(_:)))
             
         link.add(to: .current, forMode: .default)
         suspendDisplayUpdates()
@@ -344,11 +358,6 @@ open class TerminalView: UIScrollView, UITextInputTraits, UIKeyInput, UIScrollVi
         resetProgressReportTimer()
     }
     
-    @objc
-    func step(displaylink: CADisplayLink) {
-        updateDisplay()
-    }
-
     func startDisplayUpdates()
     {
         link.isPaused = false
@@ -377,8 +386,15 @@ open class TerminalView: UIScrollView, UITextInputTraits, UIKeyInput, UIScrollVi
 
     override open func didMoveToWindow() {
         super.didMoveToWindow()
-        if window == nil { stopTextBlink() }
-        else { setNeedsDisplay(bounds) }
+        if window == nil {
+            stopTextBlink()
+            stopSelectionTimer()
+            panStart = nil
+            stopKeyRepeat()
+            terminalAccessory?.cancelTimer()
+        } else {
+            setNeedsDisplay(bounds)
+        }
     }
 
     // Check only rows already being painted. Idle terminals need no timer.
@@ -414,6 +430,9 @@ open class TerminalView: UIScrollView, UITextInputTraits, UIKeyInput, UIScrollVi
 
     public func updateUiClosed() {
         stopTextBlink()
+        stopKeyRepeat()
+        stopSelectionTimer()
+        terminalAccessory?.cancelTimer()
         self.link.invalidate()
     }
     
@@ -642,6 +661,39 @@ open class TerminalView: UIScrollView, UITextInputTraits, UIKeyInput, UIScrollVi
         }
     }
     
+    /// Read the displayed viewport on demand without retaining terminal output.
+    public var accessibleViewportText: String {
+        guard let terminal, let height = cellDimension?.height, height > 0,
+              bounds.height > 0 else { return "" }
+        let buffer = terminal.displayBuffer
+        let first = max(0, Int(floor(bounds.minY / height)))
+        let end = min(buffer.lines.count, Int(ceil(bounds.maxY / height)))
+        guard first < end else { return "" }
+        var rows = [String]()
+        for index in first..<end {
+            let line = buffer.lines[index]
+            let columns = min(line.count, line.renderMode == .single ? buffer.cols : buffer.cols / 2)
+            var text = ""
+            var column = 0
+            while column < columns {
+                let cell = line[column]
+                let hidden = cell.attribute.style.contains(.invisible)
+                if let run = line.sizedRuns?.first(where: { $0.columns.contains(column) }) {
+                    if !hidden, run.row == 0, column == run.columns.lowerBound {
+                        text += run.text
+                    } else { text.append(" ") }
+                    column = run.columns.upperBound
+                } else {
+                    text.append(hidden || cell.code == 0 ? " " : terminal.getCharacter(for: cell))
+                    column += cell.width == 2 ? 2 : 1
+                }
+            }
+            let trimmed = text.trimmingCharacters(in: .whitespaces)
+            if !trimmed.isEmpty { rows.append(trimmed) }
+        }
+        return rows.joined(separator: "\n")
+    }
+
     // Returns the offsets into getTerminal().buffer.lines for the first visible and last visible lines
     func getVisibleLineRange () -> ClosedRange<Int> {
         let topVisibleLine = contentOffset.y/cellDimension.height
@@ -904,8 +956,9 @@ open class TerminalView: UIScrollView, UITextInputTraits, UIKeyInput, UIScrollVi
    
     @MainActor
     func startSelectionTimer (_ callback: @MainActor @escaping ()->()) {
-        panTask = Task {
-            while !Task.isCancelled {
+        stopSelectionTimer()
+        panTask = Task { [weak self] in
+            while !Task.isCancelled && self != nil {
                 callback ()
                 try? await Task.sleep(nanoseconds: 100_000_000)
             }
@@ -953,7 +1006,8 @@ open class TerminalView: UIScrollView, UITextInputTraits, UIKeyInput, UIScrollVi
                 selection.pivotExtend(bufferPosition: hit)
                 gestureRecognizer.setTranslation(CGPoint.zero, in: self)
                 if absoluteY < 0 || absoluteY > bounds.height {
-                    startSelectionTimer {
+                    startSelectionTimer { [weak self] in
+                        guard let self else { return }
                         let newPlace = CGRect (x: 0, y: max (0, self.contentOffset.y+absoluteY), width: self.bounds.width, height: self.bounds.height)
                         self.scrollRectToVisible(newPlace, animated: true)
                     }
@@ -978,7 +1032,7 @@ open class TerminalView: UIScrollView, UITextInputTraits, UIKeyInput, UIScrollVi
                 showContextMenu (forRegion: makeContextMenuRegionForSelection(), pos: calculateTapHit(gesture: gestureRecognizer).grid)
             }
             break
-        case .cancelled:
+        case .cancelled, .failed:
             stopSelectionTimer()
             selection.active = false
         default:
@@ -1651,14 +1705,29 @@ open class TerminalView: UIScrollView, UITextInputTraits, UIKeyInput, UIScrollVi
             terminal.setTerminalFocus(false)
             caretView?.disableAnimations()
             caretView?.updateView()
-            keyRepeat?.invalidate()
-            keyRepeat = nil
+            stopKeyRepeat()
             
             terminalAccessory?.cancelTimer()
         }
         return code
     }
     var keyRepeat: Timer?
+
+    private func stopKeyRepeat() {
+        keyRepeat?.invalidate()
+        keyRepeat = nil
+    }
+
+    /// Discard unfinished local input when a session is interrupted. Unmarking
+    /// normally commits IME text, which must not be sent to a later shell.
+    public func cancelPendingInput() {
+        stopKeyRepeat()
+        terminalAccessory?.cancelTimer()
+        terminalAccessory?.controlModifier = false
+        controlModifier = false
+        metaModifier = false
+        resetInputBuffer()
+    }
     
     /// It looks like sending carriage return works on Unix and Windows remote hosts, so add that, but keeping a public
     /// property in case someone needs the return key to send different sequences.
@@ -1799,7 +1868,8 @@ open class TerminalView: UIScrollView, UITextInputTraits, UIKeyInput, UIScrollVi
                 keyRepeat?.invalidate()
                 keyRepeat = Timer (fire: Date(timeInterval: 0.4, since: Date()),
                                    interval: 0.1,
-                                   repeats: true) { timer in
+                                   repeats: true) { [weak self] timer in
+                    guard let self else { timer.invalidate(); return }
                     self.sendData(data: sendableData)
                 }
                 RunLoop.current.add(keyRepeat!, forMode: .default)
@@ -1812,9 +1882,13 @@ open class TerminalView: UIScrollView, UITextInputTraits, UIKeyInput, UIScrollVi
     }
     
     public override func pressesEnded(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
-        keyRepeat?.invalidate()
-        keyRepeat = nil
+        stopKeyRepeat()
         super.pressesEnded(presses, with: event)
+    }
+
+    public override func pressesCancelled(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
+        stopKeyRepeat()
+        super.pressesCancelled(presses, with: event)
     }
     
     var pendingSelectionChanged = false

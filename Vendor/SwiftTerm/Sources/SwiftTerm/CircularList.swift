@@ -691,9 +691,18 @@ internal class CircularBufferLineList {
     
     func trimStart (count: Int)
     {
-        let c = count > self.count ? self.count : count
-        startIndex = startIndex + c
-        self.count -= count
+        let removed = min(count, self.count)
+        guard removed > 0 else { return }
+        // Erasing scrollback can leave the ring at its original capacity.
+        // Drop the cells and attached images even when no resize follows.
+        for offset in 0..<removed {
+            let index = getCyclicIndex(offset)
+            let hadImages = array[index]?.images != nil
+            array[index] = nil
+            if hadImages || !tracksImagesOnly { onLineRecycled?(hadImages) }
+        }
+        startIndex = getCyclicIndex(removed)
+        self.count -= removed
     }
     
     func shiftElements (start: Int, count: Int, offset: Int) -> Bool

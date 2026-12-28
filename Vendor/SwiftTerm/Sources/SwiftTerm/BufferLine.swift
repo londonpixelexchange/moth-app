@@ -498,13 +498,16 @@ public final class BufferLine: CustomDebugStringConvertible {
             ensureCompactCells(through:end)
             compactCells.withUnsafeMutableBufferPointer { cells in
                 cells[column] = CompactCell(value)
-                if width == 2 { cells[column+1] = CompactCell(code:0,width:tag ? Int8.min : 0) }
+                if width == 2 { cells[column+1] = CompactCell(code:0,width:tag ? Int8.min : 0,payload:value.payload) }
             }
             prefixLength = max(prefixLength,end)
         } else {
             data.withUnsafeMutableBufferPointer { cells in
                 cells[column] = value
-                if let continuation { cells[column+1] = CharData(attribute:continuation,code:0,size:0) }
+                if let continuation {
+                    cells[column+1] = CharData(attribute:continuation,code:0,size:0)
+                    cells[column+1].payload = value.payload
+                }
             }
         }
     }

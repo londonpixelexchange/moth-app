@@ -1,4 +1,4 @@
-#if os(macOS)
+#if os(macOS) || os(iOS)
 import Foundation
 import Testing
 @testable import SwiftTerm
@@ -9,12 +9,40 @@ final class MothSearchTests: TerminalDelegate {
     func terminal(cols: Int = 20, rows: Int = 6, history: Int = 100) -> Terminal {
         Terminal(delegate: self, options: TerminalOptions(cols: cols, rows: rows, scrollback: history))
     }
+    @MainActor @Test func streamedWrappedLiteralMatchesWholeParagraph() async throws {
+        let t = terminal(cols: 100, history: 2500)
+        let block = String(repeating:"x",count:65594) + "AbAbAbAbAb"
+        t.feed(text:block + block + "界ababab\r\nababab")
+        for query in ["ababab","AbA","missing","界a","ab"] {
+            for limit in [1,3,30] {
+                let whole = t.find(query,limit:limit)
+                let sliced = try await t.findIncrementally(query,caseSensitive:false,limit:limit,
+                                                            sliceDuration:0) { await Task.yield() }
+                #expect(sliced?.matches == whole.matches)
+                #expect(sliced?.truncated == whole.truncated)
+            }
+        }
+    }
     @Test func literalAndCaseSensitivity() {
         let t = terminal(); t.feed(text: "Moth moth .*[test]\r\n")
         #expect(t.find("moth").matches.count == 2)
         #expect(t.find("moth", caseSensitive: true).matches.count == 1)
         #expect(t.find(".*[test]").matches.count == 1)
         #expect(t.find("").matches.isEmpty)
+    }
+    @Test func literalCoordinatesAcrossMixedRows() {
+        let t = terminal(cols: 12)
+        t.feed(text: "a\u{1b}[3CB\r\n界a   b\r\n1234567890A   b\r\n\u{1b}[32ma   B")
+        let results = t.find("a   b")
+        #expect(results.matches == [
+            TerminalSearchMatch(startRow: 0, startColumn: 0, endRow: 0, endColumn: 5),
+            TerminalSearchMatch(startRow: 1, startColumn: 2, endRow: 1, endColumn: 7),
+            TerminalSearchMatch(startRow: 2, startColumn: 10, endRow: 3, endColumn: 3),
+            TerminalSearchMatch(startRow: 4, startColumn: 0, endRow: 4, endColumn: 5)
+        ])
+        #expect(t.find("a   b", caseSensitive: true).matches.count == 1)
+        #expect(t.find("a   b", limit: 3).truncated)
+        #expect(!t.find("a   b", limit: 4).truncated)
     }
     @Test func matchesAcrossSoftWrapsButNotNewlines() {
         let t = terminal(cols: 10); t.feed(text: "abcdefghijklmnop\r\nQRST\r\nUVWX")
@@ -24,6 +52,161 @@ final class MothSearchTests: TerminalDelegate {
         #expect(matches.first?.endRow == 1 && matches.first?.endColumn == 4)
         #expect(t.find("QRSTUVWX").matches.isEmpty)
     }
+    @Test func compressedOffsetsAcrossUnicodeAndWraps() {
+        let t = terminal(cols: 10, history: 2000)
+        t.feed(text: String(repeating: "0123456789", count: 1000) + "a界be\u{301}fg界h\r\nlast")
+        for regex in [false, true] {
+            for (value, startRow, start, end) in [
+                ("89a界", 999, 8, 3), ("界b", 1000, 1, 4),
+                ("e\u{301}", 1000, 4, 5), ("fg界h", 1000, 5, 10)
+            ] {
+                let result = t.find(value, regularExpression: regex)
+                #expect(result.matches == [
+                    TerminalSearchMatch(startRow: startRow, startColumn: start, endRow: 1000, endColumn: end)
+                ])
+            }
+            #expect(t.find("last", regularExpression: regex).matches.first?.startRow == 1001)
+        }
+    }
+    @MainActor @Test func incrementalSearchPreservesWrappedMatchesAcrossSlices() async throws {
+        let t = terminal(cols: 10, history: 2000)
+        t.feed(text: String(repeating: "entry\r\n", count: 511))
+        t.feed(text: "0123456789界abc\r\n" + String(repeating: "END\r\n", count: 550))
+        for (query, limit) in [("89界a", 1), ("entry", 511), ("end", 512), ("absent", 100)] {
+            var pauses = 0
+            let result = try await t.findIncrementally(query, caseSensitive: false, limit: limit) {
+                pauses += 1
+            }
+            let expected = t.find(query, limit: limit)
+            #expect(pauses >= 1)
+            #expect(result?.matches == expected.matches)
+            #expect(result?.truncated == expected.truncated)
+        }
+        #expect(t.find("89界a").matches.first?.endRow == 512)
+    }
+
+    @MainActor @Test func incrementalSearchDiscardsChangedBufferAndHonoursCancellation() async throws {
+        let t = terminal(history: 2000)
+        t.feed(text: String(repeating: "entry\r\n", count: 1000))
+        for change in [{ t.feed(text: "later") }, { t.resize(cols: 24, rows: 8) }, { t.changeHistorySize(10) }] {
+            let stale = try await t.findIncrementally("entry", caseSensitive: false, limit: 2000) {
+                change()
+            }
+            #expect(stale == nil)
+        }
+        t.changeHistorySize(2000)
+        t.feed(text: String(repeating: "entry\r\n", count: 1000))
+        let job = Task { @MainActor in
+            try await t.findIncrementally("absent", caseSensitive: false, limit: 1) {
+                withUnsafeCurrentTask { $0?.cancel() }
+            }
+        }
+        do {
+            _ = try await job.value
+            Issue.record("Cancelled search returned results")
+        } catch is CancellationError {}
+        let fresh = try await t.findIncrementally("entry", limit: 10)
+        #expect(fresh?.matches.count == 10 && fresh?.truncated == true)
+    }
+    @MainActor @Test func liveRetryFollowsGrowingAndRotatingHistory() async throws {
+        for history in [1200, 4000] {
+            for limit in [5, 2000] {
+                let t = terminal(cols: 16, history: history)
+                t.feed(text: "entry-first\r\n" + String(repeating: "row\r\n", count: 1100))
+                t.feed(text: String(repeating: "entry\r\n", count: 105))
+                var yields = 0
+                let result = try await t.findIncrementally("entry", caseSensitive: false, limit: limit, allowOutput: true) {
+                    yields += 1
+                    t.feed(text: "entry-live\r\n")
+                }
+                let fresh = t.find("entry", limit: limit)
+                #expect(yields >= 2)
+                #expect(result?.matches == fresh.matches)
+                #expect(result?.truncated == fresh.truncated)
+            }
+        }
+    }
+
+    @MainActor @Test func liveRetryRejectsChangedPrefixAndScreen() async throws {
+        for change in 0..<5 {
+            let t = terminal(history: 2000)
+            t.feed(text: "anchor\r\n" + String(repeating: "row\r\n", count: 1100))
+            let result = try await t.findIncrementally("anchor", caseSensitive: false, limit: 100, allowOutput: true) {
+                switch change {
+                case 0: t.resize(cols: 24, rows: 8)
+                case 1: t.feed(text: "\u{1b}[?1049h")
+                case 2: t.feed(text: "\u{1b}[3J")
+                case 3:
+                    t.buffer.lines[0].copyFrom(line: t.buffer.lines[1])
+                    t.feed(text: "more\r\n")
+                default:
+                    t.buffer.lines[0].isWrapped = true
+                    t.feed(text: "more\r\n")
+                }
+            }
+            #expect(result == nil)
+        }
+    }
+
+    @MainActor @Test func liveRetryRejectsTrimmedParagraph() async throws {
+        let t = terminal(cols: 10, history: 1100)
+        t.feed(text: String(repeating: "0123456789", count: 1105) + "\r\n")
+        let result = try await t.findIncrementally("absent", caseSensitive: false, limit: 10, allowOutput: true) {
+            t.feed(text: "more\r\n")
+        }
+        #expect(result == nil)
+    }
+
+    @MainActor @Test func liveRetryReadsNewTextInUnscannedLastRow() async throws {
+        let t = terminal(cols: 10, history: 2000)
+        t.feed(text: String(repeating: "row\r\n", count: 32))
+        var pauses = 0
+        let result = try await t.findIncrementally("tail", caseSensitive: false, limit: 10, allowOutput: true, sliceDuration: 0) {
+            pauses += 1
+            t.feed(text: "tail\r\n")
+        }
+        #expect(pauses == 1)
+        #expect(result?.matches == t.find("tail").matches)
+    }
+
+    @MainActor @Test func liveRetryRejectsChangedWrapAtNextRow() async throws {
+        let t = terminal(cols: 10, history: 2000)
+        t.feed(text: String(repeating: "row\r\n", count: 32))
+        let result = try await t.findIncrementally("rowtail", caseSensitive: false, limit: 10, allowOutput: true, sliceDuration: 0) {
+            t.buffer.lines[32].isWrapped = true
+            t.feed(text: "tail")
+        }
+        #expect(result == nil)
+    }
+
+    @MainActor @Test func liveRetryChecksWideLeadAfterWrap() async throws {
+        for replacement in ["語", "x"] {
+            let t = terminal(cols: 10, history: 2000)
+            t.feed(text: String(repeating: "row\r\n", count: 31) + "123456789界")
+            #expect(t.buffer.lines[32].isWrapped)
+            let result = try await t.findIncrementally("9語", caseSensitive: false, limit: 10, allowOutput: true, sliceDuration: 0) {
+                t.feed(text: "\r" + replacement)
+            }
+            if replacement == "x" {
+                #expect(result == nil)
+            } else {
+                #expect(result?.matches.count == 1)
+                #expect(result?.matches == t.find("9語").matches)
+            }
+        }
+    }
+
+    @MainActor @Test func liveRetryPreservesUnicodeAcrossBatchBoundary() async throws {
+        let t = terminal(cols: 10, history: 2000)
+        t.feed(text: String(repeating: "row\r\n", count: 511) + "0123456789界abc\r\n")
+        t.feed(text: String(repeating: "row\r\n", count: 600))
+        let result = try await t.findIncrementally("89界a", caseSensitive: false, limit: 10, allowOutput: true) {
+            t.feed(text: "tail\r\n")
+        }
+        #expect(result?.matches == t.find("89界a").matches)
+        #expect(result?.matches.count == 1)
+    }
+
     @Test func unicodeGraphemesMapToTerminalCells() {
         let t = terminal(); t.feed(text: "a界e\u{301} 👩‍💻 z")
         let wide = t.find("界").matches.first
@@ -67,9 +250,14 @@ final class MothSearchTests: TerminalDelegate {
         #expect(t.find("abcdefghi界WXYZ").matches.count == 1)
     }
     @Test func imageAnchorsSurviveWrappedTextReflow() {
+        struct Anchor: TerminalImage {
+            var pixelWidth = 100
+            var pixelHeight = 100
+            var col: Int
+        }
         let t = terminal(cols: 10, rows: 12)
         t.feed(text: "first\r\nabcdefghijklmnopqr\r\nend\r\n")
-        t.buffer.attachImage(MockTerminalImage(col: 2), toLineAt: 2)
+        t.buffer.attachImage(Anchor(col: 2), toLineAt: 2)
         t.resize(cols: 22, rows: 12)
         #expect(t.buffer.hasAnyImages)
         #expect(t.buffer.lines[1].images?.first?.col == 12)
@@ -88,9 +276,7 @@ final class MothSearchTests: TerminalDelegate {
         #expect(t.find("abcdefghijklmnopqr").matches.count == 1)
     }
 }
-#endif
 
-#if os(macOS)
 extension MothSearchTests {
     @Test func regexPatternsCaseAndErrors() {
         let t = terminal(cols:40); t.feed(text:"error 123\r\nERROR 456\r\nnot-an-error")

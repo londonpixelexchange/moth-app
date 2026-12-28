@@ -183,7 +183,6 @@ public struct TinyAtom {
     private static let lock = NSLock()
     private static var map: [UInt16:Any] = [:]
     private static var lastUsed: Int = 0
-    private static var lastCollected: Int = 0
     static let empty = TinyAtom (code: 0)
    
     private init(code: UInt16)
@@ -211,24 +210,6 @@ public struct TinyAtom {
         withExtendedLifetime(removed) {}
     }
 
-    static var hasUncollectedAtoms: Bool {
-        lock.lock();defer { lock.unlock() }
-        return lastCollected != lastUsed
-    }
-
-    static func collectUnusedPrefix(retaining used: Set<UInt16>) {
-        var removed: [Any] = []
-        lock.lock()
-        while lastCollected < lastUsed {
-            let code = UInt16(lastCollected+1)
-            if used.contains(code) { break }
-            lastCollected = Int(code)
-            if let value = map.removeValue(forKey:code) { removed.append(value) }
-        }
-        lock.unlock()
-        withExtendedLifetime(removed) {}
-    }
-    
     /// Returns the target for the TinyAtom
     public var target: Any? {
         get {

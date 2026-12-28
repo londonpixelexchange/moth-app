@@ -24,6 +24,48 @@ final class HistoryTests {
         func bell(source: Terminal) {}
     }
     
+    private struct Image: TerminalImage {
+        var pixelWidth = 10
+        var pixelHeight = 10
+        var col = 0
+    }
+
+    @Test func eraseHistoryReleasesRowsAndPreservesScreen() {
+        let delegate = TestDelegate()
+        let t = Terminal(delegate: delegate, options: TerminalOptions(cols: 20, rows: 4, scrollback: 8))
+        for _ in 0..<4 {
+            t.feed(text: String(repeating: "row\r\n", count: 17) + "visible")
+            let lines = t.buffer.lines
+            weak var discarded = lines[0]
+            weak var retained = lines[8]
+            t.buffer.attachImage(Image(), toLineAt: 0)
+            t.buffer.attachImage(Image(), toLineAt: 7)
+            t.buffer.attachImage(Image(), toLineAt: 8)
+            t.feed(text: "\u{1b}[3J")
+            #expect(discarded == nil)
+            #expect(lines.count == 4 && lines[0] === retained)
+            #expect(lines.getStartIndex() < lines.maxLength)
+            #expect(t.buffer.hasAnyImages)
+            t.buffer.clearImagesFromLine(at: 0)
+            #expect(!t.buffer.hasAnyImages)
+            #expect(t.find("visible").matches.count == 1)
+        }
+    }
+
+    @Test func shrinkingGrowingHistoryReleasesEvictedImages() {
+        let delegate = TestDelegate()
+        let t = Terminal(delegate: delegate, options: TerminalOptions(cols: 20, rows: 4, scrollback: 8))
+        t.growsHistory = true
+        t.feed(text: String(repeating: "row\r\n", count: 512))
+        weak var discarded = t.buffer.lines[0]
+        t.buffer.attachImage(Image(), toLineAt: 0)
+        t.growsHistory = false
+        t.changeHistorySize(10)
+        #expect(discarded == nil)
+        #expect(!t.buffer.hasAnyImages)
+        #expect(t.buffer.lines.count == 14)
+    }
+
     @Test func testChangeHistorySize() {
         let delegate = TestDelegate()
         let options = TerminalOptions(scrollback: 100)
@@ -58,6 +100,159 @@ final class HistoryTests {
         #expect(terminal.options.scrollback == 1000)
     }
     
+    @Test func linksFollowPrintedCellsWhenRowsScrollAndHistoryIsCleared() {
+        let delegate = TestDelegate()
+        for history in [0, 3] {
+            let t = Terminal(delegate: delegate, options: TerminalOptions(cols: 12, rows: 3, scrollback: history))
+            t.feed(text: String(repeating: "old\r\n", count: 10))
+            t.feed(text: "A\u{1b}]8;;https://example.org\u{7}B\r\nC\u{1b}[3J")
+            t.feed(text: "D\u{1b}]8;;\u{7}E")
+            let lines = t.buffer.lines
+            #expect(!lines[1][0].hasPayload && lines[1][1].hasPayload)
+            #expect(!lines[1][2].hasPayload)
+            #expect(lines[2][0].hasPayload && lines[2][1].hasPayload && !lines[2][2].hasPayload)
+        }
+    }
+
+    @Test func cursorMovesDoNotTurnUnrelatedTextIntoLinks() {
+        let delegate = TestDelegate()
+        let t = Terminal(delegate: delegate, options: TerminalOptions(cols: 20, rows: 4))
+        t.feed(text: "123456789\r\u{1b}]8;;https://example.org\u{7}A\u{1b}[6G\u{1b}[32m界\u{1b}]8;;\u{7}")
+        let row = t.buffer.lines[0]
+        #expect((0..<9).filter { row[$0].hasPayload } == [0, 5, 6])
+        t.feed(text: "\u{1b}]8;;https://example.org\u{7}B\u{1b}[?1049h\rALT\u{1b}]8;;\u{7}")
+        #expect(!t.buffer.lines[0][0].hasPayload)
+        t.feed(text: "\u{1b}[?1049l")
+        #expect(t.buffer.lines[0][7].hasPayload)
+    }
+
+    @Test func fragmentedLinksKeepParametersAndStopAtEmptyURI() {
+        let delegate = TestDelegate()
+        let target = "id=test;https://example.org/café"
+        let start = "\u{1b}]8;" + target + "\u{1b}\\"
+        let end = "\u{1b}]8;id=test;\u{1b}\\"
+        let bytes = Array((start + String(repeating: "\u{1b}[32mABC界\r\n", count: 60) + "X" + end + "Y").utf8)
+        for chunk in [1, 7, bytes.count] {
+            let t = Terminal(delegate: delegate, options: TerminalOptions(cols: 12, rows: 4, scrollback: 4))
+            _ = t.beginCoalescingOutputCallbacks()
+            for offset in stride(from: 0, to: bytes.count, by: chunk) {
+                t.feed(buffer: bytes[offset..<min(bytes.count, offset + chunk)])
+            }
+            t.endCoalescingOutputCallbacks()
+            for index in 0..<8 {
+                let row = t.buffer.lines[index]
+                let length = index == 7 ? 1 : 5
+                #expect((0..<length).allSatisfy { row[$0].getPayload() as? String == target })
+                #expect((length..<12).allSatisfy { !row[$0].hasPayload })
+            }
+        }
+    }
+
+    @Test func overwritingLinkedTextAndResettingClearsTargets() {
+        let delegate = TestDelegate()
+        let t = Terminal(delegate: delegate, options: TerminalOptions(cols: 20, rows: 4))
+        let start = "\u{1b}]8;;https://example.org\u{7}"
+        t.feed(text: start + "12345678\u{1b}]8;;\u{7}\rplain")
+        let row = t.buffer.lines[0]
+        #expect((0..<8).filter { row[$0].hasPayload } == [5, 6, 7])
+        t.feed(text: start + "A")
+        t.resetFromHost()
+        t.feed(text: "fresh")
+        #expect((0..<5).allSatisfy { !t.buffer.lines[0][$0].hasPayload })
+    }
+
+    private func link(_ target: String) -> String {
+        "\u{1b}]8;;" + target + "\u{7}X\u{1b}]8;;\u{7}"
+    }
+
+    @Test func collectingLinksIsLocalToOneTerminal() {
+        let delegate = TestDelegate()
+        let first = Terminal(delegate: delegate)
+        let second = Terminal(delegate: delegate)
+        first.feed(text: link("https://example.org/one"))
+        second.feed(text: link("https://example.org/two"))
+        let discarded = first.buffer.lines[0][0]
+        first.feed(text: "\r-")
+        first.garbageCollectPayload()
+        #expect(discarded.getPayload() == nil)
+        #expect(second.buffer.lines[0][0].getPayload() as? String == ";https://example.org/two")
+    }
+
+    @Test func linkLifetimeIncludesHistoryCopies() throws {
+        let delegate = TestDelegate()
+        var restore: (() -> Terminal)?
+        let cell: CharData
+        do {
+            let t = Terminal(delegate: delegate)
+            t.feed(text: link("https://example.org/one"))
+            cell = t.buffer.lines[0][0]
+            restore = try #require(t.historyCheckpoint())
+            t.resetFromHost()
+        }
+        do {
+            let replay = try #require(restore?())
+            restore = nil
+            #expect(replay.buffer.lines[0][0].getPayload() as? String == ";https://example.org/one")
+            replay.resetFromHost()
+        }
+        #expect(cell.getPayload() == nil)
+    }
+
+    @Test func linksReuseOnlyIdenticalUTF8Targets() {
+        let delegate = TestDelegate()
+        let t = Terminal(delegate: delegate)
+        let one = "https://example.org/é"
+        let two = "https://example.org/e\u{301}"
+        t.feed(text: link(one) + link(one) + link(two))
+        let row = t.buffer.lines[0]
+        #expect(row[0].payload.code == row[1].payload.code)
+        #expect(row[0].payload.code != row[2].payload.code)
+        #expect((row[2].getPayload() as? String)?.utf8.elementsEqual((";" + two).utf8) == true)
+    }
+
+    @Test func oversizedLinkCannotInheritPreviousTarget() {
+        let delegate = TestDelegate()
+        let t = Terminal(delegate: delegate)
+        t.feed(text: "\u{1b}]8;;https://example.org/old\u{7}A\u{1b}]8;;https://example.org/")
+        t.feed(text: String(repeating: "a", count: 16384))
+        t.feed(text: "\u{7}B" + link("https://example.org/next"))
+        let row = t.buffer.lines[0]
+        #expect(row[0].hasPayload && !row[1].hasPayload && row[2].hasPayload)
+    }
+
+    @Test func linkBudgetPreservesExistingTargetsAndRecoversAfterCollection() {
+        let delegate = TestDelegate()
+        let t = Terminal(delegate: delegate, options: TerminalOptions(cols: 80, rows: 6))
+        for index in 0..<256 {
+            let prefix = "https://example.org/\(index)/"
+            let suffix = String(repeating: "a", count: Terminal.maximumHyperlinkBytes - 1 - prefix.utf8.count)
+            t.feed(text: link(prefix + suffix))
+        }
+        let first = t.buffer.lines[0][0]
+        #expect(first.getPayload() != nil)
+        t.feed(text: link("https://example.org/full"))
+        #expect(!t.buffer.lines[3][16].hasPayload)
+        t.feed(text: "\u{1b}[2J\u{1b}[H")
+        t.garbageCollectPayload()
+        t.feed(text: link("https://example.org/next"))
+        #expect(first.getPayload() == nil)
+        #expect(t.buffer.lines[0][0].getPayload() as? String == ";https://example.org/next")
+    }
+
+    @Test func collectionKeepsFrozenScreenAndOpenLink() {
+        let delegate = TestDelegate()
+        let t = Terminal(delegate: delegate)
+        t.feed(text: link("https://example.org/frozen") + "\u{1b}[?2026h\r-")
+        let frozen = t.displayBuffer.lines[0][0]
+        t.feed(text: "\u{1b}]8;;https://example.org/open\u{7}Y\r\u{1b}[2K")
+        t.garbageCollectPayload()
+        #expect(frozen.getPayload() as? String == ";https://example.org/frozen")
+        t.feed(text: "Z\u{1b}]8;;\u{7}\u{1b}[?2026l")
+        t.garbageCollectPayload()
+        #expect(frozen.getPayload() == nil)
+        #expect(t.buffer.lines[0][0].getPayload() as? String == ";https://example.org/open")
+    }
+
     @Test func linkEndsBeforeCursorInScrollback() {
         let delegate = TestDelegate()
         let term = Terminal(delegate: delegate, options: TerminalOptions(cols: 30, rows: 5, scrollback: 50))

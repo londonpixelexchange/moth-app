@@ -896,6 +896,7 @@ open class Terminal {
         if buffer === normalBuffer {
             return
         }
+        hyperLinkTracking = nil
         normalBuffer.x = altBuffer.x
         normalBuffer.y = altBuffer.y
         
@@ -915,6 +916,7 @@ open class Terminal {
         if buffer === altBuffer {
             return
         }
+        hyperLinkTracking = nil
         altBuffer.x = normalBuffer.x
         altBuffer.y = normalBuffer.y
         
@@ -959,6 +961,9 @@ open class Terminal {
         if isReset {
             normalPointers.removeAll()
             alternatePointers.removeAll()
+            linkTargets.removeAll()
+            linkBytes = 0
+            nextLinkCollection = 0
             resetNormalBuffer()
             // A reset starts at home, without inheriting the alternate cursor.
             altBuffer.clear()
@@ -1174,7 +1179,17 @@ open class Terminal {
     ///  - handler: the code to invoke when the OSC handler is received.
     public func registerOscHandler (code: Int, handler: @escaping (ArraySlice<UInt8>) -> ())
     {
+        parser.oscPayloadLimits[code] = nil
         parser.oscHandlers [code] = handler
+    }
+
+    /// Restrict payload accumulation while reading an OSC, even across feeds.
+    /// Built-in limits still apply. A cancelled string invokes neither closure.
+    public func registerOscHandler(code: Int, maximumPayloadBytes: Int,
+                                   onOverflow: @escaping () -> Void,
+                                   handler: @escaping (ArraySlice<UInt8>) -> Void) {
+        parser.oscPayloadLimits[code] = (max(0, maximumPayloadBytes), onOverflow)
+        parser.oscHandlers[code] = handler
     }
     
     func cmdSet8BitControls ()
@@ -1786,7 +1801,7 @@ open class Terminal {
     /// The parser has checked the entire span already. Keep the ordinary path
     /// whenever it must finish UTF-8 bytes or apply a designated character set.
     func handleASCII(_ data: ArraySlice<UInt8>) {
-        guard charset == nil,readingBuffer.pointee.putbackBuffer.isEmpty else {
+        guard !printingHyperlink, charset == nil,readingBuffer.pointee.putbackBuffer.isEmpty else {
             handlePrint(data)
             return
         }
@@ -1805,15 +1820,21 @@ open class Terminal {
     func handlePrint (_ data: ArraySlice<UInt8>)
     {
         let buffer = self.buffer
+        let link = hyperlinkForPrint()
+        func insertPrinted(_ value: CharData) {
+            var cell = value
+            if let link { cell.setPayload(atom: link) }
+            buffer.insertCharacter(cell)
+        }
         readingBuffer.pointee.prepare(data)
 
         updateRange(borrowing: buffer, buffer.y)
         while readingBuffer.pointee.hasNext() {
-            if charset == nil,let bytes = readingBuffer.pointee.takeASCII() {
+            if link == nil,charset == nil,let bytes = readingBuffer.pointee.takeASCII() {
                 buffer.insertASCII(bytes,attribute:curAttr)
                 continue
             }
-            if handleOrdinaryUnicodeRun(borrowing:buffer) { continue }
+            if link == nil, handleOrdinaryUnicodeRun(borrowing:buffer) { continue }
             var printedScalar: UnicodeScalar?
             var intrinsicCombine = false
             var chWidth: Int = 0
@@ -1838,17 +1859,17 @@ open class Terminal {
                         // Every single mapping in the charset only takes one slot
                         chWidth = 1
                         let charData = makeCharData (attribute: curAttr, char: ch, size: Int8 (chWidth))
-                        buffer.insertCharacter(charData)
+                        insertPrinted(charData)
                         continue
                     }
                 }
                 
                 let rune = UnicodeScalar (code)
                 chWidth = UnicodeUtil.columnWidth(rune: rune)
-		if chWidth > 0 {
-                	let charData = makeCharData (attribute: curAttr, scalar: rune, size: Int8 (chWidth))
-                	buffer.insertCharacter(charData)
-		}
+                if chWidth > 0 {
+                    let charData = makeCharData(attribute: curAttr, scalar: rune, size: Int8(chWidth))
+                    insertPrinted(charData)
+                }
                 continue
             } else if readingBuffer.pointee.bytesLeft() >= (n-1) {
                 // Decode a scalar directly from the input slice. The old path
@@ -1868,7 +1889,7 @@ open class Terminal {
                     let rune = UnicodeScalar(code)
                     chWidth = UnicodeUtil.columnWidth(rune:rune)
                     if chWidth > 0 {
-                        buffer.insertCharacter(makeCharData(attribute:curAttr,scalar:rune,size:Int8(chWidth)))
+                        insertPrinted(makeCharData(attribute:curAttr,scalar:rune,size:Int8(chWidth)))
                     }
                     continue
                 }
@@ -1923,7 +1944,9 @@ open class Terminal {
                             let oldSize = cd.width
                             if firstScalar.value == 0xFE0F && oldSize != 2 && lastx + 1 < cols {
                                 updateCharData(&cd, code:combined, size:2)
-                                existingLine[lastx + 1] = makeCharData(attribute:cd.attribute, code:0, size:0)
+                                var continuation = makeCharData(attribute:cd.attribute, code:0, size:0)
+                                continuation.payload = cd.payload
+                                existingLine[lastx + 1] = continuation
                                 buffer.x += 1
                             } else if firstScalar.value == 0xFE0E {
                                 updateCharData(&cd, code:combined, size:1)
@@ -1947,7 +1970,7 @@ open class Terminal {
             //    emitChar (ch)
             //}
             let charData = makeCharData (attribute: curAttr, scalar: printedScalar!, size: Int8 (chWidth))
-            buffer.insertCharacter(charData)
+            insertPrinted(charData)
         }
         updateRange(borrowing: buffer, buffer.y)
         readingBuffer.pointee.done ()
@@ -2287,42 +2310,75 @@ open class Terminal {
         }
     }
 
-    var hyperLinkTracking: (start: Position, payload: String)? = nil
-    
+    // A history checkpoint shares the leases on its frozen cells. A tab can
+    // release only its own targets, never another terminal's or a replay's.
+    private final class LinkTarget {
+        let atom: TinyAtom
+        init?(_ payload: String) {
+            guard let atom = TinyAtom.lookup(value: payload) else { return nil }
+            self.atom = atom
+        }
+        deinit { TinyAtom.release(code: atom.code) }
+    }
+
+    static let maximumHyperlinkBytes = 16 * 1024
+    private static let hyperlinkBudget = 4 * 1024 * 1024
+    // String equality folds canonically equivalent Unicode sequences, but
+    // different byte sequences in a URL may refer to different resources.
+    private var linkTargets: [Data: LinkTarget] = [:]
+    private var linkBytes = 0
+    private var nextLinkCollection: TimeInterval = 0
+
+    private func targetForLink(_ payload: String) -> TinyAtom? {
+        let key = Data(payload.utf8)
+        if let target = linkTargets[key] { return target.atom }
+        func fits() -> Bool {
+            linkTargets.count < 8192 && linkBytes + key.count <= Terminal.hyperlinkBudget
+        }
+        if !fits() && ProcessInfo.processInfo.systemUptime >= nextLinkCollection {
+            // A full history scan can be expensive. When the screen is full
+            // of live targets, allow output to continue as ordinary text.
+            garbageCollectPayload()
+            nextLinkCollection = ProcessInfo.processInfo.systemUptime + 30
+        }
+        guard fits(), let target = LinkTarget(payload) else { return nil }
+        linkTargets[key] = target
+        linkBytes += key.count
+        return target.atom
+    }
+
+    private enum Hyperlink {
+        case pending(String)
+        case active(TinyAtom)
+    }
+    private var hyperLinkTracking: Hyperlink?
+    var printingHyperlink: Bool { hyperLinkTracking != nil }
+
     func oscHyperlink (_ data: ArraySlice<UInt8>)
     {
-        let buffer = self.buffer
-        if data.count == 1 && data [data.startIndex] == UInt8 (ascii: ";") {
-            // We only had the terminator, so we can close ";"
-            if let hlt = hyperLinkTracking {
-                let str = hlt.payload
-                if let urlToken = TinyAtom.lookup (value: str) {
-                    //print ("Setting the text from \(hlt.start) to \(buffer.x) on line \(buffer.y+buffer.yBase) to \(str)")
-                    
-                    // Between the time the flag was set, and now `y` might have changed negatively,
-                    // in that case, we do not flag any sequence as a hyperlink
-                    if hlt.start.row <= buffer.y+buffer.yBase {
-                        for y in hlt.start.row...(buffer.y+buffer.yBase) {
-                            let line = buffer.lines [y]
-                            let startCol = y == hlt.start.row ? min(hlt.start.col, cols) : 0
-                            let endCol = y == buffer.y + buffer.yBase ? min(buffer.x, cols) : (marginMode ? buffer.marginRight + 1 : cols)
-                            if endCol > startCol {
-                                for x in startCol..<endCol {
-                                    var cd = line [x]
-                                    cd.setPayload(atom: urlToken)
-                                    line [x] = cd
-                                }
-                            }
-                        }
-                    }
-                }
-            }
+        // An empty URI ends the link, even when the parameters include an id.
+        guard data.count <= Terminal.maximumHyperlinkBytes,
+              let separator = data.firstIndex(of: 0x3b), separator + 1 < data.endIndex,
+              let payload = String(bytes: data, encoding: .utf8) else {
             hyperLinkTracking = nil
-        } else {
-            hyperLinkTracking = (start: Position(col: buffer.x, row: buffer.y+buffer.yBase), payload: String (bytes:data, encoding: .ascii) ?? "")
+            return
+        }
+        hyperLinkTracking = .pending(payload)
+    }
+
+    // Attach the target as each cell is written. Cursor movement, reflow and
+    // scrollback eviction can all change the span before the closing OSC.
+    private func hyperlinkForPrint() -> TinyAtom? {
+        switch hyperLinkTracking {
+        case .pending(let payload):
+            let atom = targetForLink(payload)
+            hyperLinkTracking = atom.map(Hyperlink.active)
+            return atom
+        case .active(let atom): return atom
+        case nil: return nil
         }
     }
-    
+
     // Copy to clipboard with sequence on the form:
     //    ESC ] 52 ; c ; [base64 data] \a
     // where c is for copy and the only thing supported.
@@ -5603,31 +5659,23 @@ open class Terminal {
         return (refreshStart, refreshEnd)
     }
 
-    /**
-     * Check for payload identifiers that are not in use and stop retaining their payload,
-     * to avoid accumulting memory for images and URLs that are no longer visible or
-     * available by scrolling.
-     */
+    /// Release OSC 8 targets no longer present in this terminal.
     public func garbageCollectPayload() {
-        // stop right away if there is nothing to collect
-        if !TinyAtom.hasUncollectedAtoms {
-            return
-        }
-        
-        // check all atoms used in both buffers
+        guard !linkTargets.isEmpty else { return }
         var used = Set<UInt16>()
-        for buffer in [normalBuffer, altBuffer] {
-            // TODO use a better system than this ugly nest
-            for line in buffer.lines.getArray() {
-                line?.collectPayloadCodes(into:&used)
+        if case .active(let atom) = hyperLinkTracking { used.insert(atom.code) }
+        func collect(_ screen: Buffer) {
+            for line in screen.lines.getArray() {
+                line?.collectPayloadCodes(into: &used)
             }
         }
-        
-        // since we create atoms in order we expect them to run out of use
-        // in order as well and stop with first atom that is still in use
-        TinyAtom.collectUnusedPrefix(retaining:used)
+        collect(normalBuffer)
+        collect(altBuffer)
+        if let frozen = synchronizedOutputBuffer { collect(frozen) }
+        linkTargets = linkTargets.filter { used.contains($0.value.atom.code) }
+        linkBytes = linkTargets.keys.reduce(0) { $0 + $1.count }
     }
-    
+
     /**
      * Returns the starting and ending lines that need to be redrawn, or nil
      * if no part of the screen needs to be updated.
@@ -5914,7 +5962,6 @@ open class Terminal {
             buffer.yDisp = buffer.yBase
         }
 
-        //buffer.dump ()
         // Flag rows that need updating
         updateScrollRange(borrowing:buffer)
 
@@ -6216,6 +6263,9 @@ open class Terminal {
         t.conformance = conformance
         t.lastBufferCol = lastBufferCol
         t.hyperLinkTracking = hyperLinkTracking
+        t.linkTargets = linkTargets
+        t.linkBytes = linkBytes
+        t.nextLinkCollection = nextLinkCollection
         t.terminalTitle = terminalTitle
         t.iconTitle = iconTitle
         t.terminalTitleStack = terminalTitleStack
