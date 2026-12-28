@@ -310,6 +310,13 @@ extension App {
 
 /// Install a link to this app without replacing unrelated command-line tools.
 enum CommandLineToolInstaller {
+    static var canInstall: Bool {
+        #if MOTH_DEVELOPMENT
+        return false
+        #else
+        return !CommandLine.arguments.contains("--self-test") && !Bundle.main.bundleURL.pathComponents.contains("DerivedData")
+        #endif
+    }
     static let directory = URL(fileURLWithPath:"/usr/local/bin",isDirectory:true)
     static func quote(_ value: String) -> String { "'"+value.replacingOccurrences(of:"'",with:"'\\''")+"'" }
     static func script(executable: URL,directory: URL) -> String {
@@ -361,7 +368,7 @@ enum CommandLineToolInstaller {
 
 extension App {
     @objc func installCommandLineTool(_ sender: Any?) {
-        guard let executable = Bundle.main.executableURL else { return }
+        guard CommandLineToolInstaller.canInstall, let executable = Bundle.main.executableURL else { return }
         let alert = NSAlert(); alert.messageText = localized("Install Command Line Tool?")
         alert.informativeText = localized("Install moth in /usr/local/bin, linked to this app:\n{0}\n\nmacOS may ask for an administrator password. Existing tools from other applications will be preserved.", values: ["\(Bundle.main.bundlePath)"])
         alert.addButton(withTitle:localized("Install")); alert.addButton(withTitle:localized("Cancel"))

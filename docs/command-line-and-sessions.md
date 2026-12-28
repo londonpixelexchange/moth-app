@@ -16,6 +16,8 @@ Moth can open windows from your terminal, address individual panes, arrange spli
    moth --help
    ```
 
+The installer is disabled in development builds and copies running from Xcode’s DerivedData folder. Launching Moth does not change the link.
+
 The installer creates `/usr/local/bin/moth` as a symbolic link to the executable inside that app. Updating Moth in the same location automatically updates the command too. If you move or rename the app, run the installer menu action again. Existing files or links belonging to another tool are preserved; the installer reports a conflict instead of replacing them.
 
 If `moth` is not found, check that `/usr/local/bin` is on your shell's `PATH`. You can also invoke the installed app directly:
@@ -33,6 +35,12 @@ New shells started by Moth also receive these environment variables:
 | `MOTH_PANE_ID` | The ID of the pane that started this shell. Pane commands use it when `--pane` is omitted. |
 
 Shells created by an older version may lack these variables. Open a new pane or tab to receive them. A terminal outside Moth normally has no `MOTH_PANE_ID`, so specify a target ID there.
+
+## Run a `.command` file from Finder
+
+Choose **Open With → Moth** in Finder. Check the full path and choose **Run Selected** only if you trust the script. Moth asks separately for each file.
+
+The file must already be executable. Moth runs it in a new terminal window with its containing folder as the working directory. The window stays open so you can read the output and exit status. Script sessions do not support detaching or recovery.
 
 ## Open a window in a directory
 
