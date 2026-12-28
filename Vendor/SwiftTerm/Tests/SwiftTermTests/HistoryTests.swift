@@ -30,20 +30,28 @@ final class HistoryTests {
         var col = 0
     }
 
+    // Observe eviction without passing a row reference to the assertion machinery.
+    private final class RowLifetime {
+        private weak var row: BufferLine?
+        init(_ row: BufferLine) { self.row = row }
+        var released: Bool { row == nil }
+    }
+
     @Test func eraseHistoryReleasesRowsAndPreservesScreen() {
         let delegate = TestDelegate()
         let t = Terminal(delegate: delegate, options: TerminalOptions(cols: 20, rows: 4, scrollback: 8))
         for _ in 0..<4 {
             t.feed(text: String(repeating: "row\r\n", count: 17) + "visible")
             let lines = t.buffer.lines
-            weak var discarded = lines[0]
-            weak var retained = lines[8]
+            let discarded = RowLifetime(lines[0])
+            let retained = lines[8]
             t.buffer.attachImage(Image(), toLineAt: 0)
             t.buffer.attachImage(Image(), toLineAt: 7)
             t.buffer.attachImage(Image(), toLineAt: 8)
             t.feed(text: "\u{1b}[3J")
-            #expect(discarded == nil)
-            #expect(lines.count == 4 && lines[0] === retained)
+            #expect(discarded.released)
+            #expect(lines.count == 4)
+            #expect(lines[0] === retained)
             #expect(lines.getStartIndex() < lines.maxLength)
             #expect(t.buffer.hasAnyImages)
             t.buffer.clearImagesFromLine(at: 0)
@@ -57,11 +65,11 @@ final class HistoryTests {
         let t = Terminal(delegate: delegate, options: TerminalOptions(cols: 20, rows: 4, scrollback: 8))
         t.growsHistory = true
         t.feed(text: String(repeating: "row\r\n", count: 512))
-        weak var discarded = t.buffer.lines[0]
+        let discarded = RowLifetime(t.buffer.lines[0])
         t.buffer.attachImage(Image(), toLineAt: 0)
         t.growsHistory = false
         t.changeHistorySize(10)
-        #expect(discarded == nil)
+        #expect(discarded.released)
         #expect(!t.buffer.hasAnyImages)
         #expect(t.buffer.lines.count == 14)
     }
