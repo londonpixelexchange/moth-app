@@ -21,6 +21,119 @@ class SearchService {
     func invalidate() {}
 }
 
+// Store a single offset for contiguous one-column cells. A long soft-wrapped
+// paragraph would otherwise need two coordinate pairs per UTF-16 code unit.
+private struct SearchColumns {
+    private struct Run {
+        let offset: Int
+        let row: Int
+        let column: Int
+        // Zero means a linear run. Otherwise all units belong to one cell.
+        let fixedEnd: Int
+    }
+    private var runs: [Run] = []
+    private(set) var count = 0
+
+    mutating func appendASCII(row: Int, length: Int) {
+        runs.append(Run(offset: count, row: row, column: 0, fixedEnd: 0))
+        count += length
+    }
+
+    mutating func append(row: Int, column: Int, end: Int, units: Int) {
+        guard units > 0 else { return }
+        if units != 1 || end != column + 1 {
+            runs.append(Run(offset: count, row: row, column: column, fixedEnd: end))
+        } else if let last = runs.last, last.row == row, last.fixedEnd == 0,
+                  last.column + (count - last.offset) == column {
+            // Continue the current run without allocating another entry.
+        } else {
+            runs.append(Run(offset: count, row: row, column: column, fixedEnd: 0))
+        }
+        count += units
+    }
+
+    func position(_ offset: Int, end: Bool) -> (Int, Int) {
+        var low = 0, high = runs.count
+        while low + 1 < high {
+            let mid = low + (high - low) / 2
+            if runs[mid].offset <= offset { low = mid } else { high = mid }
+        }
+        let run = runs[low]
+        if run.fixedEnd != 0 { return (run.row, end ? run.fixedEnd : run.column) }
+        return (run.row, run.column + (offset - run.offset) + (end ? 1 : 0))
+    }
+
+    mutating func reset() {
+        runs.removeAll(keepingCapacity: true)
+        count = 0
+    }
+}
+
+// During a live retry, record the rows read before each suspension.
+private final class SearchCheckpoint {
+    private struct Seen {
+        var line: BufferLine?
+        let revision: UInt64
+        let wrapped: Bool
+    }
+    private let screen: Buffer.ScreenIdentity
+    private let origin: Int
+    private var seen: [Seen] = []
+    private var nextWrapped = false
+    private var nextStartsWide = false
+    private var trimmed = 0
+    private var overflow = false
+    private static let capacity = 131072
+
+    init(_ buffer: Buffer) {
+        screen = buffer.screenIdentity
+        origin = buffer.linesTop
+    }
+
+    func record(_ buffer: Buffer, before row: Int) {
+        let end = trimmed + row
+        guard end <= Self.capacity else {
+            overflow = true
+            return
+        }
+        while seen.count < end {
+            let line = buffer.lines[seen.count - trimmed]
+            seen.append(Seen(line: line, revision: line.renderRevision, wrapped: line.isWrapped))
+        }
+        // Only these two properties of the unscanned row affect the previous
+        // line. The cursor may fill this row while the search is suspended.
+        let next = buffer.lines[row]
+        nextWrapped = next.isWrapped
+        nextStartsWide = nextWrapped && next.getWidth(index: 0) == 2
+    }
+
+    func canResume(_ buffer: Buffer) -> Bool {
+        let dropped = buffer.linesTop - origin
+        guard !overflow, buffer.screenIdentity === screen,
+              dropped >= trimmed, dropped <= seen.count,
+              seen.count - dropped < buffer.lines.count else { return false }
+        let next = buffer.lines[seen.count - dropped]
+        guard next.isWrapped == nextWrapped,
+              !nextWrapped || (next.getWidth(index: 0) == 2) == nextStartsWide else { return false }
+        // A cut inside a paragraph can change which matches overlap.
+        if dropped > trimmed && buffer.lines[0].isWrapped { return false }
+        // Avoid extending the lifetime of scrollback removed by a busy feed.
+        for index in trimmed..<dropped { seen[index].line = nil }
+        trimmed = dropped
+        return true
+    }
+
+    func unchanged(_ buffer: Buffer) -> Bool {
+        for index in trimmed..<seen.count {
+            let line = buffer.lines[index - trimmed]
+            let saved = seen[index]
+            if line !== saved.line || line.renderRevision != saved.revision ||
+                line.isWrapped != saved.wrapped { return false }
+        }
+        return true
+    }
+}
+
 extension Terminal {
     /// Literal search of the displayed buffer, including scrollback and soft wraps.
     /// Call on the same queue as terminal input. Results are capped to bound memory.
@@ -29,57 +142,178 @@ extension Terminal {
         let expression: NSRegularExpression?
         do { expression = regularExpression ? try NSRegularExpression(pattern:query,options:caseSensitive ? [] : [.caseInsensitive]) : nil }
         catch { return TerminalSearchResults(matches:[],truncated:false,error:error.localizedDescription) }
+        let scan = makeSearch(query, caseSensitive: caseSensitive, limit: limit, expression: expression)
+        return scan(nil).results
+    }
+
+    /// Search on the input queue of a UIKit terminal, yielding between batches.
+    /// A nil result means the scan was invalidated. On retry, allow output
+    /// to advance if the scanned prefix still agrees with the live buffer.
+    @MainActor public func findIncrementally(_ query: String, caseSensitive: Bool = false,
+                                            limit: Int = 10000, allowOutput: Bool = false) async throws -> TerminalSearchResults? {
+        try await findIncrementally(query, caseSensitive: caseSensitive, limit: limit,
+                                    allowOutput: allowOutput, pause: { await Task.yield() })
+    }
+
+    @MainActor func findIncrementally(_ query: String, caseSensitive: Bool, limit: Int,
+                                      allowOutput: Bool = false, sliceDuration: TimeInterval = 0.004,
+                                      pause: @MainActor () async -> Void) async throws -> TerminalSearchResults? {
+        try Task.checkCancellation()
+        guard !query.isEmpty, limit > 0 else { return TerminalSearchResults(matches: [], truncated: false) }
+        let version = searchContentVersion, buffer = displayBuffer
+        let width = cols, height = rows
+        let checkpoint = allowOutput ? SearchCheckpoint(buffer) : nil
+        let scan = makeSearch(query, caseSensitive: caseSensitive, limit: limit, expression: nil, checkpoint: checkpoint)
+        while true {
+            let result = scan(ProcessInfo.processInfo.systemUptime + sliceDuration)
+            if !result.pending {
+                if version != searchContentVersion, checkpoint?.unchanged(buffer) != true { return nil }
+                return result.results
+            }
+            await pause()
+            try Task.checkCancellation()
+            guard buffer === displayBuffer, width == cols, height == rows else { return nil }
+            if version != searchContentVersion, checkpoint?.canResume(buffer) != true { return nil }
+        }
+    }
+
+    // The scanner carries the current soft-wrapped paragraph across yields.
+    // Synchronous searches pass no time slice and always finish in one call.
+    private func makeSearch(_ query: String, caseSensitive: Bool, limit: Int,
+                            expression: NSRegularExpression?, checkpoint: SearchCheckpoint? = nil) -> (TimeInterval?) -> (results: TerminalSearchResults, pending: Bool) {
         let deadline = ProcessInfo.processInfo.systemUptime+0.15
         let buffer = displayBuffer
         var results: [TerminalSearchMatch] = []
-        var text = "", starts: [(Int, Int)] = [], ends: [(Int, Int)] = []
+        var text = "", columns = SearchColumns()
         let options: NSString.CompareOptions = caseSensitive ? [] : [.caseInsensitive]
-        func finishLine() -> Bool {
+        var ascii = [UInt8]()
+        let firstByte = query.utf8.allSatisfy { (32...126).contains($0) } ? query.utf8.first : nil
+        let overlap = firstByte == nil ? 0 : query.utf8.count
+        var scanned = 0, asciiOnly = true
+        func finishLine(asciiRow: Int? = nil, partial: Bool = false) -> Bool {
             let string = text as NSString
             if let expression {
                 var complete = true
                 expression.enumerateMatches(in:text,options:[.reportProgress],range:NSRange(location:0,length:string.length)) { match,_,stop in
                     if ProcessInfo.processInfo.systemUptime > deadline { complete = false; stop.pointee = true; return }
-                    guard let range = match?.range,range.length > 0,range.location+range.length <= starts.count else { return }
+                    guard let range = match?.range,range.length > 0,NSMaxRange(range) <= columns.count else { return }
                     if results.count >= limit { complete = false; stop.pointee = true; return }
-                    let first = starts[range.location],last = ends[range.location+range.length-1]
+                    let first = columns.position(range.location, end: false)
+                    let last = columns.position(NSMaxRange(range) - 1, end: true)
                     results.append(TerminalSearchMatch(startRow:first.0,startColumn:first.1,endRow:last.0,endColumn:last.1))
                 }
                 if !complete { return false }
             } else {
                 var offset = 0
-                while offset < string.length {
-                    let range = string.range(of:query,options:options,range:NSRange(location:offset,length:string.length-offset))
+                // Leave the last scalar untouched until the next row is known.
+                // A combining mark can change whether it matches.
+                let end = string.length - (partial ? 1 : 0)
+                while offset < end {
+                    let range = string.range(of:query,options:options,range:NSRange(location:offset,length:end-offset))
                     guard range.location != NSNotFound,range.length > 0 else { break }
                     if results.count >= limit { return false }
-                    let first = starts[range.location],last = ends[range.location+range.length-1]
-                    results.append(TerminalSearchMatch(startRow:first.0,startColumn:first.1,endRow:last.0,endColumn:last.1))
+                    if let row = asciiRow {
+                        results.append(TerminalSearchMatch(startRow: row, startColumn: range.location,
+                                                           endRow: row, endColumn: NSMaxRange(range)))
+                    } else {
+                        let first = columns.position(scanned + range.location, end: false)
+                        let last = columns.position(scanned + NSMaxRange(range) - 1, end: true)
+                        results.append(TerminalSearchMatch(startRow:first.0,startColumn:first.1,endRow:last.0,endColumn:last.1))
+                    }
                     offset = range.location+range.length
                 }
-            }
-            text.removeAll(keepingCapacity: true); starts.removeAll(keepingCapacity: true); ends.removeAll(keepingCapacity: true)
-            return true
-        }
-        for row in 0..<buffer.lines.count {
-            let line = buffer.lines[row]
-            if !line.isWrapped && !text.isEmpty { if !finishLine() { return TerminalSearchResults(matches: results, truncated: true) } }
-            let wrapsNext = row+1 < buffer.lines.count && buffer.lines[row+1].isWrapped
-            let length = min(cols, wrapsNext ? buffer.getWrappedLineTrimmedLength(buffer.lines, row, cols) : line.getTrimmedLength())
-            for col in 0..<length {
-                let cell = line[col]
-                if cell.width == 0 { continue } // continuation cell of a wide grapheme
-                let character = getCharacter(for: cell)
-                let run = cell.unused == 1 ? line.sizedRuns?.first { $0.row == 0 && $0.columns.lowerBound == col } : nil
-                let value = run?.text ?? (character == "\0" ? " " : String(character))
-                text += value
-                for _ in 0..<value.utf16.count {
-                    starts.append((row+buffer.linesTop, col))
-                    ends.append((row+buffer.linesTop, min(cols, col+max(1, Int(cell.width)))))
+                if partial {
+                    // Keep possible cross-boundary starts, without reusing
+                    // bytes already included in a non-overlapping match.
+                    let consumed = max(offset, string.length - overlap)
+                    text = string.substring(from: consumed)
+                    scanned += consumed
+                    return true
                 }
             }
+            scanned = 0
+            asciiOnly = true
+            text.removeAll(keepingCapacity: true)
+            columns.reset()
+            return true
         }
-        let complete = finishLine()
-        return TerminalSearchResults(matches: results, truncated: !complete)
+        var nextRow = 0
+        var previousTop = buffer.linesTop
+        return { [self] until in
+            if previousTop != buffer.linesTop {
+                nextRow -= buffer.linesTop - previousTop
+                previousTop = buffer.linesTop
+                results.removeAll { $0.startRow < previousTop }
+                if nextRow == 0 {
+                    scanned = 0
+                    asciiOnly = true
+                    text.removeAll(keepingCapacity: true)
+                    columns.reset()
+                }
+            }
+            let first = nextRow
+            while nextRow < buffer.lines.count {
+                let row = nextRow
+                if let until, row > first, (row - first).isMultiple(of: 32),
+                   row - first >= 512 || ProcessInfo.processInfo.systemUptime >= until {
+                    checkpoint?.record(buffer, before: row)
+                    return (TerminalSearchResults(matches: [], truncated: false), true)
+                }
+                nextRow += 1
+                let line = buffer.lines[row]
+                if !line.isWrapped && !text.isEmpty { if !finishLine() { return (TerminalSearchResults(matches: results, truncated: true), false) } }
+                let wrapsNext = row+1 < buffer.lines.count && buffer.lines[row+1].isWrapped
+                let length = min(cols, wrapsNext ? buffer.getWrappedLineTrimmedLength(buffer.lines, row, cols) : line.getTrimmedLength())
+                // Single-width ASCII rows map UTF-16 offsets directly to columns.
+                // Keep Foundation's matching rules for every query, including Unicode.
+                if length > 0 {
+                    let reader = line.cellReader()
+                    ascii.removeAll(keepingCapacity: true)
+                    for column in 0..<length {
+                        let cell = reader[column]
+                        guard cell.width == 1, cell.unused == 0, (0...127).contains(cell.code) else { break }
+                        ascii.append(cell.code == 0 ? 32 : UInt8(cell.code))
+                    }
+                    if ascii.count == length {
+                        if expression != nil || line.isWrapped || wrapsNext {
+                            text += String(decoding: ascii, as: UTF8.self)
+                            columns.appendASCII(row: row + buffer.linesTop, length: length)
+                            // Bound the final Foundation search on long wrapped
+                            // ASCII output. Keep full Unicode and regex semantics.
+                            if until != nil, asciiOnly, expression == nil, overlap > 0,
+                               text.utf8.count - overlap >= 65536, !finishLine(partial: true) {
+                                return (TerminalSearchResults(matches: results, truncated: true), false)
+                            }
+                            continue
+                        }
+                        // A printable ASCII literal cannot match an ASCII row missing
+                        // both cases of its first byte. Avoid bridging those misses.
+                        if let firstByte, !ascii.contains(firstByte) {
+                            let letter = (97...122).contains(firstByte | 32)
+                            if caseSensitive || !letter || !ascii.contains(firstByte ^ 32) { continue }
+                        }
+                        text = String(decoding: ascii, as: UTF8.self)
+                        if !finishLine(asciiRow: row + buffer.linesTop) {
+                            return (TerminalSearchResults(matches: results, truncated: true), false)
+                        }
+                        continue
+                    }
+                }
+                if length > 0 { asciiOnly = false }
+                for col in 0..<length {
+                    let cell = line[col]
+                    if cell.width == 0 { continue } // continuation cell of a wide grapheme
+                    let character = getCharacter(for: cell)
+                    let run = cell.unused == 1 ? line.sizedRuns?.first { $0.row == 0 && $0.columns.lowerBound == col } : nil
+                    let value = run?.text ?? (character == "\0" ? " " : String(character))
+                    text += value
+                    columns.append(row: row + buffer.linesTop, column: col,
+                                   end: min(cols, col + max(1, Int(cell.width))), units: value.utf16.count)
+                }
+            }
+            let complete = finishLine()
+            return (TerminalSearchResults(matches: results, truncated: !complete), false)
+        }
     }
 }
 

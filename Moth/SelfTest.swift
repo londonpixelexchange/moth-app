@@ -1297,6 +1297,10 @@ enum SelfTest {
         }
         if CommandLine.arguments.contains("--gloam-only") { LiveAnimationChecks(app).run();return }
         if CommandLine.arguments.contains("--animation-only") { AnimatedColourChecks.run(app);return }
+        if CommandLine.arguments.contains("--command-files-only") {
+            commandFileChecks(app)
+            return
+        }
         if CommandLine.arguments.contains("--keyboard-only") {
             var checks: [String:Bool] = [:];keyboardInputChecks(into:&checks)
             HeldKeyPTYChecks.run(app) { live in
@@ -2209,6 +2213,66 @@ enum SelfTest {
             let (_,recovery) = try Configuration.resetPreferences(at:path)
             checks["resetCanRecoverMalformedConfig"] = try recovery.map { try Data(contentsOf:$0) == malformed } == true && Configuration.load(from:path).fontSize == Configuration().fontSize
         } catch { print("Reset preferences checks:",error); checks["resetPreferencesRestoresFactoryDefaults"] = false }
+    }
+
+    static func commandFileChecks(_ app: App) {
+        var checks = [String:Bool]()
+        commandLineInstallerChecks(into: &checks)
+        let installer = NSMenuItem(title: "", action: #selector(App.installCommandLineTool(_:)), keyEquivalent: "")
+        checks["validationCannotInstallCLI"] = !app.validateMenuItem(installer)
+        let manager = FileManager.default
+        let root = manager.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let script = root.appendingPathComponent("a '$(touch injected)' ; test.command")
+        func finish() {
+            app.windows.forEach { $0.stop() }
+            try? manager.removeItem(at: root)
+            let output = ProcessInfo.processInfo.environment["MOTH_TEST_RESULT"]!
+            try! JSONSerialization.data(withJSONObject: checks).write(to: URL(fileURLWithPath: output))
+            exit(checks.values.allSatisfy { $0 } ? 0 : 1)
+        }
+        do {
+            try manager.createDirectory(at: root, withIntermediateDirectories: false)
+            try Data("#!/bin/sh\nprintf success > result\n".utf8).write(to: script)
+            checks["rejectsNonExecutable"] = (try? App.validateScript(script)) == nil
+            try manager.setAttributes([.posixPermissions: 0o700], ofItemAtPath: script.path)
+            try App.validateScript(script)
+            let types = Bundle.main.object(forInfoDictionaryKey: "CFBundleDocumentTypes") as? [[String:Any]]
+            checks["declaresCommandFiles"] = types?.contains {
+                $0["CFBundleTypeExtensions"] as? [String] == ["command"] && $0["LSHandlerRank"] as? String == "Alternate"
+            } == true
+            if CommandLine.arguments.contains("--check-registration") {
+                checks["registeredForCommandFiles"] = NSWorkspace.shared.urlsForApplications(toOpen: script).contains {
+                    $0.resolvingSymlinksInPath().path == Bundle.main.bundleURL.resolvingSymlinksInPath().path
+                }
+            }
+            let other = root.appendingPathComponent("other.sh")
+            try manager.copyItem(at: script, to: other)
+            checks["rejectsOtherExtensions"] = (try? App.validateScript(other)) == nil
+            let directory = root.appendingPathComponent("folder.command")
+            try manager.createDirectory(at: directory, withIntermediateDirectories: false)
+            checks["rejectsDirectory"] = (try? App.validateScript(directory)) == nil
+            let count = app.windows.count
+            func respond(_ response: NSApplication.ModalResponse) {
+                let timer = Timer(timeInterval: 0.1, repeats: false) { _ in NSApp.stopModal(withCode: response) }
+                RunLoop.main.add(timer, forMode: .modalPanel)
+                app.application(NSApp, open: [script])
+            }
+            respond(.alertFirstButtonReturn)
+            checks["cancelDoesNotLaunch"] = app.windows.count == count
+            respond(.alertSecondButtonReturn)
+            let deadline = Date().addingTimeInterval(5)
+            func checkExit() {
+                if app.windows.last?.workspace.active.ended != true && Date() < deadline {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.1, execute: checkExit)
+                    return
+                }
+                checks["retainsExitedScript"] = app.windows.count == count + 1 && app.windows.last?.workspace.active.ended == true
+                checks["runsInContainingDirectory"] = (try? String(contentsOf: root.appendingPathComponent("result"), encoding: .utf8)) == "success"
+                checks["literalScriptPath"] = !manager.fileExists(atPath: root.appendingPathComponent("injected").path)
+                finish()
+            }
+            checkExit()
+        } catch { print(error); checks["scriptSetup"] = false; finish() }
     }
 
     static func commandLineInstallerChecks(into checks: inout [String:Bool]) {

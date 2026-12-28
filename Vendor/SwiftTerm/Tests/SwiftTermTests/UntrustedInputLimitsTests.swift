@@ -190,6 +190,26 @@ struct UntrustedInputLimitsTests {
         #expect(last == "\(esc)_Gi=2;EFBIG: payload too large\(esc)\\")
     }
 
+    @Test func boundedOscRejectsWholeFragmentsAndResumes() {
+        let (terminal, delegate) = TerminalTestHarness.makeTerminal()
+        defer { withExtendedLifetime(delegate) {} }
+        var received = [String]()
+        var rejected = 0
+        let accept: (ArraySlice<UInt8>) -> Void = { received.append(String(decoding:$0,as:UTF8.self)) }
+        terminal.registerOscHandler(code:99, maximumPayloadBytes:4, onOverflow:{ rejected += 1 }, handler:accept)
+        terminal.feed(text:"\(esc)]09")
+        terminal.feed(text:"9;abcd\u{7}\(esc)]99;" + String(repeating:"x",count:64000))
+        #expect(terminal.parser._osc.count == 8)
+        #expect(rejected == 0)
+        terminal.feed(text:"\(esc)\\\(esc)]99;abcde\u{18}\(esc)]99;ok\u{7}")
+        #expect(rejected == 1)
+        #expect(received == ["abcd","ok"])
+        terminal.feed(text:"\(esc)]99;abcdef")
+        terminal.registerOscHandler(code:99,handler:accept)
+        terminal.feed(text:"\u{7}\(esc)]99;abcdef\u{7}")
+        #expect(received == ["abcd","ok","abcdef"])
+    }
+
     @Test func chunkedOscAccumulationIsLinearAndReleasesLargeBuffer() {
         let parser = EscapeSequenceParser(maximumOscBytes: 8 * 1024 * 1024)
         var receivedCount = 0

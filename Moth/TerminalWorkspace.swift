@@ -737,7 +737,9 @@ final class Pane: NSView, LocalProcessTerminalViewDelegate {
             }
         }
     }
-    init(config: Configuration, start: Bool = true, recovering: String? = nil) {
+    let isScript: Bool
+    init(config: Configuration, start: Bool = true, recovering: String? = nil, script: URL? = nil) {
+        isScript = script != nil
         id = recovering.flatMap(UUID.init(uuidString:)) ?? UUID()
         super.init(frame: .zero)
         wantsLayer = true
@@ -811,14 +813,17 @@ final class Pane: NSView, LocalProcessTerminalViewDelegate {
             env["MOTH_PANE_ID"] = id.uuidString
             env["MOTH_SOCKET"] = PaneControl.socketPath
             env["MOTH_CLI"] = Bundle.main.executablePath
-            let arguments = ShellIntegration.launch(shell:config.shell,login:config.advanced.loginShell,environment:&env,enabled:config.advanced.shellIntegration)
+            // Pass the absolute path as one argument, never as shell source or simulated input.
+            let executable = script == nil ? config.shell : "/bin/sh"
+            let arguments = script.map { ["-c", #""$1""#, "moth", $0.path] }
+                ?? ShellIntegration.launch(shell:config.shell,login:config.advanced.loginShell,environment:&env,enabled:config.advanced.shellIntegration)
             // Each session inherits the user's environment, never a hard-coded minimal PATH.
-            let cwd = ProcessInspector.usableDirectory(config.advanced.workingDirectory) ?? FileManager.default.homeDirectoryForCurrentUser.path
-            if recovering != nil || (SessionRecovery.enabled && config.advanced.sessionRecovery) {
+            let cwd = script?.deletingLastPathComponent().path ?? ProcessInspector.usableDirectory(config.advanced.workingDirectory) ?? FileManager.default.homeDirectoryForCurrentUser.path
+            if recovering != nil || (script == nil && SessionRecovery.enabled && config.advanced.sessionRecovery) {
                 do {
                     let connection: SessionConnection
                     if let recovering { connection = try SessionRecovery.connect(recovering) }
-                    else { let size = terminal.getWindowSize(); connection = try SessionRecovery.launch(shell:config.shell,args:arguments,environment:env,directory:cwd,rows:Int(size.ws_row),cols:Int(size.ws_col),id:id.uuidString) }
+                    else { let size = terminal.getWindowSize(); connection = try SessionRecovery.launch(shell:executable,args:arguments,environment:env,directory:cwd,rows:Int(size.ws_row),cols:Int(size.ws_col),id:id.uuidString) }
                     terminal.beginSession(connection,restoring:recovering != nil)
                 } catch {
                     if let recovering { SessionRecovery.removeRecord(recovering) }
@@ -826,7 +831,7 @@ final class Pane: NSView, LocalProcessTerminalViewDelegate {
                     terminal.feed(text:"Session unavailable\r\n\r\n"+error.localizedDescription+"\r\n\r\nNo commands were rerun. Close this pane and open a new session to continue.")
                 }
             } else {
-                terminal.startProcess(executable: config.shell, args: arguments, environment: env.map { "\($0.key)=\($0.value)" }, currentDirectory:cwd)
+                terminal.startProcess(executable: executable, args: arguments, environment: env.map { "\($0.key)=\($0.value)" }, currentDirectory:cwd)
             }
         }
     }

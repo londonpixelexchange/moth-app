@@ -137,6 +137,42 @@ final class App: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         app.delegate = delegate; app.setActivationPolicy(.regular)
         withExtendedLifetime(delegate) { app.run() }
     }
+    private var pendingScripts: [URL] = []
+    private var readyForScripts = false
+
+    func application(_ application: NSApplication, open urls: [URL]) {
+        guard !shuttingDown else { return }
+        if readyForScripts { openScripts(urls) }
+        else { pendingScripts.append(contentsOf: urls) }
+    }
+
+    static func validateScript(_ url: URL) throws {
+        guard url.isFileURL, url.pathExtension.lowercased() == "command",
+              try url.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true else {
+            throw CocoaError(.fileReadCorruptFile, userInfo: [NSURLErrorKey: url])
+        }
+        guard FileManager.default.isExecutableFile(atPath: url.path) else {
+            throw CocoaError(.fileReadNoPermission, userInfo: [NSFilePathErrorKey: url.path])
+        }
+    }
+
+    private func openScripts(_ urls: [URL]) {
+        for url in urls {
+            do {
+                try Self.validateScript(url)
+                let alert = NSAlert()
+                alert.alertStyle = .warning
+                alert.messageText = url.lastPathComponent.debugDescription
+                alert.informativeText = url.path.debugDescription
+                alert.addButton(withTitle: localized("Cancel"))
+                alert.addButton(withTitle: localized("Run Selected"))
+                guard alert.runModal() == .alertSecondButtonReturn else { continue }
+                try Self.validateScript(url)
+                openWindow(profileID: profile(config.defaultProfileID)?.id, script: url)
+            } catch { showError(error) }
+        }
+    }
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         Configuration.registerFonts()
         if let icon = Bundle.main.url(forResource: "Moth", withExtension: "icns"), let image = NSImage(contentsOf: icon) { NSApp.applicationIconImage = image }
@@ -176,9 +212,16 @@ final class App: NSObject, NSApplicationDelegate, NSMenuItemValidation {
                 guard let self else { throw Configuration.invalid(localized("Moth is closing.")) }; return try self.handlePaneControl(request)
             } } catch { showError(error) }
         }
-        if !reviewing,restoreSessions() { }
-        else if CommandLine.arguments.contains("--cli-launch") { }
-        else if !reviewing,config.showLayoutsOnLaunch,(try? WindowLayoutStore.load().isEmpty) == false { showSavedLayouts(nil) } else { newWindow(nil) }
+        let restored = !reviewing && restoreSessions()
+        readyForScripts = true
+        if !pendingScripts.isEmpty {
+            let scripts = pendingScripts
+            pendingScripts.removeAll()
+            openScripts(scripts)
+        } else if !restored && !CommandLine.arguments.contains("--cli-launch") {
+            if !reviewing,config.showLayoutsOnLaunch,(try? WindowLayoutStore.load().isEmpty) == false { showSavedLayouts(nil) }
+            else { newWindow(nil) }
+        }
         if CommandLine.arguments.contains("--appearance") || CommandLine.arguments.contains("--settings") { showSettings(nil) }
         if let settingsSection { showSettings(nil); let section = settingsSection == "Background" ? "Window" : settingsSection; if appearancePanel?.pages[section] != nil { appearancePanel?.tabs.selectTabViewItem(withIdentifier:section) }; if settingsSection == "Background" { appearancePanel?.selectWindowSection(0) } }
         if CommandLine.arguments.contains("--keyboard-sounds") { showSettings(nil); appearancePanel?.tabs.selectTabViewItem(withIdentifier:"Keyboard Sounds") }
@@ -318,6 +361,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         for pane in panes where live.contains(where: { $0 === pane }) { pane.terminal.sendPaneText(text.string,submit:submit.state == .on) }
     }
     func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
+        if menuItem.action == #selector(installCommandLineTool(_:)) { return CommandLineToolInstaller.canInstall }
         if menuItem.action == #selector(saveMetalPreset(_:)) { return active?.workspace.active?.terminal.terminalEffect != nil }
         if menuItem.action == #selector(editShader(_:)) {
             let enabled = active?.workspace.active?.terminal.usesGPU == true
@@ -666,7 +710,7 @@ final class TerminalWindowController: NSWindowController, NSWindowDelegate {
     var confirmationPrograms: [String] { Array(Set(workspaces.flatMap(\.panes).flatMap { $0.closeWarningPrograms(config.closeConfirmation) })).sorted() }
     let recoveryID = UUID()
     var runningCount: Int { workspaces.flatMap(\.panes).filter { $0.terminal.process.running }.count }
-    init(application: App, savedLayout: SavedWindowLayout? = nil, profileID: String? = nil, adopting: Workspace? = nil, template: TerminalWindowController? = nil,initialDirectory: String? = nil, dropDown: Bool = false) {
+    init(application: App, savedLayout: SavedWindowLayout? = nil, profileID: String? = nil, adopting: Workspace? = nil, template: TerminalWindowController? = nil,initialDirectory: String? = nil, script: URL? = nil, dropDown: Bool = false) {
         self.application = application
         self.profileSnapshot = template?.profileSnapshot ?? application.profile(profileID ?? savedLayout?.profileID)
         self.profileID = template?.profileID ?? self.profileSnapshot?.id
@@ -711,6 +755,9 @@ final class TerminalWindowController: NSWindowController, NSWindowDelegate {
             let minimum = savedLayout.tabs.map { $0.root.minimumSize }.reduce(NSSize(width:560,height:360)) { NSSize(width:max($0.width,$1.width+2),height:max($0.height,$1.height+60)) }
             window.minSize = minimum; window.setContentSize(NSSize(width:max(minimum.width,savedLayout.width),height:max(minimum.height,savedLayout.height)))
             window.title = "Moth — "+savedLayout.name; showWorkspace()
+        } else if let script {
+            addWorkspace(Workspace(config: config, adopting: Pane(config: config, script: script)))
+            showWorkspace()
         } else if let initialDirectory {
             var launchConfig = config; launchConfig.advanced.workingDirectory = initialDirectory
             addWorkspace(Workspace(config:launchConfig)); showWorkspace()
@@ -867,7 +914,7 @@ final class TerminalWindowController: NSWindowController, NSWindowDelegate {
             guard let self,let ws,let index = self.workspaces.firstIndex(where: { $0 === ws }) else { return }
             self.index = index; ws.active = pane; ws.highlight(); self.window?.makeFirstResponder(pane.terminal); self.closePane()
         }
-        ws.sessionEnded = { [weak self,weak ws] pane in guard let self,let ws,self.config.closeOnExit,pane.ended else { return }; self.removeSession(pane,from:ws) }
+        ws.sessionEnded = { [weak self,weak ws] pane in guard let self,let ws,self.config.closeOnExit,!pane.isScript,pane.ended else { return }; self.removeSession(pane,from:ws) }
         ws.recoveryChanged = { [weak self] in self?.application.scheduleRecoveryCheckpoint() }
         ws.changed = { [weak self] in self?.refreshFooter() }
         workspaces.append(ws)

@@ -369,6 +369,8 @@ public class EscapeSequenceParser {
     private let maximumApcBytes: Int
     private var stringDiscarded = false
     private var oscLimit = Int.max
+    var oscPayloadLimits: [Int:(bytes: Int, reject: () -> Void)] = [:]
+    private var activePayloadLimit = Int.max
     var _apc: cstring
     var _pars: [Int]
     // Empty for the common semicolon-only form. After the first colon this
@@ -859,7 +861,7 @@ public class EscapeSequenceParser {
                     data.startIndex + Self.printableASCIIEnd(bytes,from:i-data.startIndex)
                 }
                 if let printTarget,printHandlerVersion == printVersion {
-                    if terminalAssociationVersion == executeVersion,i < end {
+                    if terminalAssociationVersion == executeVersion,i < end,!printTarget.printingHyperlink {
                         if fastCSIAllowed,data[i] == 13,i+1 < end,data[i+1] == 10 {
                             if asciiRowContext == nil { asciiRowContext = printTarget.asciiRowContext() }
                             if let context = asciiRowContext {
@@ -907,7 +909,7 @@ public class EscapeSequenceParser {
             }
             if currentState == .ground && code > 0x1f  {
                 asciiRowContext = nil
-                if print < 0,code >= 0xc2,code <= 0xf4,let printTarget,
+                if print < 0,code >= 0xc2,code <= 0xf4,let printTarget,!printTarget.printingHyperlink,
                    printHandlerVersion == printVersion,terminalAssociationVersion == executeVersion {
                     let next = printTarget.consumeOrdinaryRows(data,from:i)
                     if next > i { i = next;continue }
@@ -974,7 +976,7 @@ public class EscapeSequenceParser {
             if code == 0x1b,fastCSIAllowed,currentState == .ground,print < 0,i+2 < end,data[i+1] == 0x5b,
                (data[i+2] == 0x6d || (data[i+2] >= 0x30 && data[i+2] <= 0x39)),
                let target = printTarget,printHandlerVersion == printVersion,terminalAssociationVersion == executeVersion,
-               let sgr = Self.decodeFastCSI(data,from:i) {
+               !target.printingHyperlink,let sgr = Self.decodeFastCSI(data,from:i) {
                 if sgr.kind != 72,data.endIndex-i >= 512 {
                     let next = target.consumeColoredASCIIRows(data,from:i,firstCSI:sgr)
                     if next > i {
@@ -1190,6 +1192,7 @@ public class EscapeSequenceParser {
                 } else {
                     osc = []
                     oscLimit = Int.max
+                    activePayloadLimit = Int.max
                 }
             case .oscPut:
                 var j = i
@@ -1216,10 +1219,17 @@ public class EscapeSequenceParser {
                                     oscLimit = 0
                                     osc = []
                                 } else if c == 59 && osc.count < 32 && !osc.contains(59) {
-                                    switch Self.parseInt(osc[...]) {
+                                    let selector = Self.parseInt(osc[...])
+                                    switch selector {
+                                    case 8: oscLimit = osc.count + 2 + Terminal.maximumHyperlinkBytes
                                     case 72, 5522: oscLimit = osc.count + 2 + 16384
                                     case 7501: oscLimit = osc.count + 2 + 4096
                                     default: break
+                                    }
+                                    if let limit = oscPayloadLimits[selector] {
+                                        let prefix = osc.count + 2
+                                        activePayloadLimit = min(limit.bytes, oscLimit - prefix)
+                                        oscLimit = prefix + activePayloadLimit
                                     }
                                 }
                                 if oscLimit != 0 { osc.append(c) }
@@ -1249,7 +1259,14 @@ public class EscapeSequenceParser {
                             oscCode = EscapeSequenceParser.parseInt(osc[0...])
                             content = []
                         }
-                        dispatchOsc(code: oscCode, data: content)
+                        // A handler can be replaced between feeds. Never present
+                        // an already truncated prefix as a complete message.
+                        let limit = oscPayloadLimits[oscCode]
+                        if content.count > min(activePayloadLimit, limit?.bytes ?? Int.max) {
+                            limit?.reject()
+                        } else {
+                            dispatchOsc(code: oscCode, data: content)
+                        }
                     }
                 }
                 if code == 0x1b {
