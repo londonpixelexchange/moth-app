@@ -1,5 +1,10 @@
+#if os(macOS) || os(iOS)
 #if os(macOS)
 import AppKit
+#else
+import UIKit
+import CoreText
+#endif
 import CoreText
 
 enum MetalTextSnapshotResult {
@@ -109,7 +114,7 @@ struct MetalTextSnapshot {
     /// Shared with capture; the hidden-blink transformation changes only
     /// foreground decoration, leaving background and selection intact.
     static func attributes(_ source: [NSAttributedString.Key:Any],selected: Bool,
-                           selectionColor: NSColor,hidden: Bool) -> [NSAttributedString.Key:Any] {
+                           selectionColor: TTColor,hidden: Bool) -> [NSAttributedString.Key:Any] {
         var result = source
         if selected { result[.selectionBackgroundColor] = selectionColor }
         if hidden {

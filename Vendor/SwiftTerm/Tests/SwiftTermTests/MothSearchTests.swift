@@ -23,6 +23,54 @@ final class MothSearchTests: TerminalDelegate {
             }
         }
     }
+    @Test func concealedTextStaysOutOfSearchAndHistory() throws {
+        let t = terminal(cols:60)
+        t.feed(text:"\u{1b}]133;B\u{7}echo \u{1b}[8msecret\u{1b}[28m\r\n\u{1b}]133;C\u{7}")
+        t.feed(text:"here \u{1b}[8mhidden界\u{1b}[28m shown\r\n\u{1b}]133;D;0\u{7}")
+        let entry = try #require(t.shellCommands.first)
+        #expect(!entry.command.contains("secret"))
+        let output = try #require(t.commandOutput(id:entry.id))
+        #expect(output.contains("shown") && !output.contains("hidden"))
+        let match = try #require(t.find("shown").matches.first)
+        let preview = try #require(t.searchPreview(match))
+        #expect(!preview.contains("hidden"))
+        for text in ["secret","hidden","界"] { #expect(t.find(text).matches.isEmpty) }
+    }
+
+    @Test func commandOutputsAreBoundedAndExpireWithHistory() throws {
+        let t = terminal(cols:16,rows:6,history:4)
+        for word in ["first","second"] {
+            t.feed(text:"\u{1b}]133;A\u{7}$ \u{1b}]133;B\u{7}echo\r\n\u{1b}]133;C\u{7}\(word) 界\r\n\u{1b}]133;D;0\u{7}")
+        }
+        let id = try #require(t.shellCommands.first?.id)
+        #expect(t.commandOutput(id:id) == "first 界\n")
+        #expect(t.commandOutput(id:id,limit:7) == "first …")
+        let match = try #require(t.find("first").matches.first)
+        #expect(t.searchPreview(match) == "first 界")
+        t.feed(text:String(repeating:"other\r\n",count:25))
+        #expect(t.commandOutput(id:id) == nil)
+        #expect(t.searchPreview(match) == nil)
+    }
+
+    @Test func historyDoesNotReadRecycledRows() throws {
+        let t = terminal(cols:30,rows:6,history:8)
+        t.feed(text:"\u{1b}]133;B\u{7}make\r\n\u{1b}]133;C\u{7}building\r\n")
+        #expect(t.shellCommands.last?.elapsed == nil)
+        t.feed(text:"\u{1b}]133;D;1\u{7}")
+        let item = try #require(t.shellCommands.last)
+        #expect(try #require(item.elapsed) >= 0)
+        #expect(item.outputLine != nil)
+        #expect(item.endLine != nil)
+        t.feed(text:String(repeating:"new row\r\n",count:64))
+        #expect(t.commandOutput(id:item.id) == nil)
+        #expect(t.lastCommandOutput() == nil)
+        #expect(t.shellCommands.last?.command == "make")
+        t.feed(text:"\u{1b}]133;B\u{7}start\r\n")
+        t.feed(text:String(repeating:"different\r\n",count:64))
+        t.feed(text:"\u{1b}]133;C\u{7}")
+        #expect(t.shellCommands.count == 1)
+    }
+
     @Test func literalAndCaseSensitivity() {
         let t = terminal(); t.feed(text: "Moth moth .*[test]\r\n")
         #expect(t.find("moth").matches.count == 2)

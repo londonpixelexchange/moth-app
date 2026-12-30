@@ -11,6 +11,43 @@ import Testing
 @testable import SwiftTerm
 
 final class SelectionTests: TerminalDelegate {
+    @Test func touchTokensAcrossRows() {
+        for token in ["~/src/界/file.swift", "/var/log/app.log", "../bin/tool", "192.0.2.1:22",
+                      "2001:db8::1", "https://example.org/a(b)?x=1&y=2"] {
+            let term = Terminal(delegate:self,options:TerminalOptions(cols:12,rows:6))
+            term.feed(text:"界 (\(token)),")
+            let selection = SelectionService(terminal:term)
+            selection.selectDisplayWord(at:Position(col:6,row:0))
+            #expect(selection.getSelectedText() == token)
+            if token.count > 10 {
+                selection.selectDisplayWord(at:Position(col:1,row:1))
+                #expect(selection.getSelectedText() == token)
+            }
+        }
+    }
+
+    @Test func quotedPathsPreserveSpacesAndLiteralPunctuation() {
+        for quote in ["\"", "'"] {
+            let term = Terminal(delegate:self,options:TerminalOptions(cols:12,rows:6))
+            let path = "/tmp/My File/界!"
+            term.feed(text:"cd \(quote)\(path)\(quote)")
+            let selection = SelectionService(terminal:term)
+            selection.selectDisplayWord(at:Position(col:2,row:1))
+            #expect(selection.getSelectedText() == path)
+        }
+    }
+
+    @Test func touchCommandBlockRequiresBothPrompts() {
+        let term = Terminal(delegate:self,options:TerminalOptions(cols:24,rows:6))
+        let prompt = "\u{1b}]133;A\u{7}"
+        term.feed(text:"old\r\n\(prompt)$ ls\r\nfile\r\n\(prompt)$ next\r\noutput")
+        let selection = SelectionService(terminal:term)
+        selection.selectDisplayBlock(at:2)
+        #expect(selection.getSelectedText() == "$ ls\nfile")
+        selection.selectDisplayBlock(at:4)
+        #expect(selection.getSelectedText() == "output")
+    }
+
     @Test func doubleWidthSelectionEndsAtVisibleEdge() {
         let term = Terminal(delegate:self,options:TerminalOptions(cols:12,rows:4))
         term.feed(text:"\u{1b}<\u{1b}#6abcdef")

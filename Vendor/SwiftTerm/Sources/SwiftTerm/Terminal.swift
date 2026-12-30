@@ -527,7 +527,7 @@ open class Terminal {
         }
     }
     public internal(set) var shellCommands: [ShellCommand] = []
-    var shellInputStart: (BufferLine,Int)?
+    var shellInputStart: (line:BufferLine,column:Int,absoluteRow:Int)?
     var normalKeyboard = KittyKeyboardState()
     var alternateKeyboard = KittyKeyboardState()
     #if canImport(CoreGraphics)
@@ -4750,20 +4750,18 @@ open class Terminal {
             case 5522 where supportsPasteEvents:
                 pasteEvents = false
                 pasteEventsDisabled?()
-            case 1005: // utf8 ext mode mouse
-                mouseProtocol = .x10
-                mouseMode = .off
-            case 1006: // sgr ext mode mouse
-                mouseProtocol = .x10
-                mouseMode = .off
+            // Coordinate encoding is independent of tracking. A Mosh repaint
+            // may reset unused encodings after enabling button reports.
+            case 1005:
+                if mouseProtocol == .utf8 { mouseProtocol = .x10 }
+            case 1006:
+                if mouseProtocol == .sgr { mouseProtocol = .x10 }
             case 1007:
                 alternateScrollMode = false
-            case 1015: // urxvt ext mode mouse
-                mouseProtocol = .x10
-                mouseMode = .off
-            case 1016: // sgrPixel mode
-                mouseProtocol = .x10
-                mouseMode = .off
+            case 1015:
+                if mouseProtocol == .urxvt { mouseProtocol = .x10 }
+            case 1016:
+                if mouseProtocol == .sgrPixel { mouseProtocol = .x10 }
             case 25: // hide cursor
                 hideCursor ()
             case 1048: // alt screen cursor

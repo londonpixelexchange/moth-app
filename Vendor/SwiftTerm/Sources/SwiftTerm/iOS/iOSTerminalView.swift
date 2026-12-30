@@ -170,6 +170,8 @@ open class TerminalView: UIScrollView, UITextInputTraits, UIKeyInput, UIScrollVi
     var caretView: CaretView?
     var terminal: Terminal!
     private var progressBarView: TerminalProgressBarView?
+    /// Reports determinate OSC 9;4 progress, or nil on removal or timeout.
+    public var onProgressChange: ((UInt8?) -> Void)?
     private var progressReportTimer: Timer?
     private var lastProgressValue: UInt8?
     
@@ -183,7 +185,55 @@ open class TerminalView: UIScrollView, UITextInputTraits, UIKeyInput, UIScrollVi
     var urlAttributes: [Attribute: [NSAttributedString.Key:Any]] = [:]
 
     // Timer to display the terminal buffer
+    /// Only local input passes through this hook. Terminal protocol replies
+    /// go directly to the terminal delegate and must stay on their connection.
+    public var routeLocalInput: ((ArraySlice<UInt8>) -> Bool)?
+    #if os(iOS)
+    var metalRenderController: MetalRenderController?
+    /// Experimental. Native drawing remains available for unsupported rows.
+    public var useMetalRenderer = false {
+        didSet {
+            guard useMetalRenderer != oldValue else { return }
+            if !useMetalRenderer { retireRenderer() }
+            setNeedsDisplay(bounds)
+        }
+    }
+    private func retireRenderer() {
+        metalRenderController?.layer.removeFromSuperlayer()
+        metalRenderController?.close()
+        metalRenderController = nil
+    }
+    private func renderMetalViewport() -> Bool {
+        guard useMetalRenderer, window != nil, !isDragging, !isDecelerating else { return false }
+        if metalRenderController == nil {
+            guard let controller = MetalRenderController() else { useMetalRenderer = false; return false }
+            controller.didFail = { [weak self] in self?.useMetalRenderer = false }
+            metalRenderController = controller
+            layer.insertSublayer(controller.layer,at:0)
+        }
+        guard let controller = metalRenderController else { return false }
+        return controller.render(self,waitForCompletion:false,offscreen:false)
+    }
+    #endif
     var link: CADisplayLink!
+    /// Hosts can keep parsing a hidden session without scheduling output
+    /// frames. Keyboard focus is independent of visibility in split views.
+    public var displaySuspended = false {
+        didSet {
+            guard displaySuspended != oldValue else { return }
+            if displaySuspended {
+                pendingDisplay = false
+                link?.isPaused = true
+                stopTextBlink()
+                #if os(iOS)
+                retireRenderer()
+                #endif
+            } else {
+                terminal.updateFullScreen()
+                queuePendingDisplay()
+            }
+        }
+    }
     // Cache for the colors in the 0..255 range
     var colors: [UIColor?] = Array(repeating: nil, count: 256)
     var trueColors: [Attribute.Color:UIColor] = [:]
@@ -279,7 +329,10 @@ open class TerminalView: UIScrollView, UITextInputTraits, UIKeyInput, UIScrollVi
     @MainActor private final class DisplayTarget: NSObject {
         weak var view: TerminalView?
 
-        @objc func step(_ link: CADisplayLink) { view?.updateDisplay() }
+        @objc func step(_ link: CADisplayLink) {
+            link.isPaused = true
+            if let view, view.pendingDisplay { view.updateDisplay() }
+        }
     }
 
     deinit {
@@ -292,7 +345,7 @@ open class TerminalView: UIScrollView, UITextInputTraits, UIKeyInput, UIScrollVi
         target.view = self
         link = CADisplayLink(target: target, selector: #selector(DisplayTarget.step(_:)))
             
-        link.add(to: .current, forMode: .default)
+        link.add(to: .current, forMode: .common)
         suspendDisplayUpdates()
     }
 
@@ -342,6 +395,7 @@ open class TerminalView: UIScrollView, UITextInputTraits, UIKeyInput, UIScrollVi
         progressReportTimer = nil
         lastProgressValue = nil
         progressBarView?.apply(state: .remove, progress: nil)
+        onProgressChange?(nil)
     }
 
     private func handleProgressReport(_ report: Terminal.ProgressReport) {
@@ -355,12 +409,13 @@ open class TerminalView: UIScrollView, UITextInputTraits, UIKeyInput, UIScrollVi
             lastProgressValue = resolvedProgress
         }
         progressBarView?.apply(state: report.state, progress: resolvedProgress)
+        onProgressChange?(report.state == .set ? resolvedProgress : nil)
         resetProgressReportTimer()
     }
     
     func startDisplayUpdates()
     {
-        link.isPaused = false
+        if !displaySuspended { link.isPaused = false }
     }
     
     func suspendDisplayUpdates()
@@ -386,6 +441,18 @@ open class TerminalView: UIScrollView, UITextInputTraits, UIKeyInput, UIScrollVi
 
     override open func didMoveToWindow() {
         super.didMoveToWindow()
+        #if os(iOS)
+        if #available(iOS 15.0, *), let screen = window?.windowScene?.screen {
+            let peak = Float(screen.maximumFramesPerSecond)
+            link?.preferredFrameRateRange = peak > 60
+                ? CAFrameRateRange(minimum:30,maximum:peak,preferred:peak) : .default
+        }
+        if window == nil {
+            link?.isPaused = true
+            pendingDisplay = false
+            retireRenderer()
+        }
+        #endif
         if window == nil {
             stopTextBlink()
             stopSelectionTimer()
@@ -399,7 +466,7 @@ open class TerminalView: UIScrollView, UITextInputTraits, UIKeyInput, UIScrollVi
 
     // Check only rows already being painted. Idle terminals need no timer.
     func observeBlink(in line:BufferLine) {
-        guard textBlinkTimer == nil, allowsTextBlink, window != nil,
+        guard !displaySuspended, textBlinkTimer == nil, allowsTextBlink, window != nil,
               !UIAccessibility.isReduceMotionEnabled, line.hasBlink(inFirst:terminal.cols) else { return }
         let timer = Timer(timeInterval:0.5,repeats:true) { [weak self] timer in
             guard let self else { timer.invalidate(); return }
@@ -433,6 +500,9 @@ open class TerminalView: UIScrollView, UITextInputTraits, UIKeyInput, UIScrollVi
         stopKeyRepeat()
         stopSelectionTimer()
         terminalAccessory?.cancelTimer()
+        #if os(iOS)
+        retireRenderer()
+        #endif
         self.link.invalidate()
     }
     
@@ -484,7 +554,7 @@ open class TerminalView: UIScrollView, UITextInputTraits, UIKeyInput, UIScrollVi
     }
 
     @objc
-    public override func canPerformAction(
+    open override func canPerformAction(
         _ action: Selector,
         withSender sender: Any?
     ) -> Bool {
@@ -843,7 +913,7 @@ open class TerminalView: UIScrollView, UITextInputTraits, UIKeyInput, UIScrollVi
         } else {
             let hit = calculateTapHit(gesture: gestureRecognizer).grid
             guard hit.row < terminal.displayBuffer.lines.count else { return }
-            selection.selectDisplayRows(from:hit.row,through:hit.row)
+            selection.selectDisplayBlock(at:hit.row)
             enableSelectionPanGesture()
             showContextMenu (forRegion: makeContextMenuRegionForSelection(), pos: hit)
             queuePendingDisplay()
@@ -1387,12 +1457,12 @@ open class TerminalView: UIScrollView, UITextInputTraits, UIKeyInput, UIScrollVi
         #if os(visionOS)
         1.0
         #else
-        UIScreen.main.scale
+        contentScaleFactor
         #endif
     }
     
     override public func draw (_ dirtyRect: CGRect) {
-        guard let context = getCurrentGraphicsContext() else {
+        guard !displaySuspended, let context = getCurrentGraphicsContext() else {
             return
         }
 
@@ -1402,6 +1472,16 @@ open class TerminalView: UIScrollView, UITextInputTraits, UIKeyInput, UIScrollVi
         nativeBackgroundColor.set ()
         context.fill ([dirtyRect])
 
+        #if os(iOS)
+        if useMetalRenderer {
+            if renderMetalViewport() {
+                metalRenderController?.layer.isHidden = false
+                return
+            }
+            metalRenderController?.invalidateViewport()
+            metalRenderController?.layer.isHidden = true
+        }
+        #endif
         // drawTerminalContents and CoreText expect the AppKit coordinate system
         context.scaleBy (x: 1, y: -1)
         context.translateBy(x: 0, y: -frame.height)

@@ -1972,6 +1972,9 @@ extension TerminalView {
     /// Update visible area
     func updateDisplay (notifyAccessibility: Bool)
     {
+        #if os(iOS) || os(visionOS)
+        guard !displaySuspended else { pendingDisplay = false; return }
+        #endif
         #if os(macOS)
         let now = DispatchTime.now().uptimeNanoseconds
         let keyboardEcho = consumeKeyboardEcho(now:now) && pendingDisplay
@@ -2099,6 +2102,9 @@ extension TerminalView {
     // It is also cheap, so should be called when new data has been posted or received.
     func queuePendingDisplay (bulkOutput: Bool = false)
     {
+        #if os(iOS) || os(visionOS)
+        guard !displaySuspended else { return }
+        #endif
         #if os(macOS)
         if bulkOutput { keyboardInputTime = nil }
         #endif
@@ -2107,6 +2113,13 @@ extension TerminalView {
             #if os(macOS)
             let interval = outputDisplayIntervalNanoseconds
             #else
+            #if os(iOS)
+            if window != nil, let link, window?.windowScene?.activationState == .foregroundActive {
+                pendingDisplay = true
+                link.isPaused = false
+                return
+            }
+            #endif
             let interval: UInt64 = 16_670_000
             #endif
             let now = DispatchTime.now().uptimeNanoseconds
@@ -2292,7 +2305,9 @@ extension TerminalView {
     {
         let state = terminal.displayBuffer.rowOrigin
         search.invalidate()
+        #if !os(iOS)
         startDisplayUpdates()
+        #endif
         return state
     }
     
@@ -2310,7 +2325,9 @@ extension TerminalView {
         #if os(macOS)
         if terminalEffect != nil { scheduleEffectDecay() }
         #endif
+        #if !os(iOS)
         suspendDisplayUpdates ()
+        #endif
         queuePendingDisplay(bulkOutput:bulkOutput)
     }
     
@@ -2356,6 +2373,9 @@ extension TerminalView {
             print("UITextInput[\(TerminalView.textInputLogCounter + 1)]: send bytes=\(data.count) [\(previewBytes)]")
             TerminalView.textInputLogCounter += 1
         }
+        #endif
+        #if os(iOS) || os(visionOS)
+        if routeLocalInput?(data) == true { return }
         #endif
         terminalDelegate?.send (source: self, data: data)
     }

@@ -1,5 +1,10 @@
+#if os(macOS) || os(iOS)
 #if os(macOS)
 import AppKit
+#else
+import UIKit
+import CoreText
+#endif
 import Metal
 import QuartzCore
 
@@ -328,6 +333,9 @@ final class MetalRenderController {
         closed = true;frames.close();capture.invalidate();didFail = nil
     }
 
+    #if os(iOS)
+    @MainActor
+    #endif
     private func request(_ view: TerminalView,captureImage: Bool,offscreen: Bool,wait: Bool) -> Bool {
         precondition(Thread.isMainThread)
         let exact = wait || captureImage || offscreen || !Self.asynchronousDisplayEnabled
@@ -342,7 +350,12 @@ final class MetalRenderController {
             frames.invalidate()
             currentGeometry = frame.geometry;currentEpoch = frame.cacheEpoch
         }
-        if !exact, frame.effect == nil, frame.linkUnderlines.isEmpty,
+        #if os(macOS)
+        let reuse = frame.effect == nil
+        #else
+        let reuse = true
+        #endif
+        if !exact, reuse, frame.linkUnderlines.isEmpty,
            frame.rows.allSatisfy({ $0.graphicsVersion == 0 }) {
             let version = view.terminal.searchContentVersion
             let keys = frame.rows.map {
@@ -366,9 +379,14 @@ final class MetalRenderController {
         }
         let geometry = frame.geometry
         let size = CGSize(width:geometry.surfaceWidth,height:geometry.surfaceHeight)
-        if layer.frame != geometry.surface || layer.contentsScale != geometry.scale || layer.drawableSize != size {
+        #if os(iOS)
+        let surface = view.bounds
+        #else
+        let surface = geometry.surface
+        #endif
+        if layer.frame != surface || layer.contentsScale != geometry.scale || layer.drawableSize != size {
             CATransaction.begin();CATransaction.setDisableActions(true)
-            layer.frame = geometry.surface
+            layer.frame = surface
             layer.contentsScale = geometry.scale
             layer.drawableSize = size
             CATransaction.commit()
@@ -384,9 +402,15 @@ final class MetalRenderController {
         if !accepted { submittedVersion = nil }
         return accepted
     }
+    #if os(iOS)
+    @MainActor
+    #endif
     func render(_ view: TerminalView,waitForCompletion: Bool,offscreen: Bool) -> Bool {
         request(view,captureImage:false,offscreen:offscreen,wait:waitForCompletion)
     }
+    #if os(iOS)
+    @MainActor
+    #endif
     func image(_ view: TerminalView,offscreen: Bool) -> CGImage? {
         guard request(view,captureImage:true,offscreen:offscreen,wait:true) else { return nil }
         resultLock.lock();defer { resultLock.unlock() };return capturedImage

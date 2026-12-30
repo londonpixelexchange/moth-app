@@ -1,5 +1,10 @@
+#if os(macOS) || os(iOS)
 #if os(macOS)
 import AppKit
+#else
+import UIKit
+import CoreText
+#endif
 import Metal
 import QuartzCore
 
@@ -7,7 +12,7 @@ import QuartzCore
 /// uploaded. Resetting the atlas drops ownership; Metal retains in-flight pages.
 private final class TerminalTextAtlas {
     struct Key: Hashable {
-        let font: NSFont
+        let font: TTFont
         let glyphs: [CGGlyph]
         let coordinates: [CGFloat]
         let decoration: Int
@@ -110,9 +115,9 @@ private final class TerminalTextAtlas {
         let antialias: Bool
     }
     struct FontHandle { let index: Int; let emptySpace: CGGlyph? }
-    private var fonts: [NSFont:FontHandle] = [:]
+    private var fonts: [TTFont:FontHandle] = [:]
     private var nextFont = 0
-    func fontHandle(_ font: NSFont) -> FontHandle {
+    func fontHandle(_ font: TTFont) -> FontHandle {
         if let cached = fonts[font] { return cached }
         var character: UniChar = 32,glyph: CGGlyph = 0
         let mapped = CTFontGetGlyphsForCharacters(font,&character,&glyph,1)
@@ -122,7 +127,7 @@ private final class TerminalTextAtlas {
     }
     private var glyphs: [GlyphKey:Sprite] = [:]
     private var emptyGlyphs = Set<GlyphKey>()
-    func glyph(font: NSFont,fontIndex: Int,glyph: CGGlyph,position: CGPoint,scale: CGFloat,antialias: Bool) throws -> (Sprite,CGPoint)? {
+    func glyph(font: TTFont,fontIndex: Int,glyph: CGGlyph,position: CGPoint,scale: CGFloat,antialias: Bool) throws -> (Sprite,CGPoint)? {
         var origin = CGPoint(x:floor(position.x*scale),y:floor(position.y*scale))
         // Arithmetic on repeated cell advances can differ by a few ulps.
         // Stabilize phases to 1/4096 pixel rather than caching duplicate masks.
@@ -557,9 +562,13 @@ final class MetalTerminalRenderer {
         }
         self.device = device; self.queue = queue; self.pipeline = pipeline; self.layer = layer
     }
+    #if os(macOS)
     private let effects = TerminalEffectPass()
+    #endif
     func invalidate() {
+        #if os(macOS)
         effects.clear()
+        #endif
         instanceBuffer = nil
         cache.removeAll(); rowKeys.removeAll(); textRows.removeAll(); colorCache.removeAll()
         segmentShapes.removeAll(); shapeOrder = [SegmentShapeKey?](repeating:nil,count:Self.shapeEntryLimit)
@@ -575,13 +584,17 @@ final class MetalTerminalRenderer {
         texture.replace(region:MTLRegionMake2D(0,0,1,1),mipmapLevel:0,withBytes:&white,bytesPerRow:4)
         return texture
     }()
-    private var colorCache: [NSColor:SIMD4<Float>] = [:]
-    private func color(_ value: NSColor) -> SIMD4<Float> {
+    private var colorCache: [TTColor:SIMD4<Float>] = [:]
+    private func color(_ value: TTColor) -> SIMD4<Float> {
         if let cached = colorCache[value] { return cached }
         // Snapshot paints are already concrete sRGB. No appearance resolution
         // or AppKit color-space conversion runs on the renderer queue.
+        #if os(macOS)
         let a = Float(value.alphaComponent)
         let result = SIMD4(Float(value.redComponent)*a,Float(value.greenComponent)*a,Float(value.blueComponent)*a,a)
+        #else
+        let result = MetalRenderFrameCapture.rgba(value)
+        #endif
         if colorCache.count >= 512 { colorCache.removeAll(keepingCapacity:true) }
         colorCache[value] = result
         return result
@@ -724,14 +737,14 @@ final class MetalTerminalRenderer {
                 default: preconditionFailure("Expected text snapshot")
                 }
                 for segment in segments { for run in segment.runs {
-                    if let c = (run.attributes[.selectionBackgroundColor] ?? run.attributes[.backgroundColor]) as? NSColor {
+                    if let c = (run.attributes[.selectionBackgroundColor] ?? run.attributes[.backgroundColor]) as? TTColor {
                         background(run.startColumn,run.endColumn-run.startColumn,color(c))
                     }
                 } }
                 for value in backgrounds { background(value.column,value.columnWidth,value.color) }
                 do {
                     for segment in segments { for run in segment.runs {
-                        let foreground = (run.attributes[.foregroundColor] as? NSColor).map(color) ?? frame.foreground
+                        let foreground = (run.attributes[.foregroundColor] as? TTColor).map(color) ?? frame.foreground
                         // Let a wide decoration size the first atlas page before
                         // placing glyphs. Draw it last to preserve paint order.
                         let decoration: (TerminalTextAtlas.Sprite, CGPoint)?
@@ -752,7 +765,7 @@ final class MetalTerminalRenderer {
                             }
                         }
                         if let (sprite,origin) = decoration {
-                            let tint = (run.attributes[.underlineColor] as? NSColor).map(color) ?? frame.foreground
+                            let tint = (run.attributes[.underlineColor] as? TTColor).map(color) ?? frame.foreground
                             glyphQuad(sprite,origin,tint)
                         }
                     } }
@@ -828,6 +841,7 @@ final class MetalTerminalRenderer {
             drawable = surface; target = surface.texture
         }
         let pass = MTLRenderPassDescriptor()
+        #if os(macOS)
         let intermediate = effects.input(frame.effect,target:target)
         let drawingPipeline:MTLRenderPipelineState
         if let ink = effects.ink {
@@ -839,6 +853,10 @@ final class MetalTerminalRenderer {
             pass.colorAttachments[1].storeAction = .store
         } else { drawingPipeline = pipeline }
         pass.colorAttachments[0].texture = intermediate ?? target
+        #else
+        let drawingPipeline = pipeline
+        pass.colorAttachments[0].texture = target
+        #endif
         pass.colorAttachments[0].loadAction = .clear; pass.colorAttachments[0].storeAction = .store
         let paper = g.effectBounds == nil ? SIMD4<Float>.zero : frame.background
         pass.colorAttachments[0].clearColor = MTLClearColorMake(Double(paper.x),Double(paper.y),Double(paper.z),Double(paper.w))
@@ -879,7 +897,9 @@ final class MetalTerminalRenderer {
             encoder.drawPrimitives(type:.triangleStrip,vertexStart:0,vertexCount:4,instanceCount:batch.instances.count)
         }
         encoder.endEncoding()
+        #if os(macOS)
         if intermediate != nil && !effects.encode(command,target:target,frame:frame) { return rejected() }
+        #endif
         let stride = ((width*4+255)/256)*256
         var readback: MTLBuffer?
         if capture {
