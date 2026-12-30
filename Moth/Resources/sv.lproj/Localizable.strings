@@ -1240,7 +1240,7 @@
 "Turn on Limit terminal fingerprinting in a profile to hide pixel dimensions and report standard colours." = "Aktivera Begränsa fingeravtryck av terminalen i en profil för att dölja pixelmått och rapportera standardfärger.";
 "Open executable .command files from Finder after confirming each script. The window stays open when the script finishes." = "Öppna körbara .command-filer från Finder efter att du har bekräftat varje skript. Fönstret förblir öppet när skriptet är klart.";
 "Press Tab in zsh or Bash to complete moth commands, options and targets." = "Tryck på Tab i zsh eller Bash för att komplettera moth-kommandon, alternativ och mål.";
-"Use ⌘[ for the previous pane and ⇧⌘[ for the previous tab. Existing shortcuts take priority." = "Använd ⌘[ för föregående panel och ⇧⌘[ för föregående flik. Befintliga kortkommandon har företräde.";
+"Use ⌘[ for the previous pane and ⇧⌘[ for the previous tab. Existing shortcuts take priority." = "Använd ⌘[ för föregående ruta och ⇧⌘[ för föregående flik. Befintliga kortkommandon har företräde.";
 "View terminal query counts in the Protocol Inspector." = "Visa antal terminalförfrågningar i Protokollinspektören.";
 "Search follows new output and stays responsive through long wrapped lines." = "Sökningen följer ny utdata och förblir responsiv även med långa radbrutna rader.";
 "Clearing scrollback releases discarded rows and images." = "När du rensar rullningshistoriken frigörs bortkastade rader och bilder.";

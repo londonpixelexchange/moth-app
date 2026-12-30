@@ -1240,7 +1240,7 @@
 "Turn on Limit terminal fingerprinting in a profile to hide pixel dimensions and report standard colours." = "เปิดใช้ “จำกัดการระบุลายนิ้วมือเทอร์มินัล” ในโปรไฟล์ เพื่อซ่อนขนาดเป็นพิกเซลและรายงานสีมาตรฐาน";
 "Open executable .command files from Finder after confirming each script. The window stays open when the script finishes." = "เปิดไฟล์ .command ที่เรียกใช้งานได้จาก Finder หลังจากยืนยันสคริปต์แต่ละรายการ หน้าต่างจะยังเปิดอยู่เมื่อสคริปต์ทำงานเสร็จ";
 "Press Tab in zsh or Bash to complete moth commands, options and targets." = "กด Tab ใน zsh หรือ Bash เพื่อเติมคำสั่ง ตัวเลือก และเป้าหมายของ moth ให้สมบูรณ์";
-"Use ⌘[ for the previous pane and ⇧⌘[ for the previous tab. Existing shortcuts take priority." = "ใช้ ⌘[ เพื่อไปยังบานหน้าต่างก่อนหน้า และ ⇧⌘[ เพื่อไปยังแท็บก่อนหน้า ปุ่มลัดที่มีอยู่เดิมจะมีลำดับความสำคัญก่อน";
+"Use ⌘[ for the previous pane and ⇧⌘[ for the previous tab. Existing shortcuts take priority." = "ใช้ ⌘[ เพื่อไปยังบานหน้าต่างก่อนหน้า และ ⇧⌘[ เพื่อไปยังแถบก่อนหน้า ปุ่มลัดที่มีอยู่เดิมจะมีลำดับความสำคัญก่อน";
 "View terminal query counts in the Protocol Inspector." = "ดูจำนวนคิวรีของเทอร์มินัลในตัวตรวจสอบโปรโตคอล";
 "Search follows new output and stays responsive through long wrapped lines." = "การค้นหาจะติดตามเอาต์พุตใหม่และยังตอบสนองได้ดีแม้มีบรรทัดยาวที่ตัดขึ้นบรรทัดใหม่";
 "Clearing scrollback releases discarded rows and images." = "การล้างประวัติการเลื่อนจะคืนหน่วยความจำของแถวและรูปภาพที่ถูกทิ้ง";

@@ -1239,7 +1239,7 @@
 "Moth blocks screen checksum requests in every session." = "Moth 會在所有工作階段中封鎖螢幕總和檢查碼請求。";
 "Turn on Limit terminal fingerprinting in a profile to hide pixel dimensions and report standard colours." = "在描述檔中開啟「限制終端機指紋辨識」，即可隱藏像素尺寸並回報標準顏色。";
 "Open executable .command files from Finder after confirming each script. The window stays open when the script finishes." = "從 Finder 打開可執行的 .command 檔案時，需逐一確認每個腳本。腳本執行完畢後，視窗會保持開啟。";
-"Press Tab in zsh or Bash to complete moth commands, options and targets." = "在 zsh 或 Bash 中按下 Tab 鍵，即可自動補齊 moth 指令、選項和目標。";
+"Press Tab in zsh or Bash to complete moth commands, options and targets." = "在 zsh 或 Bash 中按下 Tab 鍵，即可自動完成 moth 指令、選項和目標。";
 "Use ⌘[ for the previous pane and ⇧⌘[ for the previous tab. Existing shortcuts take priority." = "使用 ⌘[ 切換至上一個窗格，使用 ⇧⌘[ 切換至上一個標籤頁。現有的快速鍵優先。";
 "View terminal query counts in the Protocol Inspector." = "在「協定檢查器」中檢視終端機查詢次數。";
 "Search follows new output and stays responsive through long wrapped lines." = "搜尋會跟隨新的輸出內容，並在處理超長自動換行內容時保持流暢回應。";

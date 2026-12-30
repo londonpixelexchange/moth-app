@@ -1240,7 +1240,7 @@
 "Turn on Limit terminal fingerprinting in a profile to hide pixel dimensions and report standard colours." = "Activez Limiter l’empreinte du terminal dans un profil pour masquer les dimensions en pixels et signaler des couleurs standard.";
 "Open executable .command files from Finder after confirming each script. The window stays open when the script finishes." = "Ouvrez les fichiers .command exécutables depuis le Finder après avoir confirmé chaque script. La fenêtre reste ouverte une fois le script terminé.";
 "Press Tab in zsh or Bash to complete moth commands, options and targets." = "Appuyez sur Tab dans zsh ou Bash pour compléter les commandes, options et cibles de moth.";
-"Use ⌘[ for the previous pane and ⇧⌘[ for the previous tab. Existing shortcuts take priority." = "Utilisez ⌘[ pour la sous-fenêtre précédente et ⇧⌘[ pour l’onglet précédent. Les raccourcis existants restent prioritaires.";
+"Use ⌘[ for the previous pane and ⇧⌘[ for the previous tab. Existing shortcuts take priority." = "Utilisez ⌘[ pour le volet précédent et ⇧⌘[ pour l’onglet précédent. Les raccourcis existants restent prioritaires.";
 "View terminal query counts in the Protocol Inspector." = "Consultez le nombre de requêtes du terminal dans l’Inspecteur de protocole.";
 "Search follows new output and stays responsive through long wrapped lines." = "La recherche suit les nouvelles sorties et reste réactive même avec de longues lignes renvoyées à la ligne.";
 "Clearing scrollback releases discarded rows and images." = "L’effacement de l’historique de défilement libère les lignes et les images supprimées.";

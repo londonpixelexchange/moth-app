@@ -1240,7 +1240,7 @@
 "Turn on Limit terminal fingerprinting in a profile to hide pixel dimensions and report standard colours." = "Kveiktu á Takmarka fingrafaratöku útstöðvar í sniði til að fela stærð í dílum og gefa upp staðlaða liti.";
 "Open executable .command files from Finder after confirming each script. The window stays open when the script finishes." = "Opnaðu keyranlegar .command-skrár úr Finder eftir að hafa staðfest hverja skriftu. Glugginn helst opinn þegar skriftan lýkur keyrslu.";
 "Press Tab in zsh or Bash to complete moth commands, options and targets." = "Ýttu á Tab í zsh eða Bash til að ljúka við moth-skipanir, valkosti og markmið.";
-"Use ⌘[ for the previous pane and ⇧⌘[ for the previous tab. Existing shortcuts take priority." = "Notaðu ⌘[ fyrir fyrra svæði og ⇧⌘[ fyrir fyrri flipa. Núverandi flýtilyklar hafa forgang.";
+"Use ⌘[ for the previous pane and ⇧⌘[ for the previous tab. Existing shortcuts take priority." = "Notaðu ⌘[ fyrir fyrri reit og ⇧⌘[ fyrir fyrri flipa. Núverandi flýtilyklar hafa forgang.";
 "View terminal query counts in the Protocol Inspector." = "Skoðaðu fjölda fyrirspurna útstöðvar í Samskiptaskoðara.";
 "Search follows new output and stays responsive through long wrapped lines." = "Leit fylgir nýju úttaki og helst snögg jafnvel í löngum línum með línuskiptingu.";
 "Clearing scrollback releases discarded rows and images." = "Þegar flettisaga er hreinsuð losna línur og myndir sem var hent.";

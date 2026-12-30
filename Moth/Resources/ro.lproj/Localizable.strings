@@ -1242,9 +1242,9 @@
 "Press Tab in zsh or Bash to complete moth commands, options and targets." = "Apasă Tab în zsh sau Bash pentru a completa comenzile, opțiunile și țintele moth.";
 "Use ⌘[ for the previous pane and ⇧⌘[ for the previous tab. Existing shortcuts take priority." = "Folosește ⌘[ pentru panoul anterior și ⇧⌘[ pentru fila anterioară. Scurtăturile existente au prioritate.";
 "View terminal query counts in the Protocol Inspector." = "Vezi numărul de interogări ale terminalului în Inspectorul de protocol.";
-"Search follows new output and stays responsive through long wrapped lines." = "Căutarea urmărește rezultatele noi și rămâne receptivă chiar și pe rânduri lungi cu încadrare.";
+"Search follows new output and stays responsive through long wrapped lines." = "Căutarea urmărește ieșirea nouă și rămâne receptivă chiar și pe rânduri lungi cu încadrare.";
 "Clearing scrollback releases discarded rows and images." = "Ștergerea istoricului de derulare eliberează rândurile și imaginile eliminate.";
 "Search highlights now follow wide characters and wrapped text more accurately." = "Evidențierile căutării urmăresc acum mai precis caracterele late și textul încadrat.";
-"Hyperlinks stay with their text as lines scroll, wrap or change. Oversized links no longer inherit earlier targets." = "Hyperlinkurile rămân lângă textul lor atunci când rândurile se derulează, se încadrează sau se modifică. Linkurile supradimensionate nu mai moștenesc destinațiile anterioare.";
+"Hyperlinks stay with their text as lines scroll, wrap or change. Oversized links no longer inherit earlier targets." = "Hyperlinkurile rămân asociate cu textul lor atunci când rândurile se derulează, se încadrează sau se modifică. Linkurile supradimensionate nu mai moștenesc destinațiile anterioare.";
 "Shifted bracket shortcuts now switch tabs correctly." = "Scurtăturile cu paranteze drepte și Shift comută acum corect filele.";
 "Development builds can no longer replace the installed moth command." = "Versiunile de dezvoltare nu mai pot înlocui comanda moth instalată.";

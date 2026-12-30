@@ -1237,10 +1237,10 @@
 "Standardised" = "Được chuẩn hóa";
 "Security" = "Bảo mật";
 "Moth blocks screen checksum requests in every session." = "Moth chặn các yêu cầu tổng kiểm tra màn hình trong mọi phiên.";
-"Turn on Limit terminal fingerprinting in a profile to hide pixel dimensions and report standard colours." = "Bật tùy chọn Hạn chế nhận dạng thiết bị đầu cuối trong hồ sơ để ẩn kích thước tính bằng pixel và báo cáo màu tiêu chuẩn.";
+"Turn on Limit terminal fingerprinting in a profile to hide pixel dimensions and report standard colours." = "Bật tùy chọn “Hạn chế nhận dạng thiết bị đầu cuối” trong hồ sơ để ẩn kích thước tính bằng pixel và báo cáo màu tiêu chuẩn.";
 "Open executable .command files from Finder after confirming each script. The window stays open when the script finishes." = "Mở các tệp .command có thể thực thi từ Finder sau khi xác nhận từng tập lệnh. Cửa sổ vẫn mở khi tập lệnh kết thúc.";
 "Press Tab in zsh or Bash to complete moth commands, options and targets." = "Nhấn Tab trong zsh hoặc Bash để tự động hoàn thành lệnh, tùy chọn và mục tiêu của moth.";
-"Use ⌘[ for the previous pane and ⇧⌘[ for the previous tab. Existing shortcuts take priority." = "Dùng ⌘[ để chuyển đến ngăn trước và ⇧⌘[ để chuyển đến tab trước. Các phím tắt hiện có được ưu tiên.";
+"Use ⌘[ for the previous pane and ⇧⌘[ for the previous tab. Existing shortcuts take priority." = "Dùng ⌘[ để chuyển đến khung trước và ⇧⌘[ để chuyển đến tab trước. Các phím tắt hiện có được ưu tiên.";
 "View terminal query counts in the Protocol Inspector." = "Xem số lượng truy vấn terminal trong Trình kiểm tra giao thức.";
 "Search follows new output and stays responsive through long wrapped lines." = "Tìm kiếm theo dõi đầu ra mới và vẫn phản hồi nhanh với các dòng dài được ngắt dòng.";
 "Clearing scrollback releases discarded rows and images." = "Xóa lịch sử cuộn sẽ giải phóng các hàng và hình ảnh bị loại bỏ.";

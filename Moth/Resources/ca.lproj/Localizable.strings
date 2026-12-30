@@ -1240,7 +1240,7 @@
 "Turn on Limit terminal fingerprinting in a profile to hide pixel dimensions and report standard colours." = "Activa «Limita la identificació del terminal» en un perfil per amagar les dimensions en píxels i informar de colors estàndard.";
 "Open executable .command files from Finder after confirming each script. The window stays open when the script finishes." = "Obre fitxers .command executables des del Finder després de confirmar cada script. La finestra continua oberta quan acaba l'script.";
 "Press Tab in zsh or Bash to complete moth commands, options and targets." = "Prem Tab al zsh o al Bash per completar les ordres, opcions i destinacions de moth.";
-"Use ⌘[ for the previous pane and ⇧⌘[ for the previous tab. Existing shortcuts take priority." = "Fes servir ⌘[ per anar a la subfinestra anterior i ⇧⌘[ per anar a la pestanya anterior. Les dreceres existents tenen prioritat.";
+"Use ⌘[ for the previous pane and ⇧⌘[ for the previous tab. Existing shortcuts take priority." = "Fes servir ⌘[ per anar al tauler anterior i ⇧⌘[ per anar a la pestanya anterior. Les dreceres existents tenen prioritat.";
 "View terminal query counts in the Protocol Inspector." = "Mostra el nombre de consultes del terminal a l'Inspector de protocol.";
 "Search follows new output and stays responsive through long wrapped lines." = "La cerca segueix la sortida nova i continua responent amb rapidesa en línies llargues ajustades.";
 "Clearing scrollback releases discarded rows and images." = "En esborrar l'historial de desplaçament, s'alliberen les files i les imatges descartades.";
