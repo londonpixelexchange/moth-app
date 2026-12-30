@@ -319,8 +319,10 @@ final class App: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     }
     @objc func toggleNativeFullScreen(_ sender: Any?) { NSApp.keyWindow?.toggleFullScreen(sender) }
     @objc func toggleMaximizePane(_ sender: Any?) { active?.workspace.toggleMaximizePane() }
-    @objc func nextPane(_ sender: Any?) { active?.nextPane() }
-    @objc func nextTab(_ sender: Any?) { active?.nextTab() }
+    @objc func previousPane(_ sender: Any?) { active?.cyclePane(by: -1) }
+    @objc func nextPane(_ sender: Any?) { active?.cyclePane(by: 1) }
+    @objc func previousTab(_ sender: Any?) { active?.cycleTab(by: -1) }
+    @objc func nextTab(_ sender: Any?) { active?.cycleTab(by: 1) }
     @objc func selectTabNumber(_ sender: NSMenuItem) { active?.selectTab(at: sender.tag) }
     @objc func toggleBroadcastInput(_ sender: Any?) {
         guard let workspace = active?.workspace else { return }
@@ -491,8 +493,9 @@ final class App: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             let shortcut = action.flatMap { config.keybindings[$0] }.flatMap(Configuration.shortcut)
             let modifiers = shortcut?.1 ?? flags
             let equivalent = shortcut?.0 ?? key
-            // AppKit represents shifted letters with uppercase key equivalents.
-            let item = NSMenuItem(title: localize ? localized(title) : title, action: selector, keyEquivalent: modifiers.contains(.shift) ? equivalent.uppercased() : equivalent)
+            // AppKit matches the character produced with Shift held.
+            let shifted = ["[": "{", "]": "}"][equivalent] ?? equivalent.uppercased()
+            let item = NSMenuItem(title: localize ? localized(title) : title, action: selector, keyEquivalent: modifiers.contains(.shift) ? shifted : equivalent)
             item.keyEquivalentModifierMask = modifiers; item.target = target ?? self
             menu.addItem(item)
         }
@@ -557,7 +560,9 @@ final class App: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         let current = active?.config ?? config
         let view = menu("View")
         item(view,"Maximise Pane",#selector(toggleMaximizePane(_:)),action:"toggleMaximizePane")
+        item(view, "Previous Pane", #selector(previousPane(_:)), action: "previousPane")
         item(view, "Next Pane", #selector(nextPane(_:)), action: "nextPane")
+        item(view, "Previous Tab", #selector(previousTab(_:)), action: "previousTab")
         item(view, "Next Tab", #selector(nextTab(_:)), action: "nextTab")
         let tabsItem = NSMenuItem(title: localized("Select Tab"), action: nil, keyEquivalent: "")
         let tabsMenu = NSMenu(title: localized("Select Tab")); tabsItem.submenu = tabsMenu; view.addItem(tabsItem)
@@ -933,11 +938,15 @@ final class TerminalWindowController: NSWindowController, NSWindowDelegate {
         window?.initialFirstResponder = workspace.active.terminal
         window?.makeFirstResponder(workspace.active.terminal)
     }
-    func nextPane() {
-        let panes = workspace.orderedPanes, i = panes.firstIndex(of: workspace.active) ?? 0
-        workspace.focusPane(panes[(i+1)%panes.count])
+    func cyclePane(by offset: Int) {
+        let panes = workspace.orderedPanes
+        guard let index = panes.firstIndex(of: workspace.active) else { return }
+        workspace.focusPane(panes[(index + offset + panes.count) % panes.count])
     }
-    func nextTab() { index = (index+1)%workspaces.count; showWorkspace() }
+    func cycleTab(by offset: Int) {
+        guard !workspaces.isEmpty else { return }
+        selectTab(at: (index + offset + workspaces.count) % workspaces.count)
+    }
     func closePane() {
         let programs = workspace.active.closeWarningPrograms(config.closeConfirmation)
         guard programs.isEmpty || application.confirm(localized("Close this shell session?"), detail: localized("Running programs: {0}. The session will end.", values: ["\(programs.joined(separator: ", "))"]), button: localized("Close Session")) else { return }

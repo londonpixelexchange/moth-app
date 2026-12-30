@@ -69,8 +69,10 @@ extension TerminalView {
                 current = TTColor.make(color:terminal.ansiColors[index])
             }
             if value == "?" {
-                let color = index.map { terminal.ansiColors[$0] } ?? current?.getTerminalColor()
-                replies.append(key + "=" + (color?.formatAsXcolor() ?? ""))
+                let reply = index.map { terminal.indexedColourReply($0) } ??
+                    terminal.colourReply(current?.getTerminalColor(), background: nativeBackgroundColor.getTerminalColor(),
+                                         isBackground: key == "background" || key == "cursor_text" || key == "selection_foreground")
+                replies.append(key + "=" + reply)
                 continue
             }
             let next: TTColor?

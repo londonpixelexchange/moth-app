@@ -31,6 +31,7 @@ struct TerminalProfile: Codable {
     var loginShell: Bool = true
     var workingDirectory: String = ""
     var inheritWorkingDirectory = true
+    var limitFingerprinting = false
     var environment: [String:String] = [:]
     init(name: String,configuration: Configuration) {
         self.name = name
@@ -55,6 +56,7 @@ struct TerminalProfile: Codable {
         loginShell = configuration.advanced.loginShell
         workingDirectory = configuration.advanced.workingDirectory
         inheritWorkingDirectory = configuration.advanced.inheritWorkingDirectory
+        limitFingerprinting = configuration.advanced.limitFingerprinting
         environment = configuration.advanced.environment
     }
     init(from decoder: Decoder) throws {
@@ -85,6 +87,7 @@ struct TerminalProfile: Codable {
         loginShell = try c.decodeIfPresent(Bool.self,forKey:.loginShell) ?? loginShell
         workingDirectory = try c.decodeIfPresent(String.self,forKey:.workingDirectory) ?? workingDirectory
         inheritWorkingDirectory = try c.decodeIfPresent(Bool.self,forKey:.inheritWorkingDirectory) ?? true
+        limitFingerprinting = try c.decodeIfPresent(Bool.self,forKey:.limitFingerprinting) ?? false
         environment = try c.decodeIfPresent([String:String].self,forKey:.environment) ?? environment
     }
     func applying(to base: Configuration) -> Configuration {
@@ -110,6 +113,7 @@ struct TerminalProfile: Codable {
         result.advanced.loginShell = loginShell
         result.advanced.workingDirectory = workingDirectory
         result.advanced.inheritWorkingDirectory = inheritWorkingDirectory
+        result.advanced.limitFingerprinting = limitFingerprinting
         result.advanced.environment = environment
         return result
     }

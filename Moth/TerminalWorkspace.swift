@@ -155,6 +155,11 @@ class ShellView: LocalProcessTerminalView {
         return NSRange(location:terminal.buffer.y * terminal.cols + terminal.buffer.x,length:0)
     }
     var advanced = Configuration.Advanced()
+    override func getWindowSize() -> winsize {
+        var size = super.getWindowSize()
+        if advanced.limitFingerprinting { size.ws_xpixel = 0; size.ws_ypixel = 0 }
+        return size
+    }
     var userInput: ((ArraySlice<UInt8>) -> Void)?
     var userPaste: ((String,Bool) -> Void)?
     private var forwardingInput = false
@@ -883,7 +888,13 @@ final class Pane: NSView, LocalProcessTerminalViewDelegate {
         bellLayer.stopPulse()
         (window?.mothBackgroundView)?.windowBellLayer.stopPulse()
         terminal.keyboardSound = config.keyboardSound
+        let privacyChanged = terminal.advanced.limitFingerprinting != config.advanced.limitFingerprinting
         terminal.advanced = config.advanced
+        let core = terminal.getTerminal()
+        core.limitFingerprinting = config.advanced.limitFingerprinting
+        if privacyChanged && terminal.process.running {
+            terminal.process.resize(rows:core.rows,cols:core.cols)
+        }
         terminal.getTerminal().allowDoubleSizeLines = config.advanced.allowDoubleSizeLines
         terminal.configureTextEncoding(config.textEncoding)
         if logDirectory != config.advanced.logDirectory {
@@ -1730,6 +1741,7 @@ enum ShellIntegration {
                 if (try? String(contentsOf:file)) != text { try text.write(to:file,atomically:true,encoding:.utf8) }
             }
             if name == "zsh" {
+                try write("moth-completion.zsh",MothShellCompletions.zsh)
                 try write(".zshenv",#"""
                 typeset -g MOTH_ORIGINAL_ZDOTDIR=${ZDOTDIR:-$HOME}
                 typeset -g MOTH_INTEGRATION_DIR=$ZDOTDIR
@@ -1767,6 +1779,7 @@ enum ShellIntegration {
                   _moth_preexec() { _moth_command_running=1; printf '\e]133;C\a'; }
                   add-zsh-hook precmd _moth_precmd
                   add-zsh-hook preexec _moth_preexec
+                  [[ -r $MOTH_INTEGRATION_DIR/moth-completion.zsh ]] && source "$MOTH_INTEGRATION_DIR/moth-completion.zsh"
                 fi
                 unset MOTH_INTEGRATION_DIR MOTH_ORIGINAL_ZDOTDIR MOTH_USER_ZDOTDIR
                 """#)
@@ -1800,6 +1813,8 @@ enum ShellIntegration {
                 """#)
                 return fallback + ["-C","source '" + root.appendingPathComponent("moth.fish").path.replacingOccurrences(of:"'",with:"'\\''") + "'"]
             }
+            try write("moth-completion.bash",MothShellCompletions.bash)
+            environment["MOTH_BASH_COMPLETION"] = root.appendingPathComponent("moth-completion.bash").path
             try write("moth.bash",#"""
             if [[ $MOTH_LOGIN_SHELL == 1 ]]; then
               shopt -s login_shell
@@ -1808,6 +1823,8 @@ enum ShellIntegration {
                 if [[ -r $_moth_profile ]]; then source "$_moth_profile"; break; fi
               done
             elif [[ -r $HOME/.bashrc ]]; then source "$HOME/.bashrc"; fi
+            [[ -r ${MOTH_BASH_COMPLETION:-} ]] && source "$MOTH_BASH_COMPLETION"
+            unset MOTH_BASH_COMPLETION
             _moth_prompt() {
               local result=$?
               [[ $_moth_running == 1 ]] && printf '\e]133;D;%d\a' "$result"

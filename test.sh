@@ -15,6 +15,7 @@ python3 -B "$ROOT/scripts/test-locales.py" --gui
 "$ROOT/test-app.sh" --renderer-queue-only
 "$ROOT/test-app.sh" --updates-only
 bash "$ROOT/scripts/test-crash-reporter.sh"
+python3 -B "$ROOT/scripts/test-cli-completions.py"
 python3 -B "$ROOT/scripts/test-pane-control.py"
 python3 -B "$ROOT/scripts/test-detached-sessions.py"
 python3 -B "$ROOT/scripts/test-shell-integration.py"

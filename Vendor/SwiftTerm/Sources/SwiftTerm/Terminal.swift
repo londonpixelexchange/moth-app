@@ -106,13 +106,7 @@ public protocol TerminalDelegate: AnyObject {
      */
     func selectionChanged (source: Terminal)
     
-    /**
-     * This method should return `true` if operations that can read the buffer back should be allowed,
-     * otherwise, return false.   This is useful to run some applications that attempt to checksum the
-     * contents of the screen (unit tests)
-     *
-     * The default implementation returns `true`
-     */
+    /// Whether to accept working directory and document updates (OSC 7 and 6).
     func isProcessTrusted (source: Terminal) -> Bool
 
     /**
@@ -2563,7 +2557,8 @@ open class Terminal {
         
             // If the request is a query, reply with the current color definition
             if p+1 < data.endIndex && data [p+1] == UInt8 (ascii: "?") {
-                sendResponse (cc.OSC, "4;\(color);\(ansiColors [color].formatAsXcolor())", cc.ST)
+                let value = indexedColourReply(color)
+                sendResponse(cc.OSC, "4;\(color);\(value)", cc.ST)
                 parsePos = p+2
                 if parsePos < data.endIndex && data [parsePos] == UInt8(ascii: ";"){
                     parsePos += 1
@@ -2588,10 +2583,32 @@ open class Terminal {
         //log ("Attempt to set the text Foreground color \(str)")
     }
     
-    func reportColor (oscCode: Int, color: Color) {
-        sendResponse(cc.OSC, "\(oscCode);\(color.formatAsXcolor ())", cc.ST)
+    func indexedColourReply(_ index: Int) -> String {
+        if limitFingerprinting {
+            queryCounts.standardisedColours += 1
+            return Self.standardPalette[index]
+        }
+        queryCounts.allowedColours += 1
+        return ansiColors[index].formatAsXcolor()
     }
-    
+
+    func colourReply(_ color: Color?, background: Color, isBackground: Bool) -> String {
+        guard limitFingerprinting else {
+            queryCounts.allowedColours += 1
+            return color?.formatAsXcolor() ?? ""
+        }
+        queryCounts.standardisedColours += 1
+        // Preserve light/dark contrast without disclosing the theme or cursor tint.
+        let brightness = 299 * Int(background.red) + 587 * Int(background.green) + 114 * Int(background.blue)
+        let light = brightness >= 32768000
+        return isBackground == light ? "rgb:ffff/ffff/ffff" : "rgb:0000/0000/0000"
+    }
+
+    private func reportColor(oscCode: Int, color: Color, background: Color) {
+        let value = colourReply(color, background: background, isBackground: oscCode == 11)
+        sendResponse(cc.OSC, "\(oscCode);\(value)", cc.ST)
+    }
+
     // This handles both setting the foreground, but spill into background and cursor color
     // if more parameters are provided (ie, sending OSC 10 with #ffffff,#000000,#ff0000
     // sets the foreground to #ffffff, background to #000000 and cursor to ff0000
@@ -2614,11 +2631,11 @@ open class Terminal {
             if text.first == UInt8 (ascii: "?") {
                 switch target {
                 case 0:
-                    reportColor (oscCode: 10, color: queryForeground)
+                    reportColor (oscCode: 10, color: queryForeground, background: queryBackground)
                 case 1:
-                    reportColor (oscCode: 11, color: queryBackground)
+                    reportColor (oscCode: 11, color: queryBackground, background: queryBackground)
                 case 2:
-                    reportColor (oscCode: 12, color: cursorColor ?? queryForeground)
+                    reportColor (oscCode: 12, color: cursorColor ?? queryForeground, background: queryBackground)
                 default:
                     break
                 }
@@ -2651,7 +2668,7 @@ open class Terminal {
         if data.first == UInt8 (ascii: "?") {
             let reportedColors = tdel?.getColors(source: self)
             let queryBackground = reportedColors?.background ?? backgroundColor
-            reportColor (oscCode: 11, color: queryBackground)
+            reportColor (oscCode: 11, color: queryBackground, background: queryBackground)
             return
         }
 
@@ -3415,39 +3432,29 @@ open class Terminal {
         }
     }
     
-    // Required by the test suite
     // CSI Pi ; Pg ; Pt ; Pl ; Pb ; Pr * y
-    // Request Checksum of Rectangular Area (DECRQCRA), VT420 and up.
-    // Response is
-    // DCS Pi ! ~ x x x x ST
-    //   Pi is the request id.
-    //   Pg is the page number.
-    //   Pt ; Pl ; Pb ; Pr denotes the rectangle.
-    //   The x's are hexadecimal digits 0-9 and A-F.
+    // Local processes can relay remote output. Never read the screen for DECRQCRA.
     func cmdDECRQCRA (_ pars: [Int], _ collect: cstring)
     {
-        var checksum: UInt32 = 0
-        let rid = pars.count > 0 ? pars [0] : 1
-        let _ = pars.count > 1 ? pars [1] : 0
-        var result = "0000"
-        if (tdel?.isProcessTrusted(source: self) ?? false) && pars.count > 2 {
-            if let (top, left, bottom, right) = getRectangleFromRequest(pars [2...]) {
-                for row in top...bottom {
-                    let line = buffer.lines [row+buffer.yBase]
-                    for col in left...right {
-                        let cd = line [col]
-                        let ch = cd.code == 0 ? " " : getCharacter (for: cd)
-                        
-                        for scalar in ch.unicodeScalars {
-                            checksum += scalar.value
-                        }
-                    }
-                }
-            }
-            result = String(format: "%04x", checksum)
-        }
-        sendResponse (cc.DCS, "\(rid)!~\(result)", cc.ST)
+        guard collect == [UInt8(ascii: "*")] else { return }
+        queryCounts.blockedChecksums += 1
     }
+
+    /// Session totals only. No payloads, coordinates, colours or timestamps.
+    public struct QueryCounts {
+        public fileprivate(set) var blockedChecksums: UInt64 = 0
+        public fileprivate(set) var blockedPixels: UInt64 = 0
+        public fileprivate(set) var allowedPixels: UInt64 = 0
+        public fileprivate(set) var allowedColours: UInt64 = 0
+        public fileprivate(set) var standardisedColours: UInt64 = 0
+        public fileprivate(set) var cursorPositions: UInt64 = 0
+    }
+
+    // Host resets must not change the user's policy or erase session totals.
+    public var limitFingerprinting = false
+    public private(set) var queryCounts = QueryCounts()
+    private static let standardPalette = Color.setupDefaultAnsiColors(initialColors: Color.xtermColors)
+        .map { $0.formatAsXcolor() }
 
     // Dispatcher for CSI .* z commands
     func csiZ (_ pars: [Int], _ collect: cstring)
@@ -3646,6 +3653,16 @@ open class Terminal {
     {
         guard let tdel = self.tdel else {
             return
+        }
+        // Check before either platform delegates or fallback geometry are consulted.
+        switch pars {
+        case [14], [14, 2], [15], [16]:
+            if limitFingerprinting {
+                queryCounts.blockedPixels += 1
+                return
+            }
+            queryCounts.allowedPixels += 1
+        default: break
         }
         switch pars {
         case [1]:
@@ -4160,7 +4177,7 @@ open class Terminal {
                 // status report
                 sendResponse (cc.CSI, "0n")
             case 6:
-                // cursor position
+                queryCounts.cursorPositions += 1
                 let y = max (1, buffer.y + 1 - (originMode ? buffer.scrollTop : 0))
                 
                 // Need the max, because the cursor could be before the leftMargin
@@ -4184,7 +4201,7 @@ open class Terminal {
             case 998:
                 reportVisibility()
             case 6:
-                // cursor position
+                queryCounts.cursorPositions += 1
                 let y = buffer.y + 1 - (originMode ? buffer.scrollTop : 0)
                 // Need the max, because the cursor could be before the leftMargin
                 let x = max (1, buffer.x + 1  - (usingMargins () ? buffer.marginLeft : 0))

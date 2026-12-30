@@ -100,7 +100,7 @@ final class ProtocolInspector:NSWindowController,NSWindowDelegate,NSSearchFieldD
         pause.bezelStyle = .rounded
         pause.target = self
         pause.action = #selector(toggle)
-        let controls = NSStackView(views:[search,direction,pause,NSButton(title:localized("Clear Trace"),target:self,action:#selector(clear))])
+        let controls = NSStackView(views:[search,direction,pause,NSButton(title:localized("Terminal queries"),target:self,action:#selector(showQueries)),NSButton(title:localized("Clear Trace"),target:self,action:#selector(clear))])
         let scroll = NSScrollView()
         scroll.hasVerticalScroller = true
         text.isEditable = false
@@ -135,6 +135,21 @@ final class ProtocolInspector:NSWindowController,NSWindowDelegate,NSSearchFieldD
         source = nil
         clear()
         search.stringValue = ""
+    }
+    @objc private func showQueries() {
+        guard let totals = source?.getTerminal().queryCounts, let window else { return }
+        let alert = NSAlert()
+        alert.messageText = localized("Terminal queries")
+        let rows: [(String,String,UInt64)] = [
+            (localized("Screen checksum"),localized("Blocked"),totals.blockedChecksums),
+            (localized("Pixel dimensions"),localized("Blocked"),totals.blockedPixels),
+            (localized("Pixel dimensions"),localized("Allowed"),totals.allowedPixels),
+            (localized("Colours"),localized("Standardised"),totals.standardisedColours),
+            (localized("Colours"),localized("Allowed"),totals.allowedColours),
+            (localized("Cursor position"),localized("Allowed"),totals.cursorPositions)
+        ]
+        alert.informativeText = rows.map { "\($0.0) · \($0.1)  \($0.2)" }.joined(separator:"\n")
+        alert.beginSheetModal(for:window)
     }
     @objc func clear() {
         readers = [ControlReader(),ControlReader()]

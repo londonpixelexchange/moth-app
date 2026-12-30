@@ -1362,6 +1362,8 @@ final class AppearancePanel: NSWindowController, NSTextFieldDelegate, NSTableVie
         let logging = group("Diagnostics",in:page)
         _ = text("advanced.logDirectory","Output log folder",get:{$0.advanced.logDirectory},set:{$0.advanced.logDirectory = $1},in:logging)
         note(localized("Empty disables logging. An existing absolute folder receives raw output logs for each pane. Logs can contain sensitive terminal output."),in:logging)
+        let queries = group("Terminal queries",in:page)
+        check("advanced.limitFingerprinting","Limit terminal fingerprinting",\.advanced.limitFingerprinting,in:queries)
         let clipboard = group("Clipboard",in:page)
         check("advanced.copyOnSelect","Copy selected terminal text automatically",\.advanced.copyOnSelect,in:clipboard)
         check("advanced.allowRemoteClipboard","Allow terminal programs to write to the clipboard (OSC 52, OSC 5522)",\.advanced.allowRemoteClipboard,in:clipboard)
@@ -1381,7 +1383,7 @@ final class AppearancePanel: NSWindowController, NSTextFieldDelegate, NSTableVie
     private func buildShortcuts() {
         let page = page("Shortcuts")
         note(localized("Click a shortcut field and press a Command key combination to record it. Delete clears it. You can also type cmd+shift+d or cmd+shift+return. Untick Enabled to disable a shortcut."),in:page)
-        let titles = ["openManualPage":localized("Open manual page"),"newWindow":localized("New window"),"newTab":localized("New tab"),"splitRight":localized("Split right"),"splitDown":localized("Split down"),"closePane":localized("Close pane"),"nextPane":localized("Next pane"),"toggleMaximizePane":localized("Maximise pane"),"nextTab":localized("Next tab"),"reloadConfig":localized("Reload configuration"),"resetTerminal":localized("Reset terminal"),"openLayouts":localized("Open window layouts"),"toggleKeyboardSounds":localized("Keyboard sounds")]
+        let titles = ["openManualPage":localized("Open manual page"),"newWindow":localized("New window"),"newTab":localized("New tab"),"splitRight":localized("Split right"),"splitDown":localized("Split down"),"closePane":localized("Close pane"),"previousPane":localized("Previous pane"),"nextPane":localized("Next pane"),"toggleMaximizePane":localized("Maximise pane"),"previousTab":localized("Previous tab"),"nextTab":localized("Next tab"),"reloadConfig":localized("Reload configuration"),"resetTerminal":localized("Reset terminal"),"openLayouts":localized("Open window layouts"),"toggleKeyboardSounds":localized("Keyboard sounds")]
         for name in Configuration.actions {
             let title = titles[name] ?? localized("Select tab {0}", values: ["\(name.replacingOccurrences(of:"selectTab",with:""))"])
             let field = ShortcutCaptureField(); field.delegate = self; field.font = .monospacedSystemFont(ofSize:12,weight:.regular); register("keybindings."+name,field)

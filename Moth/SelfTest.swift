@@ -1317,6 +1317,7 @@ enum SelfTest {
         if CommandLine.arguments.contains("--lifecycle-only") { BackgroundLifecycleChecks(app).run();return }
         if CommandLine.arguments.contains("--panes-only") {
             var checks:[String:Bool]=[:];splitGeometryChecks(into:&checks);paneMaximizationChecks(into:&checks)
+            navigationShortcutChecks(app.active!, into: &checks)
             livePaneMaximizationChecks { live in
                 checks.merge(live){_,new in new}
                 let output=ProcessInfo.processInfo.environment["MOTH_TEST_RESULT"] ?? "/tmp/moth-pane-results.json"
@@ -3367,6 +3368,29 @@ enum SelfTest {
         }
         DispatchQueue.main.asyncAfter(deadline:.now()+0.3){check()}
     }
+    static func navigationShortcutChecks(_ host: TerminalWindowController, into checks: inout [String: Bool]) {
+        focusForKeyboardTest(host)
+        func press(_ character: String, _ code: UInt16, shift: Bool = false) -> Bool {
+            let event = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: shift ? [.command, .shift] : .command,
+                timestamp: 0, windowNumber: host.window!.windowNumber, context: nil, characters: character,
+                charactersIgnoringModifiers: character, isARepeat: false, keyCode: code)!
+            return NSApp.mainMenu?.performKeyEquivalent(with: event) == true
+        }
+        host.application.splitRight(nil)
+        host.application.splitDown(nil)
+        let panes = host.workspace.orderedPanes
+        guard panes.count == 3 else { checks["navigationSplits"] = false; return }
+        host.workspace.focusPane(panes[0])
+        checks["previousPaneWraps"] = press("[", 33) && host.workspace.active === panes[2]
+        checks["previousPaneMovesBack"] = press("[", 33) && host.workspace.active === panes[1]
+        checks["nextPaneMovesForward"] = press("]", 30) && host.workspace.active === panes[2]
+        host.newTab(nil)
+        host.newTab(nil)
+        host.selectTab(at: 0)
+        checks["previousTabWraps"] = press("{", 33, shift: true) && host.index == 2
+        checks["previousTabMovesBack"] = press("{", 33, shift: true) && host.index == 1
+        checks["nextTabMovesForward"] = press("}", 30, shift: true) && host.index == 2
+    }
     static func paneMaximizationChecks(into checks:inout [String:Bool]) {
         let config=Configuration()
         func row()->SavedSplit { .split(vertical:true,fraction:0.33,first:.pane,second:.split(vertical:true,fraction:0.5,first:.pane,second:.pane)) }
@@ -3408,6 +3432,9 @@ enum SelfTest {
             detached.stop()
             checks["maximiseShortcutIsCommandShiftReturn"] = Configuration.shortcut(config.keybindings["toggleMaximizePane"] ?? "")?.0=="\r" && Configuration.shortcut(config.keybindings["toggleMaximizePane"] ?? "")?.1 == [.command,.shift]
             let legacy=try JSONDecoder().decode(Configuration.self,from:Data("{\"keybindings\":{\"newWindow\":\"cmd+n\"}}".utf8))
+            checks["existingPreferencesGetPreviousShortcuts"] = legacy.keybindings["previousPane"] == "cmd+[" && legacy.keybindings["previousTab"] == "cmd+shift+["
+            let conflicts = try JSONDecoder().decode(Configuration.self, from: Data(#"{"keybindings":{"newWindow":"cmd+["},"macros":{"Test":{"text":"date","shortcut":"shift+cmd+["}}}"#.utf8))
+            checks["previousShortcutsRespectBindingsAndMacros"] = conflicts.keybindings["previousPane"] == "" && conflicts.keybindings["previousTab"] == ""
             checks["existingPreferencesGetMaximiseShortcut"] = legacy.keybindings["toggleMaximizePane"]=="cmd+shift+return"
             let reserved=try JSONDecoder().decode(Configuration.self,from:Data("{\"keybindings\":{\"newWindow\":\"cmd+shift+return\"}}".utf8))
             checks["maximiseMigrationRespectsShortcutConflicts"] = reserved.keybindings["toggleMaximizePane"]==""
@@ -4611,12 +4638,15 @@ private final class DirectoryInheritanceChecks {
     func checkFallbackAndConfig() {
         do {
             var config = Configuration(); config.advanced.inheritWorkingDirectory = false
+            config.advanced.limitFingerprinting = true
             let file = root.appendingPathComponent("directory-settings.toml"); try Configuration.save(config,to:file)
             results["directoryPreferenceRoundTripsTOML"] = try Configuration.load(from:file).advanced.inheritWorkingDirectory == false
             let profile = TerminalProfile(name:"Directory fixture",configuration:config)
             try ProfileStore.save(profile,base:app.config,in:app.profileDirectory)
             app.reloadProfiles()
             let loaded = try ProfileStore.load(ProfileStore.url(profile.id,in:app.profileDirectory),base:app.config)
+            results["terminalPrivacyRoundTrip"] = try Configuration.load(from:file).advanced.limitFingerprinting &&
+                loaded.applying(to:app.config).advanced.limitFingerprinting && !Configuration().advanced.limitFingerprinting
             results["namedProfileKeepsDirectoryPreference"] = !loaded.applying(to:app.config).advanced.inheritWorkingDirectory
             var candidate = loaded.applying(to:app.config); candidate.advanced.sessionRecovery.toggle()
             try app.saveSettings(candidate,profileID:profile.id)
@@ -4944,6 +4974,14 @@ private final class LinkOpeningChecks: TerminalViewDelegate {
         let original = osc(21,"foreground=?;background=?;1=?")
         let colors = osc(21,"foreground=rgb:f/0/0;1=#abc;foreground=?;1=?;nonsense=?")
         checks["osc21Query"] = colors == "\u{1b}]21;foreground=rgb:ffff/0000/0000;1=rgb:a000/b000/c000;unknown=bm9uc2Vuc2U\u{1b}\\"
+        terminal.limitFingerprinting = true
+        let masked = osc(21,"foreground=?;1=?;cursor_text=?;selection_background=?")
+        checks["osc21Privacy"] = !masked.contains("ffff/0000/0000") && !masked.contains("a000/b000/c000") &&
+            masked.contains("cursor_text=rgb:") && terminal.queryCounts.standardisedColours == 4
+        terminal.limitFingerprinting = false
+        view.advanced.limitFingerprinting = true
+        let size = view.getWindowSize()
+        checks["privatePTYSize"] = size.ws_xpixel == 0 && size.ws_ypixel == 0 && size.ws_col > 0 && size.ws_row > 0
         checks["osc21Restore"] = !original.isEmpty && osc(21,"foreground;1;foreground=?;background=?;1=?") == original
         checks["osc21Dynamic"] = osc(21,"cursor_text=;cursor_text=?") == "\u{1b}]21;cursor_text=\u{1b}\\"
         checks["osc21Invalid"] = osc(21,"foreground=rgbi:nan/0/0;1=#ttt;foreground=?;background=?;1=?") == original
