@@ -479,6 +479,7 @@
 "Help" = "Trợ giúp";
 "Hexadecimal bytes before character decoding." = "Các byte thập lục phân trước khi giải mã ký tự.";
 "Hide Moth" = "Ẩn Moth";
+"Hide Others" = "Ẩn các ứng dụng khác";
 "Hiding the border keeps its saved colours, gradient and width." = "Khi bạn ẩn đường viền, màu, dải màu chuyển sắc và chiều rộng đã lưu vẫn được giữ nguyên.";
 "Historical ligatures" = "Chữ ghép cổ";
 "History   •   Recording continues" = "Lịch sử   •   Vẫn đang ghi";

@@ -479,6 +479,7 @@
 "Help" = "Pomocník";
 "Hexadecimal bytes before character decoding." = "Bajty v šestnástkovej sústave pred dekódovaním znakov.";
 "Hide Moth" = "Skryť Moth";
+"Hide Others" = "Skryť ostatné";
 "Hiding the border keeps its saved colours, gradient and width." = "Skrytím okraja sa jeho uložené farby, prechod ani šírka nezmenia.";
 "Historical ligatures" = "Historické ligatúry";
 "History   •   Recording continues" = "História   •   Záznam pokračuje";

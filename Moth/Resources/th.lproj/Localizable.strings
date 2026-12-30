@@ -479,6 +479,7 @@
 "Help" = "วิธีใช้";
 "Hexadecimal bytes before character decoding." = "ไบต์ในรูปเลขฐานสิบหกก่อนถอดรหัสอักขระ";
 "Hide Moth" = "ซ่อน Moth";
+"Hide Others" = "ซ่อนแอปอื่น";
 "Hiding the border keeps its saved colours, gradient and width." = "การซ่อนขอบจะคงสี การไล่ระดับสี และความกว้างที่บันทึกไว้";
 "Historical ligatures" = "อักษรควบแบบโบราณ";
 "History   •   Recording continues" = "ประวัติ   •   ยังบันทึกอยู่";

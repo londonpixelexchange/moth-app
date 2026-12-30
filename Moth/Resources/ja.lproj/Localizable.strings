@@ -479,6 +479,7 @@
 "Help" = "ヘルプ";
 "Hexadecimal bytes before character decoding." = "文字デコード前のバイト列を 16 進数で表示します。";
 "Hide Moth" = "Moth を非表示";
+"Hide Others" = "ほかを隠す";
 "Hiding the border keeps its saved colours, gradient and width." = "枠線を非表示にしても色、グラデーション、幅は保存されます。";
 "Historical ligatures" = "歴史的合字";
 "History   •   Recording continues" = "履歴   •   記録を継続中";

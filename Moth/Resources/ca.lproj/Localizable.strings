@@ -479,6 +479,7 @@
 "Help" = "Ajuda";
 "Hexadecimal bytes before character decoding." = "Bytes en hexadecimal abans de descodificar els caràcters.";
 "Hide Moth" = "Oculta el Moth";
+"Hide Others" = "Oculta les altres";
 "Hiding the border keeps its saved colours, gradient and width." = "Si ocultes la vora, se’n conserven els colors, el degradat i l’amplada desats.";
 "Historical ligatures" = "Lligadures històriques";
 "History   •   Recording continues" = "Historial   •   La gravació continua";

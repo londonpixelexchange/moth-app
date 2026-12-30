@@ -479,6 +479,7 @@
 "Help" = "도움말";
 "Hexadecimal bytes before character decoding." = "문자 디코딩 전의 16진수 바이트입니다.";
 "Hide Moth" = "Moth 가리기";
+"Hide Others" = "기타 가리기";
 "Hiding the border keeps its saved colours, gradient and width." = "테두리를 가려도 저장된 색상, 그라디언트 및 너비가 유지됩니다.";
 "Historical ligatures" = "고전 합자";
 "History   •   Recording continues" = "기록   •   기록 계속 진행 중";

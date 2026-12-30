@@ -479,6 +479,7 @@
 "Help" = "Довідка";
 "Hexadecimal bytes before character decoding." = "Байти в шістнадцятковому форматі до декодування символів.";
 "Hide Moth" = "Сховати Moth";
+"Hide Others" = "Сховати інші";
 "Hiding the border keeps its saved colours, gradient and width." = "Після приховування рамки її кольори, градієнт і ширина зберігаються.";
 "Historical ligatures" = "Історичні лігатури";
 "History   •   Recording continues" = "Історія   •   Запис триває";
