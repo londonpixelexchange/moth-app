@@ -69,6 +69,13 @@ PS1 = 'control$ '
         assert endpoint.stat().st_mode & 0o777 == 0o600
         ids = [p['id'] for p in panes]
         tab = panes[0]['tab']
+        def complete(kind):
+            output = subprocess.check_output([str(executable), '__complete', kind, '', str(endpoint)],
+                                             text=True, timeout=3)
+            return [line.split('\t', 1)[0] for line in output.splitlines()]
+        assert set(complete('panes')) == set(ids)
+        assert complete('tabs') == [tab]
+        assert 'Control Fixture' in complete('layouts')
         # Typed shell commands travel through independent PTYs. The split starts its
         # own shell, not another view onto the same process.
         for i, pane in enumerate(ids):

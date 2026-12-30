@@ -99,6 +99,11 @@ context menu can copy the last command's output. Disable the startup wrappers
 with `advanced.shellIntegration = false`. Existing bash DEBUG traps are preserved;
 command tracking requires that trap to be available.
 
+In new zsh and Bash sessions, press Tab to complete `moth` commands,
+options and targets. See [shell completions](docs/command-line-and-sessions.md#complete-commands-with-tab)
+for setup outside Moth. Use ⌘[ and ⌘] to cycle through panes, or add Shift
+to cycle through tabs.
+
 When a bell rings in another tab or an inactive window, an orange dot marks
 the tab until you view it. To try this, run `sleep 3 && printf '\a'` and switch tabs.
 
@@ -227,6 +232,26 @@ individual panes. See [layout automation](docs/command-line-and-sessions.md#run-
 
 These capabilities follow the definitions in
 [Terminal Trove's feature guide](https://terminaltrove.com/compare/terminals/#feature-guide).
+
+## Terminal fingerprint resistance
+
+In **Settings → Advanced → Terminal queries**, enable **Limit terminal
+fingerprinting** for the default or a named profile. The setting is off by
+default. In TOML, set `limitFingerprinting = true` under `[advanced]`.
+Moth also reports zero pixel dimensions to the local PTY when enabled.
+
+Open **Protocol Inspector → Terminal queries** for a snapshot of the pane’s
+in-memory counts. Counts contain no reply data and are independent of the
+inspector trace. The trace itself can contain sensitive information.
+
+With protection enabled, programs get a standard palette and contrasting
+black and white colours based on the background brightness (OSC 4, 10–12
+and 21). This changes replies only. Pixel size queries (CSI 14, 15 and 16 t)
+go unanswered. Screen checksum requests are always blocked.
+
+Programs can still read the character grid and cursor position. Text width,
+response timing and supported features can still identify a terminal.
+Some image viewers may fall back to approximate sizing.
 
 ## Benchmarks
 

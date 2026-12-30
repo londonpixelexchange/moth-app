@@ -349,6 +349,7 @@ struct Configuration: Codable {
         var environment: [String:String] = [:]
         var workingDirectory = ""
         var inheritWorkingDirectory = true
+        var limitFingerprinting = false
         var loginShell = true
         var shellIntegration = true
         var gpuAcceleration = true
@@ -363,6 +364,7 @@ struct Configuration: Codable {
             environment = try c.decodeIfPresent([String:String].self,forKey:.environment) ?? [:]
             workingDirectory = try c.decodeIfPresent(String.self,forKey:.workingDirectory) ?? ""
             inheritWorkingDirectory = try c.decodeIfPresent(Bool.self,forKey:.inheritWorkingDirectory) ?? true
+            limitFingerprinting = try c.decodeIfPresent(Bool.self,forKey:.limitFingerprinting) ?? false
             loginShell = try c.decodeIfPresent(Bool.self,forKey:.loginShell) ?? true
             shellIntegration = try c.decodeIfPresent(Bool.self,forKey:.shellIntegration) ?? true
             gpuAcceleration = try c.decodeIfPresent(Bool.self,forKey:.gpuAcceleration) ?? true
@@ -491,7 +493,7 @@ struct Configuration: Codable {
     var lookup = Lookup()
     var macros: [String:Macro] = [:]
     static var defaultKeybindings: [String: String] {
-        var bindings = ["newWindow": "cmd+n", "newTab": "cmd+t", "splitRight": "cmd+d", "splitDown": "cmd+shift+d", "closePane": "cmd+w", "nextPane": "cmd+]", "toggleMaximizePane":"cmd+shift+return", "nextTab": "cmd+shift+]", "reloadConfig": "cmd+alt+r", "openLayouts": "cmd+shift+r", "resetTerminal": "cmd+r", "toggleKeyboardSounds": "cmd+alt+k", "openManualPage":"cmd+ctrl+m"]
+        var bindings = ["newWindow": "cmd+n", "newTab": "cmd+t", "splitRight": "cmd+d", "splitDown": "cmd+shift+d", "closePane": "cmd+w", "previousPane": "cmd+[", "nextPane": "cmd+]", "toggleMaximizePane":"cmd+shift+return", "previousTab": "cmd+shift+[", "nextTab": "cmd+shift+]", "reloadConfig": "cmd+alt+r", "openLayouts": "cmd+shift+r", "resetTerminal": "cmd+r", "toggleKeyboardSounds": "cmd+alt+k", "openManualPage":"cmd+ctrl+m"]
         for number in 1...9 { bindings["selectTab\(number)"] = "cmd+\(number)" }
         return bindings
     }
@@ -544,6 +546,12 @@ struct Configuration: Codable {
         if keybindings["toggleKeyboardSounds"] == nil {
             let occupied = keybindings.values.contains { Self.shortcut($0).map { $0.0 == "k" && $0.1 == [.command,.option] } ?? false }
             keybindings["toggleKeyboardSounds"] = occupied ? "" : "cmd+alt+k"
+        }
+        for action in ["previousPane", "previousTab"] where storedKeybindings?[action] == nil {
+            guard let binding = Self.defaultKeybindings[action], let shortcut = Self.shortcut(binding) else { continue }
+            let existing = keybindings.filter { $0.key != action }.map { $0.value } + macros.values.map { $0.shortcut }
+            let occupied = existing.contains { Self.shortcut($0).map { $0 == shortcut } ?? false }
+            keybindings[action] = occupied ? "" : binding
         }
         if storedKeybindings?["toggleMaximizePane"] == nil {
             let existing=keybindings.filter{$0.key != "toggleMaximizePane"}.map{$0.value}+macros.values.map{$0.shortcut}
@@ -709,7 +717,7 @@ struct Configuration: Codable {
         }
     }
     static func invalid(_ text: String) -> Error { NSError(domain: "Moth", code: 1, userInfo: [NSLocalizedDescriptionKey: text]) }
-    static let actions = ["newWindow", "newTab", "splitRight", "splitDown", "closePane", "toggleMaximizePane", "nextPane", "nextTab", "reloadConfig", "resetTerminal", "openLayouts", "toggleKeyboardSounds", "openManualPage"] + (1...9).map { "selectTab\($0)" }
+    static let actions = ["newWindow", "newTab", "splitRight", "splitDown", "closePane", "toggleMaximizePane", "previousPane", "nextPane", "previousTab", "nextTab", "reloadConfig", "resetTerminal", "openLayouts", "toggleKeyboardSounds", "openManualPage"] + (1...9).map { "selectTab\($0)" }
     static func shortcut(_ text: String) -> (String, NSEvent.ModifierFlags)? {
         let parts = text.lowercased().split(separator: "+").map(String.init)
         guard let rawKey = parts.last else { return nil }

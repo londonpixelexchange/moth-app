@@ -46,10 +46,15 @@ enum PaneControl {
         guard moth_control_receive(fd,&pointer,&count) == 0,let pointer else { throw Configuration.invalid("The control connection ended or timed out.") }
         defer { free(pointer) }; return Data(bytes:pointer,count:Int(count))
     }
-    static func exchange(_ request: Request,path: String) throws -> [String:Any] {
+    static func exchange(_ request: Request,path: String,completion: Bool = false) throws -> [String:Any] {
         let fd = moth_control_connect(path)
         guard fd >= 0 else { throw Configuration.invalid("Cannot connect to Moth at \(path). Launch Moth first, or select its socket with --socket.") }
         defer { Darwin.close(fd) }
+        if completion {
+            var timeout = timeval(tv_sec:0,tv_usec:200000)
+            guard setsockopt(fd,SOL_SOCKET,SO_RCVTIMEO,&timeout,socklen_t(MemoryLayout<timeval>.size)) == 0,
+                  setsockopt(fd,SOL_SOCKET,SO_SNDTIMEO,&timeout,socklen_t(MemoryLayout<timeval>.size)) == 0 else { throw Configuration.invalid("Completion timed out.") }
+        }
         let data = try JSONEncoder().encode(request)
         guard data.count <= limit,data.withUnsafeBytes({ moth_session_send(fd,UInt8(ascii:"Q"),$0.baseAddress,UInt32(data.count)) }) == 0 else { throw Configuration.invalid("Could not send the control request (maximum 1 MiB).") }
         let reply = try JSONSerialization.jsonObject(with:receive(fd)) as? [String:Any] ?? [:]
@@ -75,14 +80,22 @@ enum PaneControl {
       focus-pane --pane ID
       resize-pane --pane ID [--width-percent N] [--height-percent N]
       equal-panes --tab ID [--axis both|width|height]
-    All commands accept --socket PATH. Pane commands default to $MOTH_PANE_ID.
+      completions zsh|bash               Print shell completion setup
+    Control commands accept --socket PATH. Pane commands default to $MOTH_PANE_ID.
     Tab commands may use --pane ID to select that pane's tab.
     Resizing uses the nearest split on each axis, with percentages between 5 and 95.
     Minimum pane sizes still apply. IDs remain valid while their sessions exist.
     """
-    static let commands: Set<String> = ["list-panes","list-layouts","restore-layout","send-text","send-keys","get-text","broadcast","split-pane","focus-pane","resize-pane","equal-panes","list-sessions","detach-pane","attach-session","end-session"]
+    static let commands = Set(commandOptions.keys)
+    static let commandOptions: [String:Set<String>] = [
+            "list-sessions":[],"detach-pane":["--pane","--name"],"attach-session":["--session"],"end-session":["--session"],
+            "list-panes":[],"list-layouts":[],"restore-layout":["--name"],
+            "send-text":["--pane","--submit"],"send-keys":["--pane"],"get-text":["--pane"],
+            "broadcast":["--tab","--pane","--on","--off"],"split-pane":["--pane","--direction"],
+            "focus-pane":["--pane"],"resize-pane":["--pane","--width-percent","--height-percent"],
+            "equal-panes":["--tab","--pane","--axis"]]
     static func parse(_ arguments: [String],environment: [String:String]) throws -> (Request,String) {
-        guard let command = arguments.first,commands.contains(command) else { throw Configuration.invalid(usage) }
+        guard let command = arguments.first, let allowed = commandOptions[command] else { throw Configuration.invalid(usage) }
         var request = Request(command:command), path = environment["MOTH_SOCKET"] ?? socketPath
         var options: [String:String] = [:], flags = Set<String>(), positional: [String] = []
         var index = 1
@@ -97,14 +110,7 @@ enum PaneControl {
             }
             index += 1
         }
-        let allowed: [String:Set<String>] = [
-            "list-sessions":[],"detach-pane":["--pane","--name"],"attach-session":["--session"],"end-session":["--session"],
-            "list-panes":[],"list-layouts":[],"restore-layout":["--name"],
-            "send-text":["--pane","--submit"],"send-keys":["--pane"],"get-text":["--pane"],
-            "broadcast":["--tab","--pane","--on","--off"],"split-pane":["--pane","--direction"],
-            "focus-pane":["--pane"],"resize-pane":["--pane","--width-percent","--height-percent"],
-            "equal-panes":["--tab","--pane","--axis"]]
-        guard Set(options.keys).union(flags).subtracting(["--socket"]).isSubset(of:allowed[command]!) else { throw Configuration.invalid("An option does not apply to \(command).") }
+        guard Set(options.keys).union(flags).subtracting(["--socket"]).isSubset(of:allowed) else { throw Configuration.invalid("An option does not apply to \(command).") }
         if let socket = options["--socket"] { path = socket }
         request.pane = options["--pane"] ?? environment["MOTH_PANE_ID"]
         request.session = options["--session"]
@@ -174,6 +180,21 @@ enum PaneControl {
         let args = Array(CommandLine.arguments.dropFirst())
         let installedTool = URL(fileURLWithPath:CommandLine.arguments[0]).lastPathComponent == "moth"
         if installedTool && args.isEmpty { print(usage); exit(0) }
+        if args.first == "completions" {
+            guard args.count == 2,let script = MothShellCompletions.script(for:args[1]) else { fputs("Moth: Use moth completions zsh or bash.\n",stderr); exit(1) }
+            print(script); exit(0)
+        }
+        if args.first == "__complete" {
+            if args.count == 4 {
+                let path = args[3].isEmpty ? ProcessInfo.processInfo.environment["MOTH_SOCKET"] ?? socketPath : args[3]
+                for (value,description) in MothShellCompletions.candidates(args[1],command:args[2],path:path) {
+                    guard !value.isEmpty,value.rangeOfCharacter(from:CharacterSet.controlCharacters.union(.newlines)) == nil else { continue }
+                    let clean = description.unicodeScalars.map { CharacterSet.controlCharacters.union(.newlines).contains($0) ? " " : String($0) }.joined()
+                    print(value+"\t"+clean)
+                }
+            }
+            exit(0)
+        }
         guard let first = args.first,installedTool || commands.contains(first) || first == "--help" || first == "--" || first == "--socket" || (!first.hasPrefix("-") && !first.hasPrefix("plugin://")) else { return }
         if first == "--help" { print(usage); exit(0) }
         do {
@@ -381,4 +402,112 @@ extension App {
         } catch let error as NSError where error.domain == NSOSStatusErrorDomain && error.code == -128 { return }
         catch { showError(error) }
     }
+}
+
+/// Completion queries only inspect the running app; they never launch it.
+enum MothShellCompletions {
+    static func script(for shell: String) -> String? {
+        switch shell { case "zsh":return zsh;case "bash":return bash;default:return nil }
+    }
+    static func candidates(_ kind: String,command: String,path: String) -> [(String,String)] {
+        switch kind {
+        case "commands":return (PaneControl.commands.union(["completions"])).sorted().map { ($0,$0.replacingOccurrences(of:"-",with:" ")) }
+        case "options":return (PaneControl.commandOptions[command] ?? []).union(["--socket"]).union(["send-text","send-keys"].contains(command) ? ["--"]:[]).sorted().map { ($0,"") }
+        case "top-options":return [("--help","Show help"),("--socket","Control socket path")]
+        case "directions":return [("right","Split to the right"),("down","Split below")]
+        case "axes":return [("both","Balance both axes"),("width","Balance widths"),("height","Balance heights")]
+        case "shells":return [("zsh",""),("bash","")]
+        case "percentages":return [25,33,50,67,75].map { (String($0),"") }
+        case "keys":return ["Enter","Tab","Escape","Backspace"].map { ($0,"") }+(97...122).map { ("C-"+String(UnicodeScalar($0)!),"") }
+        case "panes","tabs","sessions","layouts":
+            let query = kind == "sessions" ? "list-sessions" : kind == "layouts" ? "list-layouts" : "list-panes"
+            guard let reply = try? PaneControl.exchange(PaneControl.Request(command:query),path:path,completion:true),let rows = reply[query.replacingOccurrences(of:"list-",with:"")] as? [[String:Any]] else { return [] }
+            var seen = Set<String>()
+            return rows.compactMap { row in
+                let value = row[kind == "tabs" ? "tab" : kind == "layouts" ? "name" : "id"] as? String ?? ""
+                guard seen.insert(value).inserted else { return nil }
+                let title = row["title"] as? String ?? row["name"] as? String ?? ""
+                return (value,title)
+            }
+        default:return []
+        }
+    }
+    static let zsh = #"""
+    #compdef moth
+    _moth_candidates() {
+      local kind=$1 command=$2 value description cli=${MOTH_CLI:-moth}
+      local -a values descriptions
+      while IFS=$'\t' read -r value description; do
+        [[ -n $value ]] || continue
+        if [[ $kind == options && ${words[(Ie)$value]} -gt 0 ]]; then continue; fi
+        values+=("$value"); descriptions+=("$description")
+      done < <("$cli" __complete "$kind" "$command" "$_moth_socket" 2>/dev/null)
+      (( ${#values} )) && compadd -d descriptions -a values
+    }
+    _moth() {
+      local command=${words[2]} previous=${words[CURRENT-1]} _moth_socket='' index
+      for (( index=2; index<CURRENT; index++ )); do
+        [[ ${words[index]} == --socket ]] && (( index+1 < CURRENT )) && _moth_socket=${words[index+1]}
+      done
+      if (( CURRENT == 2 )); then
+        if [[ $PREFIX == -* ]]; then _moth_candidates top-options ''; else _moth_candidates commands ''; _files -/; fi
+        return
+      fi
+      if [[ $command == completions ]]; then _moth_candidates shells ''; return; fi
+      if [[ ${words[(Ie)--]} -gt 0 && ${words[(Ie)--]} -lt CURRENT ]]; then
+        if [[ $command == send-keys ]]; then _moth_candidates keys ''; elif [[ $command == -- ]]; then _files -/; fi
+        return
+      fi
+      case $previous in
+        --pane) _moth_candidates panes '';return ;;
+        --tab) _moth_candidates tabs '';return ;;
+        --session) _moth_candidates sessions '';return ;;
+        --name) [[ $command == restore-layout ]] && _moth_candidates layouts '';return ;;
+        --direction) _moth_candidates directions '';return ;;
+        --axis) _moth_candidates axes '';return ;;
+        --width-percent|--height-percent) _moth_candidates percentages '';return ;;
+        --socket) _files;return ;;
+      esac
+      if [[ $command == -* || $command == */* ]]; then _files -/; else _moth_candidates options "$command"; fi
+    }
+    if ! (( $+functions[compdef] )); then autoload -Uz compinit; compinit -D -i; fi
+    compdef _moth moth "${MOTH_CLI:-moth}"
+    """#
+    static let bash = #"""
+    _moth_complete() {
+      local current=${COMP_WORDS[COMP_CWORD]} previous=${COMP_WORDS[COMP_CWORD-1]} command=${COMP_WORDS[1]}
+      local cli=${MOTH_CLI:-moth} socket='' kind=options index value description word used separator=0
+      COMPREPLY=()
+      for (( index=1;index<COMP_CWORD;index++ )); do
+        [[ ${COMP_WORDS[index]} == --socket ]] && (( index+1 < COMP_CWORD )) && socket=${COMP_WORDS[index+1]}
+        [[ ${COMP_WORDS[index]} == -- ]] && separator=1
+      done
+      if (( COMP_CWORD == 1 )); then
+        kind=commands; [[ $current == -* ]] && kind=top-options
+      elif [[ $command == completions ]]; then kind=shells
+      elif (( separator )); then
+        if [[ $command == send-keys ]]; then kind=keys; elif [[ $command == -- ]]; then kind=directories;else return;fi
+      else
+        case $previous in
+          --pane) kind=panes ;; --tab) kind=tabs ;; --session) kind=sessions ;;
+          --direction) kind=directions ;; --axis) kind=axes ;;
+          --width-percent|--height-percent) kind=percentages ;; --socket) kind=files ;;
+          --name) [[ $command == restore-layout ]] && kind=layouts || return ;;
+        esac
+        [[ $command == -* || $command == */* ]] && kind=directories
+      fi
+      if [[ $kind == files || $kind == directories || $kind == commands ]]; then
+        while IFS= read -r value; do COMPREPLY+=("$value");done < <(compgen -d -- "$current")
+        [[ $kind == files ]] && while IFS= read -r value;do COMPREPLY+=("$value");done < <(compgen -f -- "$current")
+        [[ $kind != commands ]] && return
+      fi
+      while IFS=$'\t' read -r value description; do
+        [[ $value == "$current"* ]] || continue
+        used=0
+        if [[ $kind == options ]];then for word in "${COMP_WORDS[@]}";do [[ $word == "$value" ]] && used=1;done;fi
+        (( used )) || COMPREPLY+=("$value")
+      done < <("$cli" __complete "$kind" "$command" "$socket" 2>/dev/null)
+    }
+    complete -o filenames -F _moth_complete moth "${MOTH_CLI:-moth}"
+    """#
 }

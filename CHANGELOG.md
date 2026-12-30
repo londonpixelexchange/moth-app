@@ -1,5 +1,36 @@
 # Changelog
 
+## 0.41.0
+
+### Security
+
+- Moth blocks screen checksum requests in every session.
+- Turn on Limit terminal fingerprinting in a profile to hide pixel dimensions and report standard colours.
+
+### Added
+
+- Open executable .command files from Finder after confirming each script. The window stays open when the script finishes.
+- Press Tab in zsh or Bash to complete moth commands, options and targets.
+- Use ⌘[ for the previous pane and ⇧⌘[ for the previous tab. Existing shortcuts take priority.
+- View terminal query counts in the Protocol Inspector.
+
+### Improved
+
+- Search follows new output and stays responsive through long wrapped lines.
+- Clearing scrollback releases discarded rows and images.
+
+### Fixed
+
+- Search highlights now follow wide characters and wrapped text more accurately.
+- Hyperlinks stay with their text as lines scroll, wrap or change. Oversized links no longer inherit earlier targets.
+- Shifted bracket shortcuts now switch tabs correctly.
+- Development builds can no longer replace the installed moth command.
+
+### Development
+
+- Bound custom OSC payloads across input fragments and isolate scrollback lifetime tests.
+- The shared iOS view exposes visible text to accessibility, releases idle views and cancels pending input and timers when interrupted.
+
 ## 0.40.0
 
 ### Security

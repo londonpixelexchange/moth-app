@@ -211,6 +211,7 @@ speed = 1.0
 # Disabled ignores size requests and returns existing lines to normal.
 # sessionRecovery keeps new PTYs in a local helper for reconnection after an app crash. Up to 64 MB of output per pane stays in helper memory.
 # inheritWorkingDirectory uses the local shell cwd for new tabs and splits; new windows use workingDirectory.
+# limitFingerprinting standardises colour replies and withholds pixel dimensions.
 # Launch environment and directory apply to new sessions. Empty paths use defaults or disable logging.
 # logDirectory writes raw terminal output; clipboard writes are disabled by default.
 [advanced]
@@ -219,6 +220,7 @@ allowRemoteClipboard = false
 copyOnSelect = false
 gpuAcceleration = true
 inheritWorkingDirectory = true
+limitFingerprinting = false
 logDirectory = ''
 loginShell = true
 sessionRecovery = true
@@ -236,6 +238,8 @@ nextPane = 'cmd+]'
 nextTab = 'cmd+shift+]'
 openLayouts = 'cmd+shift+r'
 openManualPage = 'cmd+ctrl+m'
+previousPane = 'cmd+['
+previousTab = 'cmd+shift+['
 reloadConfig = 'cmd+alt+r'
 resetTerminal = 'cmd+r'
 selectTab1 = 'cmd+1'

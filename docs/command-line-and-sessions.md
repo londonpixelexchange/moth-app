@@ -36,6 +36,25 @@ New shells started by Moth also receive these environment variables:
 
 Shells created by an older version may lack these variables. Open a new pane or tab to receive them. A terminal outside Moth normally has no `MOTH_PANE_ID`, so specify a target ID there.
 
+## Complete commands with Tab
+
+Moth 0.41.0 loads completions in new interactive zsh and Bash sessions
+when shell integration is enabled. It leaves shell startup files unchanged.
+Type `moth sp` and press Tab to complete `split-pane`. After `--pane`,
+`--tab`, `--session` or `restore-layout --name`, press Tab to list targets
+from a running Moth instance. Completion never launches Moth.
+
+To enable completions in another shell, install the command first, then
+run the matching line in that shell.
+
+```sh
+# zsh
+source <(moth completions zsh)
+
+# Bash
+source <(moth completions bash)
+```
+
 ## Run a `.command` file from Finder
 
 Choose **Open With → Moth** in Finder. Check the full path and choose **Run Selected** only if you trust the script. Moth asks separately for each file.
