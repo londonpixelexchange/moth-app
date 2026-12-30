@@ -828,7 +828,7 @@ final class Pane: NSView, LocalProcessTerminalViewDelegate {
                 do {
                     let connection: SessionConnection
                     if let recovering { connection = try SessionRecovery.connect(recovering) }
-                    else { let size = terminal.getWindowSize(); connection = try SessionRecovery.launch(shell:executable,args:arguments,environment:env,directory:cwd,rows:Int(size.ws_row),cols:Int(size.ws_col),id:id.uuidString) }
+                    else { let size = terminal.getWindowSize(); connection = try SessionRecovery.launch(shell:executable,args:arguments,environment:env,directory:cwd,rows:Int(size.ws_row),cols:Int(size.ws_col),pixelWidth:size.ws_xpixel,pixelHeight:size.ws_ypixel,id:id.uuidString) }
                     terminal.beginSession(connection,restoring:recovering != nil)
                 } catch {
                     if let recovering { SessionRecovery.removeRecord(recovering) }

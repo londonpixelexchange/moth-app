@@ -58,6 +58,45 @@ struct DCSFragmentationTests {
         }
     }
 
+    @Test func reportsDirectAndIndexedColours() {
+        let (terminal, delegate) = TerminalTestHarness.makeTerminal()
+        for sgr in ["0;48;2;1;2;3", "0;38;2;255;0;42;48;2;12;34;56", "0;91;48;5;16", "0"] {
+            terminal.feed(text: "\u{1b}[\(sgr)m\u{1b}P$qm\u{1b}\\")
+            #expect(delegate.sentData.last == Array("\u{1b}P1$r\(sgr)m\u{1b}\\".utf8))
+        }
+    }
+
+    @Test func longMixedSGRPreservesTrailingRGBAndStyles() {
+        let (terminal, delegate) = TerminalTestHarness.makeTerminal()
+        let styles = "0;1;2;3;4:2;5;7;8;9;38;5;255"
+        let input = "\u{1b}[\(styles);58:5:3;48;2;1;2;3mX\u{1b}P$qm\u{1b}\\"
+        for byte in input.utf8 { terminal.feed(buffer:[byte][...]) }
+        #expect(terminal.getCharData(col:0,row:0)?.attribute.bg == .trueColor(red:1,green:2,blue:3))
+        #expect(delegate.sentData == [Array("\u{1b}P1$r\(styles);48;2;1;2;3;58;5;3m\u{1b}\\".utf8)])
+    }
+
+    @Test func fragmentedColourCapabilities() {
+        let (terminal, delegate) = TerminalTestHarness.makeTerminal()
+        for byte in "\u{1b}P+q524742;5463;436F;7878\u{1b}\\".utf8 {
+            terminal.feed(buffer: [byte][...])
+        }
+        let replies = ["1+r524742=382f382f38", "1+r5463", "1+r436F=323536", "0+r7878"]
+        #expect(delegate.sentData == replies.map { Array("\u{1b}P\($0)\u{1b}\\".utf8) })
+        for invalid in ["524742\r", "546", String(repeating: "41", count: 513), "524742\u{18}"] {
+            terminal.feed(text: "\u{1b}P+q\(invalid)\u{1b}\\")
+        }
+        #expect(delegate.sentData.count == replies.count)
+    }
+
+    @Test func eightBitControlRepliesRequireExplicitSelection() {
+        let (terminal, delegate) = TerminalTestHarness.makeTerminal()
+        let query = "\u{1b}P$qm\u{1b}\\"
+        terminal.feed(text: "\(query)\u{1b} G\(query)\u{1b} F\(query)")
+        let seven = Array("\u{1b}P1$r0m\u{1b}\\".utf8)
+        let eight: [UInt8] = [0x90] + Array("1$r0m".utf8) + [0x9c]
+        #expect(delegate.sentData == [seven, eight, seven])
+    }
+
     @Test func fragmentedDECRQSSSendsExactlyOneCompleteResponse() {
         let expected = Array("\u{1b}P1$r1;24r\u{1b}\\".utf8)
         for terminator in [[UInt8]("\u{1b}\\".utf8), [0x9c]] {

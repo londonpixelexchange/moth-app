@@ -16,6 +16,16 @@ import Foundation
  * `setWinSize` and `availableBytes`
  */
 public class PseudoTerminalHelpers {
+    static func enableUTF8Erase(_ fd: Int32) {
+        #if os(macOS)
+        var settings = termios()
+        if tcgetattr(fd, &settings) == 0 {
+            settings.c_iflag |= tcflag_t(IUTF8)
+            _ = tcsetattr(fd, TCSANOW, &settings)
+        }
+        #endif
+    }
+
     
     /* Taken from Swift's StdLib: https://github.com/apple/swift/blob/master/stdlib/private/SwiftPrivate/SwiftPrivate.swift */
     static func scan<
@@ -81,6 +91,7 @@ public class PseudoTerminalHelpers {
                                 let pid = forkpty(&master,nil,nil,&desiredWindowSize)
                                 if pid < 0 { return nil }
                                 if pid == 0 {
+                                    enableUTF8Erase(STDIN_FILENO)
                                     if let directory { _ = chdir(directory) }
                                     _ = execve(executable,argv,envp)
                                     _exit(127)

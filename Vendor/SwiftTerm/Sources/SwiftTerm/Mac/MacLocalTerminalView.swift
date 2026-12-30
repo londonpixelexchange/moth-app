@@ -95,7 +95,7 @@ open class LocalProcessTerminalView: TerminalView, TerminalViewDelegate, LocalPr
      * This method is invoked to notify the client of the new columsn and rows that have been set by the UI
      */
     public func sizeChanged(source: TerminalView, newCols: Int, newRows: Int) {
-        guard process.running else {
+        guard process?.running == true else {
             return
         }
         process.resize(rows:newRows,cols:newCols)
@@ -188,8 +188,10 @@ open class LocalProcessTerminalView: TerminalView, TerminalViewDelegate, LocalPr
      */
     open func getWindowSize () -> winsize
     {
-        let f: CGRect = self.frame
-        return winsize(ws_row: UInt16(terminal.rows), ws_col: UInt16(terminal.cols), ws_xpixel: UInt16 (f.width), ws_ypixel: UInt16 (f.height))
+        let cell = cellSizeInPixels(source:terminal)
+        return winsize(ws_row: UInt16(clamping:terminal.rows), ws_col: UInt16(clamping:terminal.cols),
+                       ws_xpixel: UInt16(clamping:terminal.cols * (cell?.width ?? 0)),
+                       ws_ypixel: UInt16(clamping:terminal.rows * (cell?.height ?? 0)))
     }
 }
 

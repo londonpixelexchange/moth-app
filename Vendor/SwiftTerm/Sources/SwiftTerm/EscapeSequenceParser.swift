@@ -647,6 +647,8 @@ public class EscapeSequenceParser {
         // Match on collect + code
         if collect == [0x24] && code == 0x71 {  // "$q"
             return Terminal.DECRQSS(terminal: terminal)
+        } else if collect == [0x2b] && code == 0x71 {  // "+q"
+            return Terminal.XTGETTCAP(terminal: terminal)
         } else if collect.isEmpty && code == 0x71 {  // "q"
             return SixelDcsHandler(terminal: terminal)
         }
