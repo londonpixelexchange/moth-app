@@ -1241,6 +1241,7 @@
 "Turn on Limit terminal fingerprinting in a profile to hide pixel dimensions and report standard colours." = "Piksel boyutlarını gizlemek ve standart renkler bildirmek için bir profilde Terminal parmak izini sınırla seçeneğini açın.";
 "Open executable .command files from Finder after confirming each script. The window stays open when the script finishes." = "Çalıştırılabilir .command dosyalarını her betiği onayladıktan sonra Finder'dan açın. Betik bittiğinde pencere açık kalır.";
 "Press Tab in zsh or Bash to complete moth commands, options and targets." = "moth komutlarını, seçeneklerini ve hedeflerini tamamlamak için zsh veya Bash'te Tab tuşuna basın.";
+"Press ⌥⌘H to hide other apps. Sorry, Scott." = "Diğer uygulamaları gizlemek için ⌥⌘H tuşlarına basın. Özür dilerim, Scott.";
 "Use ⌘[ for the previous pane and ⇧⌘[ for the previous tab. Existing shortcuts take priority." = "Önceki bölme için ⌘[, önceki sekme için ⇧⌘[ kullanın. Mevcut kısayollar önceliklidir.";
 "View terminal query counts in the Protocol Inspector." = "Terminal sorgu sayılarını Protokol Denetçisi'nde görüntüleyin.";
 "Search follows new output and stays responsive through long wrapped lines." = "Arama yeni çıktıyı takip eder ve alt satıra kaydırılmış uzun satırlarda bile hızlı yanıt vermeye devam eder.";

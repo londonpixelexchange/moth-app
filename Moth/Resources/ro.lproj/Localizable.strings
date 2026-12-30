@@ -1241,6 +1241,7 @@
 "Turn on Limit terminal fingerprinting in a profile to hide pixel dimensions and report standard colours." = "Activează Limitează amprentarea terminalului într-un profil pentru a ascunde dimensiunile în pixeli și a raporta culori standard.";
 "Open executable .command files from Finder after confirming each script. The window stays open when the script finishes." = "Deschide fișierele executabile .command din Finder după confirmarea fiecărui script. Fereastra rămâne deschisă după terminarea scriptului.";
 "Press Tab in zsh or Bash to complete moth commands, options and targets." = "Apasă Tab în zsh sau Bash pentru a completa comenzile, opțiunile și țintele moth.";
+"Press ⌥⌘H to hide other apps. Sorry, Scott." = "Apăsați ⌥⌘H pentru a ascunde celelalte aplicații. Scuze, Scott.";
 "Use ⌘[ for the previous pane and ⇧⌘[ for the previous tab. Existing shortcuts take priority." = "Folosește ⌘[ pentru panoul anterior și ⇧⌘[ pentru fila anterioară. Scurtăturile existente au prioritate.";
 "View terminal query counts in the Protocol Inspector." = "Vezi numărul de interogări ale terminalului în Inspectorul de protocol.";
 "Search follows new output and stays responsive through long wrapped lines." = "Căutarea urmărește ieșirea nouă și rămâne receptivă chiar și pe rânduri lungi cu încadrare.";

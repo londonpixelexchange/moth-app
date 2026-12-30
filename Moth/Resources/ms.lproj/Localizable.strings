@@ -1241,6 +1241,7 @@
 "Turn on Limit terminal fingerprinting in a profile to hide pixel dimensions and report standard colours." = "Hidupkan Hadkan cap jari terminal dalam profil untuk menyembunyikan dimensi piksel dan melaporkan warna standard.";
 "Open executable .command files from Finder after confirming each script. The window stays open when the script finishes." = "Buka fail .command boleh laksana daripada Finder selepas mengesahkan setiap skrip. Tetingkap kekal terbuka apabila skrip selesai.";
 "Press Tab in zsh or Bash to complete moth commands, options and targets." = "Tekan Tab dalam zsh atau Bash untuk melengkapkan perintah, pilihan dan sasaran moth.";
+"Press ⌥⌘H to hide other apps. Sorry, Scott." = "Tekan ⌥⌘H untuk menyembunyikan app lain. Maaf, Scott.";
 "Use ⌘[ for the previous pane and ⇧⌘[ for the previous tab. Existing shortcuts take priority." = "Gunakan ⌘[ untuk anak tetingkap sebelumnya dan ⇧⌘[ untuk tab sebelumnya. Pintasan sedia ada diutamakan.";
 "View terminal query counts in the Protocol Inspector." = "Lihat kiraan pertanyaan terminal dalam Pemeriksa Protokol.";
 "Search follows new output and stays responsive through long wrapped lines." = "Carian mengikuti output baharu dan kekal responsif pada baris panjang yang dibalut.";

@@ -1241,6 +1241,7 @@
 "Turn on Limit terminal fingerprinting in a profile to hide pixel dimensions and report standard colours." = "Zapnite v profile možnosť Obmedziť odtlačok terminálu, aby sa skryli rozmery v pixeloch a hlásili sa štandardné farby.";
 "Open executable .command files from Finder after confirming each script. The window stays open when the script finishes." = "Otvárajte spustiteľné súbory .command z Findera po potvrdení každého skriptu. Okno zostane otvorené aj po dokončení skriptu.";
 "Press Tab in zsh or Bash to complete moth commands, options and targets." = "Stlačením klávesu Tab v zsh alebo Bash doplníte príkazy, voľby a ciele moth.";
+"Press ⌥⌘H to hide other apps. Sorry, Scott." = "Stlačením ⌥⌘H skryjete ostatné aplikácie. Prepáč, Scott.";
 "Use ⌘[ for the previous pane and ⇧⌘[ for the previous tab. Existing shortcuts take priority." = "Použite ⌘[ na prechod na predchádzajúci panel a ⇧⌘[ na predchádzajúcu kartu. Existujúce skratky majú prednosť.";
 "View terminal query counts in the Protocol Inspector." = "Zobrazte počty dopytov terminálu v Inšpektore protokolu.";
 "Search follows new output and stays responsive through long wrapped lines." = "Vyhľadávanie sleduje nový výstup a zostáva pohotové aj pri dlhých zalomených riadkoch.";

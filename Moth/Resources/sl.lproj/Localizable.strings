@@ -1241,6 +1241,7 @@
 "Turn on Limit terminal fingerprinting in a profile to hide pixel dimensions and report standard colours." = "V profilu vklopite možnost Omeji prstni odtis terminala, da skrijete dimenzije v slikovnih pikah in sporočate standardne barve.";
 "Open executable .command files from Finder after confirming each script. The window stays open when the script finishes." = "Izvedljive datoteke .command odprite iz Finderja, potem ko potrdite vsak skript. Okno ostane odprto, ko se skript konča.";
 "Press Tab in zsh or Bash to complete moth commands, options and targets." = "Pritisnite Tab v zsh ali Bash, da dokončate ukaze, možnosti in cilje moth.";
+"Press ⌥⌘H to hide other apps. Sorry, Scott." = "Pritisnite ⌥⌘H, da skrijete druge aplikacije. Oprosti, Scott.";
 "Use ⌘[ for the previous pane and ⇧⌘[ for the previous tab. Existing shortcuts take priority." = "Uporabite ⌘[ za prejšnje podokno in ⇧⌘[ za prejšnji zavihek. Obstoječe bližnjice imajo prednost.";
 "View terminal query counts in the Protocol Inspector." = "Število poizvedb terminala si oglejte v Pregledovalniku protokola.";
 "Search follows new output and stays responsive through long wrapped lines." = "Iskanje sledi novemu izpisu in ostane odzivno tudi pri dolgih prelomljenih vrsticah.";

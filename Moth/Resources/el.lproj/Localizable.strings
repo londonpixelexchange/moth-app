@@ -1241,6 +1241,7 @@
 "Turn on Limit terminal fingerprinting in a profile to hide pixel dimensions and report standard colours." = "Ενεργοποιήστε την επιλογή «Περιορισμός αποτυπώματος τερματικού» σε ένα προφίλ για να αποκρύψετε τις διαστάσεις σε pixel και να αναφέρονται τυπικά χρώματα.";
 "Open executable .command files from Finder after confirming each script. The window stays open when the script finishes." = "Ανοίξτε εκτελέσιμα αρχεία .command από το Finder αφού επιβεβαιώσετε κάθε σενάριο. Το παράθυρο παραμένει ανοιχτό όταν ολοκληρωθεί το σενάριο.";
 "Press Tab in zsh or Bash to complete moth commands, options and targets." = "Πατήστε Tab στο zsh ή στο Bash για αυτόματη συμπλήρωση εντολών, επιλογών και στόχων του moth.";
+"Press ⌥⌘H to hide other apps. Sorry, Scott." = "Πατήστε ⌥⌘H για απόκρυψη των άλλων εφαρμογών. Συγγνώμη, Scott.";
 "Use ⌘[ for the previous pane and ⇧⌘[ for the previous tab. Existing shortcuts take priority." = "Χρησιμοποιήστε το ⌘[ για το προηγούμενο τμήμα και το ⇧⌘[ για την προηγούμενη καρτέλα. Οι υπάρχουσες συντομεύσεις έχουν προτεραιότητα.";
 "View terminal query counts in the Protocol Inspector." = "Δείτε τον αριθμό ερωτημάτων τερματικού στον Επιθεωρητή πρωτοκόλλου.";
 "Search follows new output and stays responsive through long wrapped lines." = "Η αναζήτηση ακολουθεί τη νέα έξοδο και παραμένει άμεση ακόμη και σε μεγάλες αναδιπλωμένες γραμμές.";

@@ -1241,6 +1241,7 @@
 "Turn on Limit terminal fingerprinting in a profile to hide pixel dimensions and report standard colours." = "Activa Limitar la identificación de la terminal en un perfil para ocultar las dimensiones en píxeles e informar colores estándar.";
 "Open executable .command files from Finder after confirming each script. The window stays open when the script finishes." = "Abre archivos .command ejecutables desde Finder después de confirmar cada script. La ventana permanece abierta cuando termina el script.";
 "Press Tab in zsh or Bash to complete moth commands, options and targets." = "Presiona Tab en zsh o Bash para completar comandos, opciones y destinos de moth.";
+"Press ⌥⌘H to hide other apps. Sorry, Scott." = "Presiona ⌥⌘H para ocultar las demás apps. Perdón, Scott.";
 "Use ⌘[ for the previous pane and ⇧⌘[ for the previous tab. Existing shortcuts take priority." = "Usa ⌘[ para el panel anterior y ⇧⌘[ para la pestaña anterior. Los atajos existentes tienen prioridad.";
 "View terminal query counts in the Protocol Inspector." = "Ve la cantidad de consultas de la terminal en el Inspector de protocolos.";
 "Search follows new output and stays responsive through long wrapped lines." = "La búsqueda sigue la salida nueva y responde con fluidez incluso con líneas largas ajustadas.";
