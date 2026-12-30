@@ -1,4 +1,7 @@
 import Testing
+#if os(macOS)
+import AppKit
+#endif
 @testable import SwiftTerm
 
 final class TerminalPrivacyTests: TerminalDelegate {
@@ -6,6 +9,35 @@ final class TerminalPrivacyTests: TerminalDelegate {
     private var replies = [UInt8]()
     func isProcessTrusted(source: Terminal) -> Bool { trusted }
     func send(source: Terminal, data: ArraySlice<UInt8>) { replies.append(contentsOf: data) }
+
+    #if os(macOS)
+    @MainActor @Test func ptyUsesReportedCellPixels() {
+        let view = LocalProcessTerminalView(frame:NSRect(x:0,y:0,width:1098,height:659))
+        let terminal = view.getTerminal()
+        let size = view.getWindowSize()
+        let cell = view.cellSizeInPixels(source:terminal)!
+        #expect(Int(size.ws_xpixel) == terminal.cols * cell.width)
+        #expect(Int(size.ws_ypixel) == terminal.rows * cell.height)
+        #expect(view.windowCommand(source:terminal,command:.reportTextAreaPixelDimension) == nil)
+    }
+
+    @Test func freshPtyEnablesUTF8Erase() throws {
+        var size = winsize(ws_row:24,ws_col:80,ws_xpixel:1360,ws_ypixel:960)
+        let child = try #require(PseudoTerminalHelpers.fork(andExec:"/bin/cat",args:["cat"],env:[],desiredWindowSize:&size))
+        defer {
+            close(child.masterFd)
+            kill(child.pid,SIGKILL)
+            var status: Int32 = 0
+            waitpid(child.pid,&status,0)
+        }
+        var settings = termios()
+        for _ in 0..<100 {
+            if tcgetattr(child.masterFd,&settings) == 0 && settings.c_iflag & tcflag_t(IUTF8) != 0 { break }
+            usleep(10000)
+        }
+        #expect(settings.c_iflag & tcflag_t(IUTF8) != 0)
+    }
+    #endif
 
     @Test func checksumsNeverReadScreen() {
         for trust in [false, true] {

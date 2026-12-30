@@ -350,7 +350,9 @@ extension TerminalView {
         resetCaches()
         self.cellDimension = computeFontDimensions ()
         // A font change resizes the grid without resetting application modes.
-        _ = processSizeChange(newSize:frame.size)
+        if !processSizeChange(newSize:frame.size) {
+            terminalDelegate?.sizeChanged(source:self,newCols:terminal.cols,newRows:terminal.rows)
+        }
         updateCaretView()
     }
     

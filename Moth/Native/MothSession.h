@@ -6,7 +6,7 @@
 #define MOTH_SESSION_H
 #include <stdint.h>
 // Framed, local-only PTY transport. No shell command strings cross this boundary.
-int moth_session_broker(const char *socket_path, int rows, int cols, const char *shell, char *const argv[]);
+int moth_session_broker(const char *socket_path, int rows, int cols, uint16_t width, uint16_t height, const char *shell, char *const argv[]);
 int moth_session_connect(const char *socket_path);
 int moth_session_end(const char *socket_path);
 int moth_session_send(int fd, uint8_t type, const void *bytes, uint32_t count);

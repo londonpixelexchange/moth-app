@@ -116,7 +116,6 @@ public struct Attribute: Equatable, Hashable {
         Attribute (fg: fg, bg: bg, style: .none, underlineColor: underlineColor)
     }
     
-    // Temporary, longer term in Attribute we will add a proper encoding
     func toSgr () -> String
     {
         var result = "0"
@@ -124,6 +123,8 @@ public struct Attribute: Equatable, Hashable {
         if style.contains(.bold) {
             result += ";1"
         }
+        if style.contains(.dim) { result += ";2" }
+        if style.contains(.italic) { result += ";3" }
         if style.contains (.underline) {
             result += ";4:\(underlineStyle.rawValue)"
         }
@@ -137,34 +138,23 @@ public struct Attribute: Equatable, Hashable {
             result += ";8"
         }
         
-        print ("Attribute.toSgr() BROKEN - THIS ONLY HANDLES 8 bits")
-        switch fg {
-        case .ansi256(let c):
-            if c > 16 {
-                result += ";38;5;\(c)"
-            } else {
-                result += ";\(c >= 8 ? 9 : 3)\(c >= 8 ? c - 8 : c);"
+        if style.contains(.crossedOut) { result += ";9" }
+
+        func colorParameters(_ color: Color, base: Int) -> String {
+            switch color {
+            case .ansi256(let index):
+                if base != 50 && index < 8 { return ";\(base + Int(index))" }
+                if base != 50 && index < 16 { return ";\(base + 60 + Int(index) - 8)" }
+                return ";\(base + 8);5;\(index)"
+            case .trueColor(let r, let g, let b):
+                return ";\(base + 8);2;\(r);\(g);\(b)"
+            default:
+                return ""
             }
-        case .trueColor(let r, let g, let b):
-            print ("Here  is where truecolor needs to be handled \(r), \(g), \(b)")
-            break
-        default:
-            break
         }
-        
-        switch bg {
-        case .ansi256(let c):
-            if c > 16 {
-                result += ";48;5;\(c)"
-            } else {
-                result += ";\(c >= 8 ? 10 : 4)\(c >= 8 ? c - 8 : c);"
-            }
-        case .trueColor(let r, let g, let b):
-            print ("Here  is where truecolor needs to be handled \(r), \(g), \(b)")
-            break
-        default:
-            break
-        }
+        result += colorParameters(fg, base: 30)
+        result += colorParameters(bg, base: 40)
+        if let underlineColor { result += colorParameters(underlineColor, base: 50) }
         result += "m"
         return result
     }
