@@ -479,6 +479,7 @@
 "Help" = "Súgó";
 "Hexadecimal bytes before character decoding." = "Bájtok hexadecimális formában a karakterek dekódolása előtt.";
 "Hide Moth" = "A Moth elrejtése";
+"Hide Others" = "Többi elrejtése";
 "Hiding the border keeps its saved colours, gradient and width." = "A szegély elrejtésekor megmaradnak a mentett színek, a színátmenet és a szélesség.";
 "Historical ligatures" = "Történeti ligatúrák";
 "History   •   Recording continues" = "Előzmények   •   A rögzítés folytatódik";

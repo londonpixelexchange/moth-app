@@ -479,6 +479,7 @@
 "Help" = "輔助說明";
 "Hexadecimal bytes before character decoding." = "字元解碼前的十六進位位元組。";
 "Hide Moth" = "隱藏 Moth";
+"Hide Others" = "隱藏其他";
 "Hiding the border keeps its saved colours, gradient and width." = "隱藏邊框會保留已儲存的顏色、漸層和寬度。";
 "Historical ligatures" = "歷史連字";
 "History   •   Recording continues" = "歷史記錄   •   仍在錄製";

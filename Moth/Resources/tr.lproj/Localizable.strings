@@ -479,6 +479,7 @@
 "Help" = "Yardım";
 "Hexadecimal bytes before character decoding." = "Karakter kodları çözülmeden önceki baytlar, onaltılık biçimde.";
 "Hide Moth" = "Moth’u Gizle";
+"Hide Others" = "Diğerlerini Gizle";
 "Hiding the border keeps its saved colours, gradient and width." = "Kenarlığı gizlediğinizde kaydedilmiş renkleri, gradyanı ve genişliği korunur.";
 "Historical ligatures" = "Tarihî harf bağları";
 "History   •   Recording continues" = "Geçmiş   •   Kayıt sürüyor";

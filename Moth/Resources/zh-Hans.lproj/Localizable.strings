@@ -479,6 +479,7 @@
 "Help" = "帮助";
 "Hexadecimal bytes before character decoding." = "字符解码前的十六进制字节。";
 "Hide Moth" = "隐藏 Moth";
+"Hide Others" = "隐藏其他";
 "Hiding the border keeps its saved colours, gradient and width." = "隐藏边框会保留已保存的颜色、渐变和宽度。";
 "Historical ligatures" = "历史连字";
 "History   •   Recording continues" = "历史记录   •   仍在录制";

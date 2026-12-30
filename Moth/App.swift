@@ -507,6 +507,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         item(app, "Edit Configuration…", #selector(editConfig(_:)))
         item(app, "Reload Configuration", #selector(reloadConfig(_:)), action: "reloadConfig")
         app.addItem(.separator()); item(app, "Hide Moth", #selector(NSApplication.hide(_:)), "h", target: NSApp)
+        item(app, "Hide Others", #selector(NSApplication.hideOtherApplications(_:)), "h", [.command, .option], target: NSApp)
         item(app,"Toggle Drop-down Terminal",#selector(toggleDropDown(_:)))
         item(app,"Quit and Keep Sessions",#selector(quitKeepingSessions(_:)))
         item(app, "Quit Moth", #selector(NSApplication.terminate(_:)), "q", target: NSApp)

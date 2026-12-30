@@ -479,6 +479,7 @@
 "Help" = "Hilfe";
 "Hexadecimal bytes before character decoding." = "Hexadezimale Bytes vor der Zeichendecodierung.";
 "Hide Moth" = "Moth ausblenden";
+"Hide Others" = "Andere ausblenden";
 "Hiding the border keeps its saved colours, gradient and width." = "Beim Ausblenden des Rahmens bleiben Farben, Verlauf und Breite gespeichert.";
 "Historical ligatures" = "Historische Ligaturen";
 "History   •   Recording continues" = "Verlauf   •   Aufnahme läuft weiter";

@@ -2759,6 +2759,15 @@ enum SelfTest {
 
         func all(_ menu: NSMenu) -> [NSMenuItem] { menu.items.flatMap { [$0]+($0.submenu.map(all) ?? []) } }
         let menu = all(NSApp.mainMenu!)
+        let appItems = NSApp.mainMenu?.items.first?.submenu?.items ?? []
+        func hasHideShortcut(_ action: Selector, _ modifiers: NSEvent.ModifierFlags) -> Bool {
+            appItems.contains {
+                $0.action == action && $0.target === NSApp &&
+                $0.keyEquivalent == "h" && $0.keyEquivalentModifierMask == modifiers
+            }
+        }
+        checks["commandOptionHHidesOtherApps"] = hasHideShortcut(#selector(NSApplication.hideOtherApplications(_:)), [.command, .option])
+        checks["commandHHidesMoth"] = hasHideShortcut(#selector(NSApplication.hide(_:)), .command)
         checks["nativeFileMenuHasExportsPrintAndPageSetup"] = [#selector(App.saveScrollback(_:)),#selector(App.saveSelectedText(_:)),#selector(App.printScrollback(_:)),#selector(App.pageSetup(_:))].allSatisfy { action in menu.contains { $0.action == action } }
         checks["secureKeyboardEntryToggleIsInMothMenu"] = NSApp.mainMenu?.items.first?.submenu?.items.contains { $0.action == #selector(App.toggleSecureKeyboardEntry(_:)) } == true
         let full = menu.first { $0.action == #selector(App.toggleNativeFullScreen(_:)) }

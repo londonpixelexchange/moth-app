@@ -479,6 +479,7 @@
 "Help" = "مساعدة";
 "Hexadecimal bytes before character decoding." = "البايتات بالنظام الست عشري قبل فك ترميز الأحرف.";
 "Hide Moth" = "إخفاء Moth";
+"Hide Others" = "إخفاء التطبيقات الأخرى";
 "Hiding the border keeps its saved colours, gradient and width." = "يحافظ إخفاء الحد على ألوانه وتدرجه وعرضه المحفوظة.";
 "Historical ligatures" = "أحرف متصلة تاريخية";
 "History   •   Recording continues" = "السجل   •   التسجيل مستمر";
