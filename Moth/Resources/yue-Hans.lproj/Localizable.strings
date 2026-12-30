@@ -1241,6 +1241,7 @@
 "Turn on Limit terminal fingerprinting in a profile to hide pixel dimensions and report standard colours." = "喺描述文件入面开启“限制终端机指纹识别”，就可以隐藏像素尺寸，同埋报告标准颜色。";
 "Open executable .command files from Finder after confirming each script. The window stays open when the script finishes." = "逐个确认脚本之后，就可以喺 Finder 打开可执行嘅 .command 文件。脚本执行完之后，窗口会保持打开。";
 "Press Tab in zsh or Bash to complete moth commands, options and targets." = "喺 zsh 或者 Bash 撳 Tab，就可以补全 moth 嘅命令、选项同目标。";
+"Press ⌥⌘H to hide other apps. Sorry, Scott." = "撳 ⌥⌘H 就可以隐藏其他应用程式。唔好意思，Scott。";
 "Use ⌘[ for the previous pane and ⇧⌘[ for the previous tab. Existing shortcuts take priority." = "用 ⌘[ 去上一个窗格，用 ⇧⌘[ 去上一个分页。现有嘅快捷键会优先。";
 "View terminal query counts in the Protocol Inspector." = "喺协议检查器睇终端查询次数。";
 "Search follows new output and stays responsive through long wrapped lines." = "搜索会跟住新输出更新，就算遇到自动换行嘅长行，反应都一样灵敏。";

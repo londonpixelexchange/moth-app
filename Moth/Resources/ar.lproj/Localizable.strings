@@ -1241,6 +1241,7 @@
 "Turn on Limit terminal fingerprinting in a profile to hide pixel dimensions and report standard colours." = "فعّل خيار «تقييد بصمة الطرفية» في ملف تعريف لإخفاء أبعاد البكسل والإبلاغ عن ألوان قياسية.";
 "Open executable .command files from Finder after confirming each script. The window stays open when the script finishes." = "افتح ملفات .command القابلة للتنفيذ من Finder بعد تأكيد كل سكربت. تبقى النافذة مفتوحة عند انتهاء السكربت.";
 "Press Tab in zsh or Bash to complete moth commands, options and targets." = "اضغط Tab في zsh أو Bash لإكمال أوامر moth وخياراته وأهدافه.";
+"Press ⌥⌘H to hide other apps. Sorry, Scott." = "اضغط على ⌥⌘H لإخفاء التطبيقات الأخرى. عذرًا يا سكوت.";
 "Use ⌘[ for the previous pane and ⇧⌘[ for the previous tab. Existing shortcuts take priority." = "استخدم ⌘[ للانتقال إلى الجزء السابق و⇧⌘[ للانتقال إلى علامة التبويب السابقة. تكون الأولوية للاختصارات الحالية.";
 "View terminal query counts in the Protocol Inspector." = "اعرض أعداد استعلامات الطرفية في «مفتش البروتوكول».";
 "Search follows new output and stays responsive through long wrapped lines." = "يتابع البحث المخرجات الجديدة ويظل سريع الاستجابة مع الأسطر الطويلة الملتفة.";

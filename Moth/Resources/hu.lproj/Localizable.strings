@@ -1241,6 +1241,7 @@
 "Turn on Limit terminal fingerprinting in a profile to hide pixel dimensions and report standard colours." = "Kapcsolja be a Terminál-ujjlenyomat korlátozása beállítást egy profilban a képpontméretek elrejtéséhez és a szabványos színek jelentéséhez.";
 "Open executable .command files from Finder after confirming each script. The window stays open when the script finishes." = "A végrehajtható .command fájlokat a Finderből nyithatja meg, miután minden szkriptet jóváhagyott. Az ablak nyitva marad, amikor a szkript befejeződik.";
 "Press Tab in zsh or Bash to complete moth commands, options and targets." = "Nyomja meg a Tab billentyűt zsh-ban vagy Bashben a moth parancsainak, kapcsolóinak és céljainak kiegészítéséhez.";
+"Press ⌥⌘H to hide other apps. Sorry, Scott." = "A többi app elrejtéséhez nyomja meg az ⌥⌘H billentyűkombinációt. Bocsánat, Scott.";
 "Use ⌘[ for the previous pane and ⇧⌘[ for the previous tab. Existing shortcuts take priority." = "Az előző panelhez használja a ⌘[, az előző laphoz pedig a ⇧⌘[ billentyűkombinációt. A meglévő billentyűparancsok elsőbbséget élveznek.";
 "View terminal query counts in the Protocol Inspector." = "A terminállekérdezések számát a Protokollvizsgálóban tekintheti meg.";
 "Search follows new output and stays responsive through long wrapped lines." = "A keresés követi az új kimenetet, és hosszú, tördelt sorok esetén is gyorsan reagál.";

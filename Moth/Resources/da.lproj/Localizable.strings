@@ -1241,6 +1241,7 @@
 "Turn on Limit terminal fingerprinting in a profile to hide pixel dimensions and report standard colours." = "Slå Begræns fingeraftryk af terminal til i en profil for at skjule pixeldimensioner og rapportere standardfarver.";
 "Open executable .command files from Finder after confirming each script. The window stays open when the script finishes." = "Åbn eksekverbare .command-filer fra Finder, når du har bekræftet hvert script. Vinduet forbliver åbent, når scriptet er færdigt.";
 "Press Tab in zsh or Bash to complete moth commands, options and targets." = "Tryk på Tab i zsh eller Bash for at fuldføre moth-kommandoer, -indstillinger og -mål.";
+"Press ⌥⌘H to hide other apps. Sorry, Scott." = "Tryk på ⌥⌘H for at skjule andre apps. Undskyld, Scott.";
 "Use ⌘[ for the previous pane and ⇧⌘[ for the previous tab. Existing shortcuts take priority." = "Brug ⌘[ for at gå til forrige rude og ⇧⌘[ for at gå til forrige faneblad. Eksisterende genveje har forrang.";
 "View terminal query counts in the Protocol Inspector." = "Se antallet af terminalforespørgsler i Protokolinspektør.";
 "Search follows new output and stays responsive through long wrapped lines." = "Søgning følger nyt output og reagerer hurtigt, selv ved lange ombrudte linjer.";

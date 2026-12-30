@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.41.1
+
+### Fixed
+
+- Press ⌥⌘H to hide other apps. Sorry, Scott.
+
 ## 0.41.0
 
 ### Security

@@ -1,5 +1,18 @@
 [
   {
+    "version": "0.41.1",
+    "build": 102,
+    "status": "released",
+    "sections": [
+      {
+        "title": "Fixed",
+        "items": [
+          "Press ⌥⌘H to hide other apps. Sorry, Scott."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.41.0",
     "build": 101,
     "status": "released",
