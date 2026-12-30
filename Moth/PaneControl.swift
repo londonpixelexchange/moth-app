@@ -493,12 +493,13 @@ enum MothShellCompletions {
           --direction) kind=directions ;; --axis) kind=axes ;;
           --width-percent|--height-percent) kind=percentages ;; --socket) kind=files ;;
           --name) [[ $command == restore-layout ]] && kind=layouts || return ;;
+          *) [[ $command == -* || $command == */* ]] && kind=directories ;;
         esac
-        [[ $command == -* || $command == */* ]] && kind=directories
       fi
       if [[ $kind == files || $kind == directories || $kind == commands ]]; then
-        while IFS= read -r value; do COMPREPLY+=("$value");done < <(compgen -d -- "$current")
-        [[ $kind == files ]] && while IFS= read -r value;do COMPREPLY+=("$value");done < <(compgen -f -- "$current")
+        local action=directory
+        [[ $kind == files ]] && action=file
+        while IFS= read -r value; do COMPREPLY+=("$value");done < <(compgen -A "$action" -- "$current")
         [[ $kind != commands ]] && return
       fi
       while IFS=$'\t' read -r value description; do

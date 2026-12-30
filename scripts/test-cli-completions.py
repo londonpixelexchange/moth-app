@@ -75,17 +75,25 @@ class CompletionTests(unittest.TestCase):
         before=time.monotonic();self.assertEqual(self.rows('sessions'),[]);self.assertLess(time.monotonic()-before,1.5)
         with self.server({},stall=True):
             before=time.monotonic();self.assertEqual(self.rows('panes'),[]);self.assertLess(time.monotonic()-before,1.5)
-    def test_bash_completes_commands_keys_and_quoted_layout_names(self):
+    def bash_complete(self,words):
         script=self.script('bash')
-        def complete(words):
-            code='source "$1";COMP_WORDS=('+shlex.join(words)+');COMP_CWORD='+str(len(words)-1)+';_moth_complete;printf "%s\\0" "${COMPREPLY[@]}"'
-            result=subprocess.run(['/bin/bash','--noprofile','--norc','-c',code,'bash',str(script)],env=self.env,cwd=self.root,capture_output=True,timeout=3)
-            self.assertEqual(result.returncode,0,result.stderr.decode())
-            return [value.decode() for value in result.stdout.split(b'\0') if value]
-        self.assertEqual(complete(['moth','sp']),['split-pane'])
-        self.assertEqual(complete(['moth','send-keys','--','En']),['Enter'])
+        code='source "$1";COMP_WORDS=('+shlex.join(words)+');COMP_CWORD='+str(len(words)-1)+';_moth_complete;printf "%s\\0" "${COMPREPLY[@]}"'
+        result=subprocess.run(['/bin/bash','--noprofile','--norc','-c',code,'bash',str(script)],env=self.env,cwd=self.root,capture_output=True,timeout=3)
+        self.assertEqual(result.returncode,0,result.stderr.decode())
+        return [value.decode() for value in result.stdout.split(b'\0') if value]
+    def test_bash_socket_paths(self):
+        (self.root/'control directory').mkdir()
+        with self.server({}):
+            for prefix in (['moth'],['moth','list-panes']):
+                with self.subTest(prefix=prefix):
+                    matches=self.bash_complete(prefix+['--socket','control'])
+                    self.assertCountEqual(matches,['control.sock','control directory'])
+            self.assertEqual(self.bash_complete(['moth','--socket','control.sock','control']),['control directory'])
+    def test_bash_completes_commands_keys_and_quoted_layout_names(self):
+        self.assertEqual(self.bash_complete(['moth','sp']),['split-pane'])
+        self.assertEqual(self.bash_complete(['moth','send-keys','--','En']),['Enter'])
         with self.server({'layouts':[{'name':'Work Project'},{'name':'Quoted "Project"'}]}):
-            self.assertEqual(complete(['moth','restore-layout','--name','Work']),['Work Project'])
+            self.assertEqual(self.bash_complete(['moth','restore-layout','--name','Work']),['Work Project'])
     def test_actual_zsh_tab_completion(self):
         script=self.script('zsh');master,slave=pty.openpty()
         process=subprocess.Popen(['/bin/zsh','-d','-f','-i'],stdin=slave,stdout=slave,stderr=slave,env=self.env,cwd=self.root,close_fds=True);os.close(slave)
