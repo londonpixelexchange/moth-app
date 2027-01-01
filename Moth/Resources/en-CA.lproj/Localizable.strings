@@ -1250,3 +1250,4 @@
 "Hyperlinks stay with their text as lines scroll, wrap or change. Oversized links no longer inherit earlier targets." = "Hyperlinks stay with their text as lines scroll, wrap or change. Oversized links no longer inherit earlier targets.";
 "Shifted bracket shortcuts now switch tabs correctly." = "Shifted bracket shortcuts now switch tabs correctly.";
 "Development builds can no longer replace the installed moth command." = "Development builds can no longer replace the installed moth command.";
+"Paste dropped text and text clippings" = "Paste dropped text and text clippings";

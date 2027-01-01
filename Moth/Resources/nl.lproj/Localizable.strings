@@ -1250,3 +1250,4 @@
 "Hyperlinks stay with their text as lines scroll, wrap or change. Oversized links no longer inherit earlier targets." = "Hyperlinks blijven bij hun tekst wanneer regels scrollen, teruglopen of veranderen. Te grote links nemen niet langer eerdere doelen over.";
 "Shifted bracket shortcuts now switch tabs correctly." = "Sneltoetsen met Shift en vierkante haakjes schakelen nu correct tussen tabbladen.";
 "Development builds can no longer replace the installed moth command." = "Ontwikkelbuilds kunnen het geïnstalleerde moth-commando niet langer vervangen.";
+"Paste dropped text and text clippings" = "Neergezette tekst en tekstknipsels plakken";

@@ -435,7 +435,7 @@ class ShellView: LocalProcessTerminalView {
         getTerminal().allowsApplicationColumnModeChanges = false
         fontVariantResolver = FontTypography.styledFont
         wantsLayer = true
-        registerForDraggedTypes([.fileURL,.mothTab,.mothPane])
+        registerForDraggedTypes(ShellView.defaultDropTypes)
     }
     required init?(coder: NSCoder) {
         super.init(coder: coder)
@@ -448,8 +448,9 @@ class ShellView: LocalProcessTerminalView {
         getTerminal().allowsApplicationColumnModeChanges = false
         fontVariantResolver = FontTypography.styledFont
         wantsLayer = true
-        registerForDraggedTypes([.fileURL,.mothTab,.mothPane])
+        registerForDraggedTypes(ShellView.defaultDropTypes)
     }
+    static let defaultDropTypes: [NSPasteboard.PasteboardType] = [.fileURL, .string, .mothTab, .mothPane]
     static func fileURLs(from pasteboard: NSPasteboard) -> [URL] {
         let objects = pasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [NSURL] ?? []
         return objects.map { $0 as URL }.filter(\.isFileURL)
@@ -469,16 +470,20 @@ class ShellView: LocalProcessTerminalView {
         }
         return "'" + path.replacingOccurrences(of: "'", with: "'\\''") + "'"
     }
-    static func fileDropText(from pasteboard: NSPasteboard) -> String? {
-        let urls = fileURLs(from: pasteboard)
+    func dropText(from pasteboard: NSPasteboard) -> String? {
+        // Finder can offer both a file URL and its display name as text.
+        guard pasteboard.availableType(from: [.fileURL]) != nil else {
+            return advanced.pasteDroppedText ? pasteboard.string(forType: .string) : nil
+        }
+        let urls = Self.fileURLs(from: pasteboard)
         guard !urls.isEmpty else { return nil }
         var text = ""
         for url in urls {
-            if url.pathExtension.lowercased() == "textclipping" {
-                guard let contents = textClippingContents(at: url) else { return nil }
+            if advanced.pasteDroppedText, url.pathExtension.lowercased() == "textclipping" {
+                guard let contents = Self.textClippingContents(at: url) else { return nil }
                 text += contents
             } else {
-                text += quotePath(url.path) + " "
+                text += Self.quotePath(url.path) + " "
             }
         }
         return text
@@ -502,8 +507,8 @@ class ShellView: LocalProcessTerminalView {
         return (try? NSAttributedString(data: rtf, options: [.documentType: NSAttributedString.DocumentType.rtf], documentAttributes: nil))?.string
     }
     @discardableResult
-    func insertFileDrop(from pasteboard: NSPasteboard) -> Bool {
-        guard !readOnly,let text = Self.fileDropText(from:pasteboard) else { return false }
+    func insertDrop(from pasteboard: NSPasteboard) -> Bool {
+        guard !readOnly,let text = dropText(from:pasteboard) else { return false }
         userInputDepth += 1; forwardingInput = true
         defer { userInputDepth -= 1; forwardingInput = false }
         window?.makeKeyAndOrderFront(nil)
@@ -520,7 +525,9 @@ class ShellView: LocalProcessTerminalView {
         if protocols.acceptsDrops {
             return protocols.hover(sender.draggingPasteboard,at:sender.draggingLocation,copy:sender.draggingSourceOperationMask.contains(.copy))
         }
-        return sender.draggingSourceOperationMask.contains(.copy) && Self.fileDropText(from: sender.draggingPasteboard) != nil ? .copy : []
+        guard !readOnly, sender.draggingSourceOperationMask.contains(.copy) else { return [] }
+        let types: [NSPasteboard.PasteboardType] = advanced.pasteDroppedText ? [.fileURL, .string] : [.fileURL]
+        return sender.draggingPasteboard.availableType(from: types) != nil ? .copy : []
     }
     override func draggingUpdated(_ sender: NSDraggingInfo) -> NSDragOperation { draggingEntered(sender) }
     override func prepareForDragOperation(_ sender: NSDraggingInfo) -> Bool { !draggingEntered(sender).isEmpty }
@@ -531,7 +538,7 @@ class ShellView: LocalProcessTerminalView {
         if protocols.acceptsDrops {
             return sender.draggingSourceOperationMask.contains(.copy) && protocols.drop(sender.draggingPasteboard,at:sender.draggingLocation)
         }
-        return insertFileDrop(from:sender.draggingPasteboard)
+        return insertDrop(from:sender.draggingPasteboard)
     }
 
     @objc private func copyLastCommandOutput(_ sender: Any?) {
@@ -748,7 +755,7 @@ final class Pane: NSView, LocalProcessTerminalViewDelegate {
         id = recovering.flatMap(UUID.init(uuidString:)) ?? UUID()
         super.init(frame: .zero)
         wantsLayer = true
-        registerForDraggedTypes([.fileURL,.mothTab,.mothPane])
+        registerForDraggedTypes(ShellView.defaultDropTypes)
         terminal.translatesAutoresizingMaskIntoConstraints = false
         addSubview(terminal)
         terminal.effectsFillSuperview = true

@@ -218,6 +218,7 @@ speed = 1.0
 allowDoubleSizeLines = true
 allowRemoteClipboard = false
 copyOnSelect = false
+pasteDroppedText = true
 gpuAcceleration = true
 inheritWorkingDirectory = true
 limitFingerprinting = false

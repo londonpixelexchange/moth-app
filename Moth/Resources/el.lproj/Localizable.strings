@@ -1250,3 +1250,4 @@
 "Hyperlinks stay with their text as lines scroll, wrap or change. Oversized links no longer inherit earlier targets." = "Οι υπερσύνδεσμοι παραμένουν με το κείμενό τους όταν οι γραμμές κυλούν, αναδιπλώνονται ή αλλάζουν. Οι υπερβολικά μεγάλοι σύνδεσμοι δεν κληρονομούν πλέον προηγούμενους προορισμούς.";
 "Shifted bracket shortcuts now switch tabs correctly." = "Οι συντομεύσεις με αγκύλες και Shift αλλάζουν πλέον σωστά καρτέλες.";
 "Development builds can no longer replace the installed moth command." = "Οι εκδόσεις ανάπτυξης δεν μπορούν πλέον να αντικαταστήσουν την εγκατεστημένη εντολή moth.";
+"Paste dropped text and text clippings" = "Επικόλληση κειμένου και αποκομμάτων κειμένου κατά την απόθεση";

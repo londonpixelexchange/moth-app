@@ -1250,3 +1250,4 @@
 "Hyperlinks stay with their text as lines scroll, wrap or change. Oversized links no longer inherit earlier targets." = "Els enllaços es mantenen amb el seu text quan les línies es desplacen, s'ajusten o canvien. Els enllaços massa llargs ja no hereten destinacions anteriors.";
 "Shifted bracket shortcuts now switch tabs correctly." = "Ara les dreceres amb claudàtors i Maj canvien de pestanya correctament.";
 "Development builds can no longer replace the installed moth command." = "Les compilacions de desenvolupament ja no poden substituir l'ordre moth instal·lada.";
+"Paste dropped text and text clippings" = "Enganxa el text i els retalls de text en deixar-los anar";

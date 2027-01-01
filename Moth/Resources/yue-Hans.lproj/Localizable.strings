@@ -1250,3 +1250,4 @@
 "Hyperlinks stay with their text as lines scroll, wrap or change. Oversized links no longer inherit earlier targets." = "行滚动、换行或者变动嘅时候，超链接会跟住佢哋嘅文字。过大嘅链接唔会再继承之前嘅目标。";
 "Shifted bracket shortcuts now switch tabs correctly." = "加 Shift 嘅方括号快捷键而家可以正确切换标签页。";
 "Development builds can no longer replace the installed moth command." = "开发版本唔可以再取代已安装嘅 moth 命令。";
+"Paste dropped text and text clippings" = "贴上拖放嘅文字同文字剪辑";

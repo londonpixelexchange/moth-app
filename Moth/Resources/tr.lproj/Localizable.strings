@@ -1250,3 +1250,4 @@
 "Hyperlinks stay with their text as lines scroll, wrap or change. Oversized links no longer inherit earlier targets." = "Satırlar kaydığında, alt satıra sarıldığında veya değiştiğinde köprüler metinleriyle birlikte kalır. Aşırı büyük bağlantılar artık önceki hedefleri devralmaz.";
 "Shifted bracket shortcuts now switch tabs correctly." = "Shift'li köşeli parantez kısayolları artık sekmeler arasında doğru geçiş yapıyor.";
 "Development builds can no longer replace the installed moth command." = "Geliştirme derlemeleri artık yüklü moth komutunun yerini alamaz.";
+"Paste dropped text and text clippings" = "Bırakılan metni ve metin kupürlerini yapıştır";

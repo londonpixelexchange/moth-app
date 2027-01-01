@@ -1250,3 +1250,4 @@
 "Hyperlinks stay with their text as lines scroll, wrap or change. Oversized links no longer inherit earlier targets." = "Siêu liên kết vẫn gắn với văn bản của chúng khi dòng cuộn, ngắt dòng hoặc thay đổi. Liên kết quá lớn không còn kế thừa đích trước đó.";
 "Shifted bracket shortcuts now switch tabs correctly." = "Phím tắt dấu ngoặc vuông kèm Shift giờ đây chuyển tab chính xác.";
 "Development builds can no longer replace the installed moth command." = "Bản dựng phát triển không còn có thể thay thế lệnh moth đã cài đặt.";
+"Paste dropped text and text clippings" = "Dán văn bản và đoạn trích văn bản khi thả";

@@ -216,6 +216,7 @@ extension App {
             global.advanced.shellIntegration = candidate.advanced.shellIntegration
             global.advanced.sessionRecovery = candidate.advanced.sessionRecovery
             global.advanced.allowDoubleSizeLines = candidate.advanced.allowDoubleSizeLines
+            global.advanced.pasteDroppedText = candidate.advanced.pasteDroppedText
             global.advanced.logDirectory = candidate.advanced.logDirectory; global.advanced.allowRemoteClipboard = candidate.advanced.allowRemoteClipboard; global.advanced.copyOnSelect = candidate.advanced.copyOnSelect
             if try Configuration.document(global) != Configuration.document(config) { try Configuration.save(global); config = global }
             reloadProfiles()

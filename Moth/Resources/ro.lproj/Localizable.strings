@@ -1250,3 +1250,4 @@
 "Hyperlinks stay with their text as lines scroll, wrap or change. Oversized links no longer inherit earlier targets." = "Hyperlinkurile rămân asociate cu textul lor atunci când rândurile se derulează, se încadrează sau se modifică. Linkurile supradimensionate nu mai moștenesc destinațiile anterioare.";
 "Shifted bracket shortcuts now switch tabs correctly." = "Scurtăturile cu paranteze drepte și Shift comută acum corect filele.";
 "Development builds can no longer replace the installed moth command." = "Versiunile de dezvoltare nu mai pot înlocui comanda moth instalată.";
+"Paste dropped text and text clippings" = "Lipește textul și decupajele de text la plasare";

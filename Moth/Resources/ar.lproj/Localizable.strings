@@ -1250,3 +1250,4 @@
 "Hyperlinks stay with their text as lines scroll, wrap or change. Oversized links no longer inherit earlier targets." = "تبقى الروابط التشعبية مرتبطة بنصها عند تمرير الأسطر أو التفافها أو تغيّرها. ولم تعد الروابط الطويلة جدًا ترث وجهات سابقة.";
 "Shifted bracket shortcuts now switch tabs correctly." = "أصبحت اختصارات الأقواس المربعة مع مفتاح Shift تبدّل علامات التبويب بشكل صحيح.";
 "Development builds can no longer replace the installed moth command." = "لم يعد بإمكان إصدارات التطوير استبدال أمر moth المثبّت.";
+"Paste dropped text and text clippings" = "لصق النص والقصاصات النصية عند إفلاتها";

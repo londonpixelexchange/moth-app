@@ -1250,3 +1250,4 @@
 "Hyperlinks stay with their text as lines scroll, wrap or change. Oversized links no longer inherit earlier targets." = "Tenglar haldast við textann sinn þegar línum er flett, þær skiptast eða breytast. Of stórir tenglar erfa ekki lengur fyrri áfangastaði.";
 "Shifted bracket shortcuts now switch tabs correctly." = "Flýtilyklar með hornklofa og Shift skipta nú rétt um flipa.";
 "Development builds can no longer replace the installed moth command." = "Þróunarútgáfur geta ekki lengur komið í stað uppsettu moth-skipunarinnar.";
+"Paste dropped text and text clippings" = "Líma texta og textaúrklippur þegar þeim er sleppt";

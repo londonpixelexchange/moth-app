@@ -1250,3 +1250,4 @@
 "Hyperlinks stay with their text as lines scroll, wrap or change. Oversized links no longer inherit earlier targets." = "Hyperlinks bleiben bei ihrem Text, wenn Zeilen scrollen, umbrechen oder sich ändern. Übergroße Links übernehmen keine früheren Ziele mehr.";
 "Shifted bracket shortcuts now switch tabs correctly." = "Kurzbefehle mit eckigen Klammern und Umschalttaste wechseln jetzt korrekt zwischen Tabs.";
 "Development builds can no longer replace the installed moth command." = "Entwicklungs-Builds können den installierten moth-Befehl nicht mehr ersetzen.";
+"Paste dropped text and text clippings" = "Abgelegten Text und Textausschnitte einfügen";

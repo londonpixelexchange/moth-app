@@ -1250,3 +1250,4 @@
 "Hyperlinks stay with their text as lines scroll, wrap or change. Oversized links no longer inherit earlier targets." = "Hiperpovezave ostanejo pri svojem besedilu, ko se vrstice pomikajo, prelamljajo ali spreminjajo. Prevelike povezave ne podedujejo več prejšnjih ciljev.";
 "Shifted bracket shortcuts now switch tabs correctly." = "Bližnjice z oglatimi oklepaji in tipko Shift zdaj pravilno preklapljajo med zavihki.";
 "Development builds can no longer replace the installed moth command." = "Razvojne različice ne morejo več zamenjati nameščenega ukaza moth.";
+"Paste dropped text and text clippings" = "Prilepi spuščeno besedilo in besedilne izrezke";

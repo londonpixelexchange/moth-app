@@ -1250,3 +1250,4 @@
 "Hyperlinks stay with their text as lines scroll, wrap or change. Oversized links no longer inherit earlier targets." = "Hyperkoblinger blir værende ved teksten sin når linjer rulles, brytes eller endres. For store koblinger arver ikke lenger tidligere mål.";
 "Shifted bracket shortcuts now switch tabs correctly." = "Snarveier med Skift og hakeparenteser bytter nå fane riktig.";
 "Development builds can no longer replace the installed moth command." = "Utviklingsversjoner kan ikke lenger erstatte den installerte moth-kommandoen.";
+"Paste dropped text and text clippings" = "Lim inn tekst og tekstutklipp når de slippes";

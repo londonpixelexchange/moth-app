@@ -1250,3 +1250,4 @@
 "Hyperlinks stay with their text as lines scroll, wrap or change. Oversized links no longer inherit earlier targets." = "Гіперпосилання залишаються зі своїм текстом, коли рядки прокручуються, переносяться чи змінюються. Завеликі посилання більше не успадковують попередні адреси.";
 "Shifted bracket shortcuts now switch tabs correctly." = "Сполучення клавіш із Shift і квадратними дужками тепер правильно перемикають вкладки.";
 "Development builds can no longer replace the installed moth command." = "Збірки для розробки більше не можуть замінити встановлену команду moth.";
+"Paste dropped text and text clippings" = "Вставляти перетягнутий текст і текстові вирізки";

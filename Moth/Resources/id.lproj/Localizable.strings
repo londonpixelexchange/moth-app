@@ -1250,3 +1250,4 @@
 "Hyperlinks stay with their text as lines scroll, wrap or change. Oversized links no longer inherit earlier targets." = "Hyperlink tetap melekat pada teksnya saat baris digulir, dibungkus, atau berubah. Tautan yang terlalu besar tidak lagi mewarisi target sebelumnya.";
 "Shifted bracket shortcuts now switch tabs correctly." = "Pintasan tanda kurung siku dengan Shift kini berpindah tab dengan benar.";
 "Development builds can no longer replace the installed moth command." = "Build pengembangan tidak dapat lagi menggantikan perintah moth yang terpasang.";
+"Paste dropped text and text clippings" = "Tempel teks dan kliping teks yang dilepas";

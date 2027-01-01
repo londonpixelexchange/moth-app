@@ -1250,3 +1250,4 @@
 "Hyperlinks stay with their text as lines scroll, wrap or change. Oversized links no longer inherit earlier targets." = "행이 스크롤되거나 줄바꿈되거나 변경되어도 하이퍼링크가 해당 텍스트에 유지됩니다. 너무 큰 링크가 더 이상 이전 대상을 이어받지 않습니다.";
 "Shifted bracket shortcuts now switch tabs correctly." = "이제 Shift를 사용하는 대괄호 단축키로 탭이 올바르게 전환됩니다.";
 "Development builds can no longer replace the installed moth command." = "개발 빌드가 더 이상 설치된 moth 명령어를 대체할 수 없습니다.";
+"Paste dropped text and text clippings" = "드롭한 텍스트 및 텍스트 클리핑 붙여넣기";

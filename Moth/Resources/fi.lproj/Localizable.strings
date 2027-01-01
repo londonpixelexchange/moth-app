@@ -1250,3 +1250,4 @@
 "Hyperlinks stay with their text as lines scroll, wrap or change. Oversized links no longer inherit earlier targets." = "Hyperlinkit pysyvät tekstinsä mukana, kun rivejä vieritetään, rivitetään tai muutetaan. Ylisuuret linkit eivät enää peri aiempia kohteita.";
 "Shifted bracket shortcuts now switch tabs correctly." = "Vaihtonäppäintä käyttävät hakasulkupikanäppäimet vaihtavat nyt välilehteä oikein.";
 "Development builds can no longer replace the installed moth command." = "Kehitysversiot eivät voi enää korvata asennettua moth-komentoa.";
+"Paste dropped text and text clippings" = "Sijoita pudotettu teksti ja tekstileikkeet";

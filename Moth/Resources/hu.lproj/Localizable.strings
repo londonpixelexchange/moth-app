@@ -1250,3 +1250,4 @@
 "Hyperlinks stay with their text as lines scroll, wrap or change. Oversized links no longer inherit earlier targets." = "A hivatkozások a szövegükkel maradnak, amikor a sorok görgetődnek, tördelődnek vagy módosulnak. A túl hosszú hivatkozások már nem öröklik a korábbi célokat.";
 "Shifted bracket shortcuts now switch tabs correctly." = "A Shift billentyűvel használt szögletes zárójeles billentyűparancsok mostantól helyesen váltanak a lapok között.";
 "Development builds can no longer replace the installed moth command." = "A fejlesztői buildek már nem cserélhetik le a telepített moth parancsot.";
+"Paste dropped text and text clippings" = "Az ide húzott szöveg és szövegkivágások beillesztése";

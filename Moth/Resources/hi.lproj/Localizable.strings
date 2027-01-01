@@ -1250,3 +1250,4 @@
 "Hyperlinks stay with their text as lines scroll, wrap or change. Oversized links no longer inherit earlier targets." = "पंक्तियों के स्क्रॉल होने, रैप होने या बदलने पर भी हाइपरलिंक अपने टेक्स्ट के साथ बने रहते हैं। बहुत बड़े लिंक अब पिछले लक्ष्यों को इनहेरिट नहीं करते।";
 "Shifted bracket shortcuts now switch tabs correctly." = "Shift के साथ ब्रैकेट शॉर्टकट अब टैब सही ढंग से बदलते हैं।";
 "Development builds can no longer replace the installed moth command." = "डेवलपमेंट बिल्ड अब इंस्टॉल किए गए moth कमांड को बदल नहीं सकते।";
+"Paste dropped text and text clippings" = "छोड़े गए टेक्स्ट और टेक्स्ट क्लिपिंग को पेस्ट करें";
