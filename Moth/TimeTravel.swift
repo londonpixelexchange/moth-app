@@ -764,7 +764,15 @@ final class TimeTravel: NSWindowController, NSWindowDelegate, NSMenuItemValidati
         guard !recording else { return }
         let panel = NSOpenPanel()
         panel.allowedContentTypes = ["mothrec","mothtrace","cast","asciicast"].compactMap { UTType(filenameExtension:$0) }
-        guard panel.runModal() == .OK,let url = panel.url,mayReplace() else { return }
+        guard panel.runModal() == .OK,let url = panel.url else { return }
+        openRecording(at:url)
+    }
+    func openRecording(at url:URL) {
+        guard !recording else {
+            review()
+            NSSound.beep()
+            return
+        }
         do {
             let loaded:Recording
             var imported:OutputTrace?
@@ -779,6 +787,7 @@ final class TimeTravel: NSWindowController, NSWindowDelegate, NSMenuItemValidati
                     loaded = try Asciicast.read(file.read(upToCount:Recording.limit+1) ?? Data())
                 }
             }
+            guard mayReplace() else { return }
             if !prepared { prepareWindow() }
             film = loaded
             trace = imported

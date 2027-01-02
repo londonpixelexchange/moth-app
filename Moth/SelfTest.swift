@@ -518,6 +518,10 @@ enum SelfTest {
             shell.feed(text:"$ printf 'Hello, Moth.'\r\nHello, Moth.\r\n\u{1b}[32m❯\u{1b}[0m ")
             let history = app.timeTravel
             checks["lazyHistory"] = !history.prepared && history.window == nil
+            app.application(NSApp, open: [url])
+            checks["openRecordingDocument"] = history.window?.isVisible == true && history.index == 0 &&
+                history.film.frame(1) == expected[1] && !history.recording && history.trace == nil
+            history.close()
             try history.begin(shell)
             shell.feed(text:"first change")
             history.review()
