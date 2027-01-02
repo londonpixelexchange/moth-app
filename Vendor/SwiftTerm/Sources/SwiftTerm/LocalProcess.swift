@@ -322,6 +322,7 @@ public class LocalProcess {
             throw POSIXError(.init(rawValue: errno)!)
         }
         
+        PseudoTerminalHelpers.enableUTF8Erase(slave)
         return (master: master, slave: slave)
     }
     

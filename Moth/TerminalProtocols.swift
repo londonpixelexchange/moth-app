@@ -391,7 +391,7 @@ final class TerminalProtocols: NSObject, NSDraggingSource {
     private func disableDrops() {
         if dropID != nil {
             view?.unregisterDraggedTypes()
-            view?.registerForDraggedTypes([.fileURL,.mothTab,.mothPane])
+            view?.registerForDraggedTypes(ShellView.defaultDropTypes)
         }
         dropID = nil
         pending = nil

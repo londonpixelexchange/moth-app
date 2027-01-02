@@ -1365,6 +1365,7 @@ final class AppearancePanel: NSWindowController, NSTextFieldDelegate, NSTableVie
         let queries = group("Terminal queries",in:page)
         check("advanced.limitFingerprinting","Limit terminal fingerprinting",\.advanced.limitFingerprinting,in:queries)
         let clipboard = group("Clipboard",in:page)
+        check("advanced.pasteDroppedText","Paste dropped text and text clippings",\.advanced.pasteDroppedText,in:clipboard)
         check("advanced.copyOnSelect","Copy selected terminal text automatically",\.advanced.copyOnSelect,in:clipboard)
         check("advanced.allowRemoteClipboard","Allow terminal programs to write to the clipboard (OSC 52, OSC 5522)",\.advanced.allowRemoteClipboard,in:clipboard)
         let reset = group("Reset",in:page)
@@ -1435,6 +1436,7 @@ private extension AppearancePanel {
             "window.opacity":"transparency transparent see through alpha", "window.glassMode":"blur vibrancy",
             "window.chromePosition":"tab bar location titlebar footer position", "window.padding":"margin inset spacing",
             "advanced.gpuAcceleration":"gpu acceleration graphics rendering hardware custom shader editor effects", "advanced.allowRemoteClipboard":"pasteboard copy osc52 osc5522",
+            "advanced.pasteDroppedText":"drag drop paste text clipping Finder",
             "advanced.copyOnSelect":"clipboard copy on selection", "advanced.sessionRecovery":"restore reopen resume persist crash",
             "advanced.workingDirectory":"startup folder cwd pwd", "optionAsMeta":"alt key escape",
             "scrollback":"history buffer length limit", "alternateScreenScrollback":"alternate screen history tmux",

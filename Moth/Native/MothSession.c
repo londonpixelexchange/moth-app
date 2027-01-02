@@ -11,6 +11,7 @@
 #include <sys/file.h>
 #include <sys/wait.h>
 #include <util.h>
+#include <termios.h>
 #include <poll.h>
 #include <unistd.h>
 #include <fcntl.h>
@@ -347,7 +348,7 @@ static int control_waiting(int fd, size_t partial) {
     }
     return 0;
 }
-int moth_session_broker(const char *path, int rows, int cols, const char *shell, char *const argv[]) {
+int moth_session_broker(const char *path, int rows, int cols, uint16_t width, uint16_t height, const char *shell, char *const argv[]) {
     umask(0077); signal(SIGPIPE,SIG_IGN); signal(SIGHUP,SIG_IGN);
     if (setsid() < 0 && errno != EPERM) return 1;
     struct sockaddr_un addr; if (address(&addr,path)) return 2;
@@ -359,11 +360,16 @@ int moth_session_broker(const char *path, int rows, int cols, const char *shell,
     if (pipe(wake)) { close(listener); unlink(path); return 5; }
     for (int i=0;i<2;i++) { fcntl(wake[i],F_SETFD,FD_CLOEXEC); fcntl(wake[i],F_SETFL,O_NONBLOCK); }
     child_wake_fd=wake[1]; signal(SIGCHLD,child_changed);
-    int master = -1; struct winsize size = {.ws_row=rows,.ws_col=cols};
+    int master = -1; struct winsize size = {.ws_row=rows,.ws_col=cols,.ws_xpixel=width,.ws_ypixel=height};
     pid_t child = forkpty(&master,NULL,NULL,&size);
     if (child < 0) { close(wake[0]); close(wake[1]); close(listener); unlink(path); return 5; }
     if (child == 0) {
         signal(SIGHUP,SIG_DFL); signal(SIGPIPE,SIG_DFL); signal(SIGCHLD,SIG_DFL); close(wake[0]); close(wake[1]);
+        struct termios settings;
+        if (tcgetattr(STDIN_FILENO,&settings)==0) {
+            settings.c_iflag |= IUTF8;
+            tcsetattr(STDIN_FILENO,TCSANOW,&settings);
+        }
         execv(shell,argv); _exit(127);
     }
     fcntl(master,F_SETFD,FD_CLOEXEC); fcntl(master,F_SETFL,O_NONBLOCK);

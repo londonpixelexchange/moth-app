@@ -272,7 +272,7 @@ extension Terminal {
                     for column in 0..<length {
                         let cell = reader[column]
                         guard cell.width == 1, cell.unused == 0, (0...127).contains(cell.code) else { break }
-                        ascii.append(cell.code == 0 ? 32 : UInt8(cell.code))
+                        ascii.append(cell.code == 0 || cell.attribute.style.contains(.invisible) ? 32 : UInt8(cell.code))
                     }
                     if ascii.count == length {
                         if expression != nil || line.isWrapped || wrapsNext {
@@ -305,7 +305,7 @@ extension Terminal {
                     if cell.width == 0 { continue } // continuation cell of a wide grapheme
                     let character = getCharacter(for: cell)
                     let run = cell.unused == 1 ? line.sizedRuns?.first { $0.row == 0 && $0.columns.lowerBound == col } : nil
-                    let value = run?.text ?? (character == "\0" ? " " : String(character))
+                    let value = cell.attribute.style.contains(.invisible) ? " " : (run?.text ?? (character == "\0" ? " " : String(character)))
                     text += value
                     columns.append(row: row + buffer.linesTop, column: col,
                                    end: min(cols, col + max(1, Int(cell.width))), units: value.utf16.count)
@@ -318,6 +318,19 @@ extension Terminal {
 }
 
 extension Terminal {
+    /// A small context window for result lists. Never export the entire
+    /// scrollback just to preview one hit.
+    public func searchPreview(_ match:TerminalSearchMatch) -> String? {
+        let buffer = displayBuffer
+        let row = match.startRow - buffer.linesTop
+        guard row >= 0, row < buffer.lines.count else { return nil }
+        let line = buffer.lines[row]
+        guard match.startColumn >= 0, match.startColumn < line.count else { return nil }
+        return line.translateToString(trimRight:true,startCol:max(0,match.startColumn-24),
+            endCol:min(line.count,match.startColumn+80),skipNullCellsFollowingWide:true,maskConcealed:true,
+            characterProvider:{ self.getCharacter(for:$0) })
+    }
+
     /// Plain text of the visible buffer and retained history; soft wraps stay joined.
     public func exportPlainText() -> String {
         let buffer = displayBuffer

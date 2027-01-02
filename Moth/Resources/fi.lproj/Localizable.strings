@@ -1250,3 +1250,13 @@
 "Hyperlinks stay with their text as lines scroll, wrap or change. Oversized links no longer inherit earlier targets." = "Hyperlinkit pysyvät tekstinsä mukana, kun rivejä vieritetään, rivitetään tai muutetaan. Ylisuuret linkit eivät enää peri aiempia kohteita.";
 "Shifted bracket shortcuts now switch tabs correctly." = "Vaihtonäppäintä käyttävät hakasulkupikanäppäimet vaihtavat nyt välilehteä oikein.";
 "Development builds can no longer replace the installed moth command." = "Kehitysversiot eivät voi enää korvata asennettua moth-komentoa.";
+"Paste dropped text and text clippings" = "Sijoita pudotettu teksti ja tekstileikkeet";
+"Search, command history and copied command output now omit concealed text." = "Haku, komentohistoria ja kopioitu komentojen tuloste jättävät nyt piilotetun tekstin pois.";
+"Double-click a .mothrec file in Finder to open it in Time Travel. Recordings have a new filmstrip icon." = "Avaa .mothrec-tiedosto Time Travelissa kaksoisklikkaamalla sitä Finderissa. Tallenteilla on uusi filminauhakuvake.";
+"Drop text or Finder text clippings to paste them. This is on by default. Turn it off in Advanced settings to ignore dropped text and insert file paths for clippings." = "Sijoita tekstiä tai Finderin tekstileikkeitä pudottamalla ne päätteeseen. Toiminto on oletuksena käytössä. Poista se käytöstä kohdassa ”Lisäasetukset”, jos haluat ohittaa pudotetun tekstin ja lisätä leikkeiden tiedostopolut.";
+"Programs can detect true colour and 256-colour support with XTGETTCAP." = "Ohjelmat voivat tunnistaa täysväri- ja 256 värin tuen XTGETTCAP-kyselyllä.";
+"Copy Last Command Output no longer copies unrelated text when old lines leave the scrollback buffer." = "”Kopioi viimeisimmän komennon tuloste” ei enää kopioi asiaankuulumatonta tekstiä, kun vanhat rivit poistuvat vierityspuskurista.";
+"Programs now get consistent terminal pixel sizes across displays and in recoverable sessions." = "Ohjelmat saavat nyt yhdenmukaiset päätteen pikselimitat eri näytöillä ja palautettavissa istunnoissa.";
+"Terminal style queries now preserve RGB and indexed colours, underline colours, dim text, italics and strikethrough." = "Päätteen tyylikyselyt säilyttävät nyt RGB-värit, indeksoidut värit, alleviivausvärit, himmeän tekstin, kursivoinnin ja yliviivauksen.";
+"Backspace now erases whole UTF-8 characters in new terminal sessions." = "Askelpalautin poistaa nyt kokonaisia UTF-8-merkkejä uusissa pääteistunnoissa.";
+"Mouse tracking stays on when programs such as Mosh reset the coordinate format." = "Hiiren seuranta pysyy käytössä, kun Moshin kaltaiset ohjelmat palauttavat koordinaattimuodon oletusasetukset.";

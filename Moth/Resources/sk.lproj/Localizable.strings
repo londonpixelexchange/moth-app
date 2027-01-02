@@ -1250,3 +1250,13 @@
 "Hyperlinks stay with their text as lines scroll, wrap or change. Oversized links no longer inherit earlier targets." = "Hypertextové odkazy zostávajú pri svojom texte, keď sa riadky posúvajú, zalamujú alebo menia. Príliš veľké odkazy už nepreberajú predchádzajúce ciele.";
 "Shifted bracket shortcuts now switch tabs correctly." = "Skratky s hranatými zátvorkami a klávesom Shift teraz správne prepínajú karty.";
 "Development builds can no longer replace the installed moth command." = "Vývojové zostavy už nemôžu nahradiť nainštalovaný príkaz moth.";
+"Paste dropped text and text clippings" = "Vložiť presunutý text a textové výstrižky";
+"Search, command history and copied command output now omit concealed text." = "Vyhľadávanie, história príkazov a skopírovaný výstup príkazov teraz vynechávajú skrytý text.";
+"Double-click a .mothrec file in Finder to open it in Time Travel. Recordings have a new filmstrip icon." = "Dvojitým kliknutím na súbor .mothrec vo Finderi ho otvoríte v Time Travel. Nahrávky majú novú ikonu filmového pásu.";
+"Drop text or Finder text clippings to paste them. This is on by default. Turn it off in Advanced settings to ignore dropped text and insert file paths for clippings." = "Potiahnutím a pustením vložíte text alebo textové výstrižky z Findera. Táto možnosť je predvolene zapnutá. Ak ju vypnete v časti „Rozšírené“, pustený text sa ignoruje a pri výstrižkoch sa vložia cesty k súborom.";
+"Programs can detect true colour and 256-colour support with XTGETTCAP." = "Programy môžu pomocou XTGETTCAP zistiť podporu režimu True Color a 256 farieb.";
+"Copy Last Command Output no longer copies unrelated text when old lines leave the scrollback buffer." = "Funkcia „Kopírovať výstup posledného príkazu“ už po odstránení starých riadkov z vyrovnávacej pamäte posúvania nekopíruje nesúvisiaci text.";
+"Programs now get consistent terminal pixel sizes across displays and in recoverable sessions." = "Programy teraz dostávajú konzistentné rozmery terminálu v pixeloch na rôznych displejoch aj v obnoviteľných reláciách.";
+"Terminal style queries now preserve RGB and indexed colours, underline colours, dim text, italics and strikethrough." = "Dotazy na štýl terminálu teraz zachovávajú farby RGB a indexované farby, farby podčiarknutia, stlmený text, kurzívu a prečiarknutie.";
+"Backspace now erases whole UTF-8 characters in new terminal sessions." = "Kláves Backspace teraz v nových reláciách terminálu vymaže celé znaky UTF-8.";
+"Mouse tracking stays on when programs such as Mosh reset the coordinate format." = "Sledovanie myši zostane zapnuté, keď programy ako Mosh obnovia predvolený formát súradníc.";

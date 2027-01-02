@@ -1250,3 +1250,13 @@
 "Hyperlinks stay with their text as lines scroll, wrap or change. Oversized links no longer inherit earlier targets." = "Hyperlinkurile rămân asociate cu textul lor atunci când rândurile se derulează, se încadrează sau se modifică. Linkurile supradimensionate nu mai moștenesc destinațiile anterioare.";
 "Shifted bracket shortcuts now switch tabs correctly." = "Scurtăturile cu paranteze drepte și Shift comută acum corect filele.";
 "Development builds can no longer replace the installed moth command." = "Versiunile de dezvoltare nu mai pot înlocui comanda moth instalată.";
+"Paste dropped text and text clippings" = "Lipește textul și decupajele de text la plasare";
+"Search, command history and copied command output now omit concealed text." = "Căutarea, istoricul comenzilor și rezultatele copiate ale comenzilor omit acum textul ascuns.";
+"Double-click a .mothrec file in Finder to open it in Time Travel. Recordings have a new filmstrip icon." = "Faceți dublu clic pe un fișier .mothrec în Finder pentru a-l deschide în Time Travel. Înregistrările au o pictogramă nouă în formă de peliculă.";
+"Drop text or Finder text clippings to paste them. This is on by default. Turn it off in Advanced settings to ignore dropped text and insert file paths for clippings." = "Plasați text sau decupaje de text din Finder pentru a le lipi. Opțiunea este activată implicit. Dezactivați-o în „Avansate” pentru a ignora textul plasat și a insera căile fișierelor pentru decupaje.";
+"Programs can detect true colour and 256-colour support with XTGETTCAP." = "Programele pot detecta compatibilitatea cu modul True Color și cu 256 de culori prin XTGETTCAP.";
+"Copy Last Command Output no longer copies unrelated text when old lines leave the scrollback buffer." = "Opțiunea „Copiază ieșirea ultimei comenzi” nu mai copiază text fără legătură cu comanda când liniile vechi sunt eliminate din memoria tampon de derulare înapoi.";
+"Programs now get consistent terminal pixel sizes across displays and in recoverable sessions." = "Programele primesc acum dimensiuni în pixeli consecvente ale terminalului pe diferite ecrane și în sesiunile recuperabile.";
+"Terminal style queries now preserve RGB and indexed colours, underline colours, dim text, italics and strikethrough." = "Interogările de stil ale terminalului păstrează acum culorile RGB și indexate, culorile sublinierii, textul estompat, caracterele cursive și textul tăiat.";
+"Backspace now erases whole UTF-8 characters in new terminal sessions." = "Tasta Backspace șterge acum caractere UTF-8 întregi în sesiunile noi de terminal.";
+"Mouse tracking stays on when programs such as Mosh reset the coordinate format." = "Urmărirea mausului rămâne activată când programe precum Mosh resetează formatul coordonatelor.";

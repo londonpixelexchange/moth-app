@@ -1005,7 +1005,13 @@ open class TerminalView: NSView, NSTextInputClient, NSUserInterfaceValidations, 
     }
     public override func viewDidHide() { super.viewDidHide();refreshMetalVisibility() }
     public override func viewDidUnhide() { super.viewDidUnhide();refreshMetalVisibility() }
-    public override func viewDidChangeBackingProperties() { super.viewDidChangeBackingProperties();refreshMetalVisibility() }
+    public override func viewDidChangeBackingProperties() {
+        super.viewDidChangeBackingProperties()
+        refreshMetalVisibility()
+        if let terminal {
+            terminalDelegate?.sizeChanged(source:self,newCols:terminal.cols,newRows:terminal.rows)
+        }
+    }
     public override func viewDidChangeEffectiveAppearance() { super.viewDidChangeEffectiveAppearance();invalidateRendererVisibility() }
     private func rasterizedImage(in rect: NSRect,width: Int,height: Int) -> CGImage? {
         guard rect.width > 0,rect.height > 0,width > 0,height > 0,
@@ -2176,7 +2182,7 @@ open class TerminalView: NSView, NSTextInputClient, NSUserInterfaceValidations, 
     }
 
     public func cellSizeInPixels(source: Terminal) -> (width: Int, height: Int)? {
-        let scale = getImageScale()
+        let scale = backingScaleFactor()
         let width = Int(round(cellDimension.width * scale))
         let height = Int(round(cellDimension.height * scale))
         return (width, height)
@@ -2268,11 +2274,8 @@ open class TerminalView: NSView, NSTextInputClient, NSUserInterfaceValidations, 
         case .reportTextAreaPosition:
             return nil
         case .reportTextAreaPixelDimension:
-            guard let cellDimension else { return nil }
-            let factor = self.backingScaleFactor()
-            let h = Int(round(cellDimension.height * factor * CGFloat(terminal.rows)))
-            let w = Int(round(cellDimension.width * factor * CGFloat(terminal.cols)))
-            return terminal.cc.CSI + "4;\(h);\(w)t".utf8
+            // Use the same integer cell metrics as CSI 16 t and the PTY.
+            return nil
         case .reportSizeOfScreenInPixels:
             return nil
         case .reportTextAreaCharacters:

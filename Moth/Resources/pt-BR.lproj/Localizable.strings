@@ -1250,3 +1250,13 @@
 "Hyperlinks stay with their text as lines scroll, wrap or change. Oversized links no longer inherit earlier targets." = "Os hiperlinks permanecem com seu texto quando as linhas rolam, quebram ou mudam. Links grandes demais não herdam mais destinos anteriores.";
 "Shifted bracket shortcuts now switch tabs correctly." = "Os atalhos de colchetes com Shift agora alternam entre abas corretamente.";
 "Development builds can no longer replace the installed moth command." = "Builds de desenvolvimento não podem mais substituir o comando moth instalado.";
+"Paste dropped text and text clippings" = "Colar texto e recortes de texto ao soltá-los";
+"Search, command history and copied command output now omit concealed text." = "A busca, o histórico de comandos e a saída copiada dos comandos agora omitem o texto oculto.";
+"Double-click a .mothrec file in Finder to open it in Time Travel. Recordings have a new filmstrip icon." = "Clique duas vezes em um arquivo .mothrec no Finder para abri-lo no Time Travel. As gravações têm um novo ícone de tira de filme.";
+"Drop text or Finder text clippings to paste them. This is on by default. Turn it off in Advanced settings to ignore dropped text and insert file paths for clippings." = "Solte texto ou recortes de texto do Finder para colá-los. Essa opção vem ativada por padrão. Desative-a em “Avançado” para ignorar o texto solto e inserir os caminhos dos arquivos de recorte.";
+"Programs can detect true colour and 256-colour support with XTGETTCAP." = "Os programas podem detectar o suporte a cores verdadeiras e a 256 cores com XTGETTCAP.";
+"Copy Last Command Output no longer copies unrelated text when old lines leave the scrollback buffer." = "“Copiar saída do último comando” não copia mais texto alheio ao comando quando as linhas antigas saem do buffer de rolagem.";
+"Programs now get consistent terminal pixel sizes across displays and in recoverable sessions." = "Os programas agora recebem dimensões do terminal em pixels consistentes entre telas e em sessões recuperáveis.";
+"Terminal style queries now preserve RGB and indexed colours, underline colours, dim text, italics and strikethrough." = "As consultas de estilo do terminal agora preservam as cores RGB e indexadas, as cores do sublinhado, o texto esmaecido, o itálico e o tachado.";
+"Backspace now erases whole UTF-8 characters in new terminal sessions." = "A tecla Backspace agora apaga caracteres UTF-8 inteiros nas novas sessões do terminal.";
+"Mouse tracking stays on when programs such as Mosh reset the coordinate format." = "O rastreamento do mouse continua ativo quando programas como o Mosh redefinem o formato das coordenadas.";

@@ -518,6 +518,10 @@ enum SelfTest {
             shell.feed(text:"$ printf 'Hello, Moth.'\r\nHello, Moth.\r\n\u{1b}[32m❯\u{1b}[0m ")
             let history = app.timeTravel
             checks["lazyHistory"] = !history.prepared && history.window == nil
+            app.application(NSApp, open: [url])
+            checks["openRecordingDocument"] = history.window?.isVisible == true && history.index == 0 &&
+                history.film.frame(1) == expected[1] && !history.recording && history.trace == nil
+            history.close()
             try history.begin(shell)
             shell.feed(text:"first change")
             history.review()
@@ -4089,7 +4093,8 @@ enum SelfTest {
         defer { board.releaseGlobally() }
         let paths = ["/tmp/Moth file.txt", "/tmp/it's $special;$(echo NO).txt", "/tmp/日本語 folder", "/tmp/line\nbreak\t\u{1b}.txt"]
         board.writeObjects(paths.map { NSURL(fileURLWithPath: $0) })
-        let text = ShellView.fileDropText(from: board) ?? ""
+        let capture = DropCaptureView(frame: NSRect(x: 0, y: 0, width: 400, height: 100))
+        let text = capture.dropText(from: board) ?? ""
         checks["fileDropReadsMultipleURLs"] = ShellView.fileURLs(from: board).map(\.path) == paths
         checks["fileDropNoControlKeysOrEnter"] = !text.isEmpty && !text.unicodeScalars.contains(where: { $0.value < 32 || $0.value == 127 })
         let process = Process(), pipe = Pipe()
@@ -4100,11 +4105,15 @@ enum SelfTest {
             try process.run(); let output = pipe.fileHandleForReading.readDataToEndOfFile(); process.waitUntilExit()
             checks["fileDropShellQuoting"] = process.terminationStatus == 0 && output == Data((paths.joined(separator: "\0") + "\0").utf8)
         } catch { checks["fileDropShellQuoting"] = false }
-        let capture = DropCaptureView(frame: NSRect(x: 0, y: 0, width: 400, height: 100))
         capture.feed(text: "\u{1b}[?2004h")
-        checks["fileDropUsesBracketedPaste"] = capture.insertFileDrop(from: board) && String(bytes: capture.sent, encoding: .utf8) == "\u{1b}[200~" + text + "\u{1b}[201~"
+        checks["fileDropUsesBracketedPaste"] = capture.insertDrop(from: board) && String(bytes: capture.sent, encoding: .utf8) == "\u{1b}[200~" + text + "\u{1b}[201~"
         board.clearContents(); board.setString("ordinary text", forType: .string)
-        checks["fileDropRejectsNonFileText"] = ShellView.fileDropText(from: board) == nil
+        capture.sent.removeAll()
+        checks["textDropEnabledByDefault"] = capture.insertDrop(from: board) && String(bytes: capture.sent, encoding: .utf8) == "\u{1b}[200~ordinary text\u{1b}[201~"
+        capture.advanced.pasteDroppedText = false
+        capture.sent.removeAll()
+        checks["textDropDisabled"] = !capture.insertDrop(from: board) && capture.sent.isEmpty
+        capture.advanced.pasteDroppedText = true
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("moth-clipping-" + UUID().uuidString)
         do {
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -4117,27 +4126,30 @@ enum SelfTest {
             }
             let contents = "  café 日本語 👋\nsecond line\t'$value'  "
             try writeClipping(["public.utf8-plain-text": contents, "public.rtf": "{\\rtf1 different}"])
-            checks["textClippingDropPreservesContents"] = ShellView.fileDropText(from: board) == contents
+            capture.advanced.pasteDroppedText = false
+            checks["disabledClippingDropsPath"] = capture.dropText(from: board) == ShellView.quotePath(clipping.path) + " "
+            capture.advanced.pasteDroppedText = true
+            checks["textClippingDropPreservesContents"] = capture.dropText(from: board) == contents
             capture.sent.removeAll()
-            checks["textClippingDropUsesBracketedPaste"] = capture.insertFileDrop(from: board) && String(bytes: capture.sent, encoding: .utf8) == "\u{1b}[200~" + contents + "\u{1b}[201~"
+            checks["textClippingDropUsesBracketedPaste"] = capture.insertDrop(from: board) && String(bytes: capture.sent, encoding: .utf8) == "\u{1b}[200~" + contents + "\u{1b}[201~"
             capture.readOnly = true; capture.sent.removeAll()
-            checks["textClippingDropRespectsReadOnly"] = !capture.insertFileDrop(from: board) && capture.sent.isEmpty
+            checks["textClippingDropRespectsReadOnly"] = !capture.insertDrop(from: board) && capture.sent.isEmpty
             capture.readOnly = false
             board.clearContents(); board.writeObjects([clipping as NSURL, NSURL(fileURLWithPath: paths[0])])
-            checks["textClippingMixedDropPreservesOrder"] = ShellView.fileDropText(from: board) == contents + ShellView.quotePath(paths[0]) + " "
+            checks["textClippingMixedDropPreservesOrder"] = capture.dropText(from: board) == contents + ShellView.quotePath(paths[0]) + " "
             try writeClipping(["public.utf8-plain-text": Data(contents.utf8)])
-            checks["textClippingDropReadsUTF8Data"] = ShellView.fileDropText(from: board) == contents
+            checks["textClippingDropReadsUTF8Data"] = capture.dropText(from: board) == contents
             try writeClipping(["public.utf16-external-plain-text": contents.data(using: .utf16)!])
-            checks["textClippingDropReadsUTF16"] = ShellView.fileDropText(from: board) == contents
+            checks["textClippingDropReadsUTF16"] = capture.dropText(from: board) == contents
             try writeClipping(["public.utf16-plain-text": contents.data(using: .utf16BigEndian)!])
-            checks["textClippingDropReadsUTF16BigEndian"] = ShellView.fileDropText(from: board) == contents
+            checks["textClippingDropReadsUTF16BigEndian"] = capture.dropText(from: board) == contents
             try writeClipping(["public.rtf": "{\\rtf1\\ansi styled text}"])
-            checks["textClippingDropReadsRichText"] = ShellView.fileDropText(from: board) == "styled text"
+            checks["textClippingDropReadsRichText"] = capture.dropText(from: board) == "styled text"
             try writeClipping(["public.utf8-plain-text": ""])
-            checks["textClippingDropPreservesEmptyText"] = ShellView.fileDropText(from: board) == ""
+            checks["textClippingDropPreservesEmptyText"] = capture.dropText(from: board) == ""
             try Data("invalid clipping".utf8).write(to: clipping)
             capture.sent.removeAll()
-            checks["textClippingDropRejectsUnreadableContents"] = !capture.insertFileDrop(from: board) && capture.sent.isEmpty
+            checks["textClippingDropRejectsUnreadableContents"] = !capture.insertDrop(from: board) && capture.sent.isEmpty
         } catch { checks["textClippingFixturesCreated"] = false }
     }
 

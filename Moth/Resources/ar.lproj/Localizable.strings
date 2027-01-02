@@ -1250,3 +1250,13 @@
 "Hyperlinks stay with their text as lines scroll, wrap or change. Oversized links no longer inherit earlier targets." = "تبقى الروابط التشعبية مرتبطة بنصها عند تمرير الأسطر أو التفافها أو تغيّرها. ولم تعد الروابط الطويلة جدًا ترث وجهات سابقة.";
 "Shifted bracket shortcuts now switch tabs correctly." = "أصبحت اختصارات الأقواس المربعة مع مفتاح Shift تبدّل علامات التبويب بشكل صحيح.";
 "Development builds can no longer replace the installed moth command." = "لم يعد بإمكان إصدارات التطوير استبدال أمر moth المثبّت.";
+"Paste dropped text and text clippings" = "لصق النص والقصاصات النصية عند إفلاتها";
+"Search, command history and copied command output now omit concealed text." = "يُستبعد الآن النص المخفي من البحث وسجل الأوامر ومخرجات الأوامر المنسوخة.";
+"Double-click a .mothrec file in Finder to open it in Time Travel. Recordings have a new filmstrip icon." = "انقر مرتين على ملف ‎.mothrec في Finder لفتحه في Time Travel. أصبح للتسجيلات رمز جديد على شكل شريط فيلم.";
+"Drop text or Finder text clippings to paste them. This is on by default. Turn it off in Advanced settings to ignore dropped text and insert file paths for clippings." = "أفلت النص أو قصاصات النص من Finder للصقها. هذا الخيار مفعّل افتراضيًا. أوقفه في قسم «متقدم» لتجاهل النص المُفلت وإدراج مسارات ملفات القصاصات.";
+"Programs can detect true colour and 256-colour support with XTGETTCAP." = "يمكن للبرامج اكتشاف دعم الألوان الحقيقية و٢٥٦ لونًا باستخدام XTGETTCAP.";
+"Copy Last Command Output no longer copies unrelated text when old lines leave the scrollback buffer." = "لم يعد خيار «نسخ إخراج آخر أمر» ينسخ نصًا غير ذي صلة عند خروج الأسطر القديمة من ذاكرة التمرير للخلف المؤقتة.";
+"Programs now get consistent terminal pixel sizes across displays and in recoverable sessions." = "تتلقى البرامج الآن أبعادًا متسقة للطرفية بالبكسل عبر الشاشات المختلفة وفي الجلسات القابلة للاسترداد.";
+"Terminal style queries now preserve RGB and indexed colours, underline colours, dim text, italics and strikethrough." = "تحافظ استعلامات نمط الطرفية الآن على ألوان RGB والألوان المفهرسة وألوان التسطير والنص الباهت والمائل والمشطوب.";
+"Backspace now erases whole UTF-8 characters in new terminal sessions." = "يحذف مفتاح الحذف للخلف الآن أحرف UTF-8 كاملة في جلسات الطرفية الجديدة.";
+"Mouse tracking stays on when programs such as Mosh reset the coordinate format." = "يظل تتبّع الماوس مفعّلًا عندما تعيد برامج مثل Mosh تعيين تنسيق الإحداثيات.";

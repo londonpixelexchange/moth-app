@@ -14,5 +14,15 @@ int main(int argc,char **argv) {
     if (errno || *end || rows<2 || rows>1000) return 2;
     errno=0;long cols=strtol(argv[4],&end,10);
     if (errno || *end || cols<2 || cols>1000) return 2;
-    return moth_session_broker(argv[2],(int)rows,(int)cols,argv[5],argv+5);
+    int first = 5;
+    long width = 0, height = 0;
+    if (!strcmp(argv[5],"--pixels")) {
+        if (argc < 9) return 2;
+        errno=0; width=strtol(argv[6],&end,10);
+        if (errno || end==argv[6] || *end || width<0 || width>UINT16_MAX) return 2;
+        errno=0; height=strtol(argv[7],&end,10);
+        if (errno || end==argv[7] || *end || height<0 || height>UINT16_MAX) return 2;
+        first = 8;
+    }
+    return moth_session_broker(argv[2],(int)rows,(int)cols,width,height,argv[first],argv+first);
 }

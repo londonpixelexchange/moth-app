@@ -137,13 +137,13 @@ final class App: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         app.delegate = delegate; app.setActivationPolicy(.regular)
         withExtendedLifetime(delegate) { app.run() }
     }
-    private var pendingScripts: [URL] = []
-    private var readyForScripts = false
+    private var pendingFiles: [URL] = []
+    private var readyForFiles = false
 
     func application(_ application: NSApplication, open urls: [URL]) {
         guard !shuttingDown else { return }
-        if readyForScripts { openScripts(urls) }
-        else { pendingScripts.append(contentsOf: urls) }
+        if readyForFiles { openFiles(urls) }
+        else { pendingFiles.append(contentsOf: urls) }
     }
 
     static func validateScript(_ url: URL) throws {
@@ -156,8 +156,12 @@ final class App: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         }
     }
 
-    private func openScripts(_ urls: [URL]) {
+    private func openFiles(_ urls: [URL]) {
         for url in urls {
+            if url.isFileURL, url.pathExtension.lowercased() == "mothrec" {
+                timeTravel.openRecording(at: url)
+                continue
+            }
             do {
                 try Self.validateScript(url)
                 let alert = NSAlert()
@@ -213,11 +217,11 @@ final class App: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             } } catch { showError(error) }
         }
         let restored = !reviewing && restoreSessions()
-        readyForScripts = true
-        if !pendingScripts.isEmpty {
-            let scripts = pendingScripts
-            pendingScripts.removeAll()
-            openScripts(scripts)
+        readyForFiles = true
+        if !pendingFiles.isEmpty {
+            let files = pendingFiles
+            pendingFiles.removeAll()
+            openFiles(files)
         } else if !restored && !CommandLine.arguments.contains("--cli-launch") {
             if !reviewing,config.showLayoutsOnLaunch,(try? WindowLayoutStore.load().isEmpty) == false { showSavedLayouts(nil) }
             else { newWindow(nil) }

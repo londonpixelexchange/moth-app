@@ -7,6 +7,11 @@
 //
 
 import Foundation
+#if canImport(Darwin)
+import Darwin
+#elseif canImport(Glibc)
+import Glibc
+#endif
 
 /**
  * Tracks the selection state in the terminal, the selection is determined by the `active`
@@ -323,6 +328,90 @@ class SelectionService: CustomDebugStringConvertible {
         pivotExtend(bufferPosition:Position(col:single ? terminal.cols : max(1,terminal.cols / 2),row:last))
     }
 
+    // Triple tap selects a complete prompt-to-prompt block when OSC 133
+    // supplies both boundaries. Never include unrelated rows after eviction.
+    func selectDisplayBlock(at row: Int) {
+        var first: Int?
+        for mark in terminal.semanticRows where mark.prompt {
+            if mark.row <= row {
+                first = mark.row
+            } else if let first {
+                selectDisplayRows(from:first, through:mark.row - 1)
+                return
+            }
+        }
+        selectDisplayRows(from:row, through:row)
+    }
+
+    // Build only the logical line under the finger. Keep an explicit mapping
+    // from UTF-16 offsets to terminal cells for combining and wide characters.
+    private func selectTerminalToken(at hit: Position) -> Bool {
+        let lines = terminal.displayBuffer.lines
+        var first = hit.row
+        while first > 0 && lines[first].isWrapped {
+            first -= 1
+            if hit.row - first > 64 { return false }
+        }
+        var text = ""
+        var cells: [(offset:Int, start:Position, end:Position)] = []
+        var target: Int?
+        var offset = 0
+        for row in first..<lines.count {
+            let line = lines[row]
+            if row != first && !line.isWrapped { break }
+            guard row - first <= 64, line.renderMode == .single else { return false }
+            for col in 0..<min(line.count, line.getTrimmedLength()) {
+                let cell = line[col]
+                if cell.width == 0 { continue }
+                let width = max(1, Int(cell.width))
+                let value = terminal.getCharacter(for:cell)
+                let glyph = value == "\0" ? " " : String(value)
+                if row == hit.row && col == hit.col { target = offset }
+                cells.append((offset, Position(col:col,row:row), Position(col:col+width,row:row)))
+                text += glyph
+                offset += glyph.utf16.count
+                if offset > 16384 { return false }
+            }
+        }
+        guard let target else { return false }
+        let range = NSRange(location:0,length:offset)
+        for match in Self.tokenPattern.matches(in:text,range:range) where NSLocationInRange(target,match.range) {
+            let token = (text as NSString).substring(with:match.range)
+            let quoted = token.first == "\"" || token.first == "'"
+            let lower = match.range.location + (quoted ? 1 : 0)
+            var end = token[...]
+            if quoted {
+                end = end.dropFirst().dropLast()
+            } else {
+                while let c = end.last, ".,;!".contains(c) { end = end.dropLast() }
+                for (open, close): (Character,Character) in [("(",")"),("[","]"),("{","}")] {
+                    var excess = end.reduce(0) { $0 + ($1 == close ? 1 : $1 == open ? -1 : 0) }
+                    while excess > 0 && end.last == close { end = end.dropLast(); excess -= 1 }
+                }
+            }
+            if !end.contains("/") {
+                var address = in6_addr()
+                let ipv4 = end.contains(".") && !end.contains("::")
+                let host = end.prefix { $0 != (ipv4 ? ":" : "%") }
+                guard inet_pton(ipv4 ? AF_INET : AF_INET6, String(host), &address) == 1 else { continue }
+            }
+            let limit = lower + end.utf16.count
+            guard target >= lower, target < limit,
+                  let start = cells.first(where:{ $0.offset == lower }),
+                  let last = cells.last(where:{ $0.offset < limit }) else { return false }
+            selectionMode = .character
+            pivot = start.start
+            pivotExtend(bufferPosition:last.end)
+            return true
+        }
+        return false
+    }
+
+    // Match explicit URLs before filesystem paths. A colon in a timestamp
+    // alone is insufficient to make it an address.
+    private static let tokenPattern = try! NSRegularExpression(
+        pattern: #"(?<![\w./:])(?:"[\w.~-]*/[^"]+"|'[\w.~-]*/[^']+'|[a-zA-Z][a-zA-Z0-9+.\-]*://[^\s<>"']+|[\w.~-]*/[^\s<>"'|;]+|(?:[0-9]{1,3}\.){3}[0-9]{1,3}(?::[0-9]+)?(?!\w)|(?:[a-fA-F0-9]{0,4}:){2,7}[a-fA-F0-9]{0,4}(?:%[\w.-]+)?(?![\w:]))"#)
+
     func selectDisplayWord(at hit:Position) {
         let buffer = terminal.displayBuffer
         guard hit.row >= 0, hit.row < buffer.lines.count else { return }
@@ -330,6 +419,7 @@ class SelectionService: CustomDebugStringConvertible {
         guard hit.col >= 0, hit.col < line.count else { return }
         let col = hit.col > 0 && line[hit.col].width == 0 ? hit.col - 1 : hit.col
         let origin = Position(col:col,row:hit.row)
+        if selectTerminalToken(at:origin) { return }
         selectWordOrExpression(at:origin,in:buffer)
         selectionMode = .character
         if !hasSelectionRange {

@@ -527,7 +527,7 @@ open class Terminal {
         }
     }
     public internal(set) var shellCommands: [ShellCommand] = []
-    var shellInputStart: (BufferLine,Int)?
+    var shellInputStart: (line:BufferLine,column:Int,absoluteRow:Int)?
     var normalKeyboard = KittyKeyboardState()
     var alternateKeyboard = KittyKeyboardState()
     #if canImport(CoreGraphics)
@@ -1059,6 +1059,37 @@ open class Terminal {
         }
     }
 
+    // DCS + q Pt ST
+    // XTGETTCAP uses hex-encoded names and values. Keep the indexed palette
+    // distinct from direct RGB, and never reflect arbitrary control characters.
+    final class XTGETTCAP: DcsHandler {
+        private unowned let terminal: Terminal
+        private var payload = BoundedDcsPayload(limit: 1024)
+
+        init(terminal: Terminal) { self.terminal = terminal }
+        func hook(collect: cstring, parameters: [Int], flag: UInt8) { payload.reset() }
+        func put(data: ArraySlice<UInt8>) { payload.append(data) }
+
+        func unhook() {
+            guard let bytes = payload.take(), let query = String(bytes: bytes, encoding: .ascii) else { return }
+            let names = query.split(separator: ";", omittingEmptySubsequences: false)
+            guard names.count <= 64, names.allSatisfy({
+                !$0.isEmpty && $0.count.isMultiple(of: 2) && $0.allSatisfy(\.isHexDigit)
+            }) else { return }
+
+            for name in names {
+                let reply: String
+                switch name.lowercased() {
+                case "524742": reply = "1+r\(name)=382f382f38" // RGB = 8/8/8
+                case "5463": reply = "1+r\(name)" // Tc (boolean)
+                case "436f", "636f6c6f7273": reply = "1+r\(name)=323536" // Co, colors = 256
+                default: reply = "0+r\(name)"
+                }
+                terminal.sendResponse(terminal.cc.DCS, reply, terminal.cc.ST)
+            }
+        }
+    }
+
     // DCS $ q Pt ST
     // DECRQSS (https://vt100.net/docs/vt510-rm/DECRQSS.html)
     //   Request Status String (DECRQSS), VT420 and up.
@@ -1107,7 +1138,6 @@ open class Terminal {
             case "r": // DECSTBM - the top and bottom margins
                 result = "\(terminal.buffer.scrollTop + 1);\(terminal.buffer.scrollBottom + 1)r"
             case "m": // SGR - the set graphic rendition
-                // TODO: report real settings instead of 0m
                 result = terminal.curAttr.toSgr ()
             case "s": // DECSLRM - the current left and right margins
                 result = "\(terminal.buffer.marginLeft+1);\(terminal.buffer.marginRight+1)s"
@@ -4750,20 +4780,18 @@ open class Terminal {
             case 5522 where supportsPasteEvents:
                 pasteEvents = false
                 pasteEventsDisabled?()
-            case 1005: // utf8 ext mode mouse
-                mouseProtocol = .x10
-                mouseMode = .off
-            case 1006: // sgr ext mode mouse
-                mouseProtocol = .x10
-                mouseMode = .off
+            // Coordinate encoding is independent of tracking. A Mosh repaint
+            // may reset unused encodings after enabling button reports.
+            case 1005:
+                if mouseProtocol == .utf8 { mouseProtocol = .x10 }
+            case 1006:
+                if mouseProtocol == .sgr { mouseProtocol = .x10 }
             case 1007:
                 alternateScrollMode = false
-            case 1015: // urxvt ext mode mouse
-                mouseProtocol = .x10
-                mouseMode = .off
-            case 1016: // sgrPixel mode
-                mouseProtocol = .x10
-                mouseMode = .off
+            case 1015:
+                if mouseProtocol == .urxvt { mouseProtocol = .x10 }
+            case 1016:
+                if mouseProtocol == .sgrPixel { mouseProtocol = .x10 }
             case 25: // hide cursor
                 hideCursor ()
             case 1048: // alt screen cursor

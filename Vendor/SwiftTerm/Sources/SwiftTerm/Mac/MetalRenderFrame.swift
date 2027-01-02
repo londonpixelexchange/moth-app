@@ -1,5 +1,10 @@
+#if os(macOS) || os(iOS)
 #if os(macOS)
 import AppKit
+#else
+import UIKit
+import CoreText
+#endif
 import CoreText
 
 struct MetalRenderGeometry: Equatable {
@@ -57,7 +62,9 @@ struct MetalRenderRow {
 }
 
 struct MetalRenderFrame {
+    #if os(macOS)
     var effect: TerminalEffect? = nil
+    #endif
     var pixelAligned = false
     var horizontalPadding:CGFloat = 0
     var effectOptions = SIMD4<Float>.zero
@@ -79,6 +86,7 @@ struct MetalRenderFrame {
     static let maximumEstimatedBytes = maximumBitmapBytes+maximumTextBytes
 }
 
+#if os(macOS)
 /// Main-thread ownership ends at capture(). The single renderer worker never
 /// receives this object, its draft cache or the live rows it captures.
 final class MetalRenderFrameCapture {
@@ -482,4 +490,5 @@ final class MetalRenderFrameCapture {
                                 estimatedBytes:textBytes+bitmapBytes)
     }
 }
+#endif
 #endif

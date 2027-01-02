@@ -358,6 +358,7 @@ struct Configuration: Codable {
         var logDirectory = ""
         var allowRemoteClipboard = false
         var copyOnSelect = false
+        var pasteDroppedText = true
         init() {}
         init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy:CodingKeys.self)
@@ -372,6 +373,7 @@ struct Configuration: Codable {
             allowDoubleSizeLines = try c.decodeIfPresent(Bool.self,forKey:.allowDoubleSizeLines) ?? true
             logDirectory = try c.decodeIfPresent(String.self,forKey:.logDirectory) ?? ""
             allowRemoteClipboard = try c.decodeIfPresent(Bool.self,forKey:.allowRemoteClipboard) ?? false
+            pasteDroppedText = try c.decodeIfPresent(Bool.self,forKey:.pasteDroppedText) ?? true
             copyOnSelect = try c.decodeIfPresent(Bool.self,forKey:.copyOnSelect) ?? false
         }
     }

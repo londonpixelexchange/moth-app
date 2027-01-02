@@ -1250,3 +1250,13 @@
 "Hyperlinks stay with their text as lines scroll, wrap or change. Oversized links no longer inherit earlier targets." = "Siêu liên kết vẫn gắn với văn bản của chúng khi dòng cuộn, ngắt dòng hoặc thay đổi. Liên kết quá lớn không còn kế thừa đích trước đó.";
 "Shifted bracket shortcuts now switch tabs correctly." = "Phím tắt dấu ngoặc vuông kèm Shift giờ đây chuyển tab chính xác.";
 "Development builds can no longer replace the installed moth command." = "Bản dựng phát triển không còn có thể thay thế lệnh moth đã cài đặt.";
+"Paste dropped text and text clippings" = "Dán văn bản và đoạn trích văn bản khi thả";
+"Search, command history and copied command output now omit concealed text." = "Tính năng tìm kiếm, lịch sử lệnh và đầu ra lệnh được sao chép giờ đây đều bỏ qua văn bản bị ẩn.";
+"Double-click a .mothrec file in Finder to open it in Time Travel. Recordings have a new filmstrip icon." = "Bấm hai lần vào tệp .mothrec trong Finder để mở tệp trong Time Travel. Bản ghi có biểu tượng dải phim mới.";
+"Drop text or Finder text clippings to paste them. This is on by default. Turn it off in Advanced settings to ignore dropped text and insert file paths for clippings." = "Thả văn bản hoặc đoạn trích văn bản từ Finder để dán. Tùy chọn này được bật theo mặc định. Tắt tùy chọn trong phần “Nâng cao” để bỏ qua văn bản được thả và chèn đường dẫn tệp của các đoạn trích.";
+"Programs can detect true colour and 256-colour support with XTGETTCAP." = "Các chương trình có thể phát hiện khả năng hỗ trợ màu thực và 256 màu bằng XTGETTCAP.";
+"Copy Last Command Output no longer copies unrelated text when old lines leave the scrollback buffer." = "“Sao chép đầu ra của lệnh gần nhất” không còn sao chép văn bản không liên quan khi các dòng cũ bị loại khỏi bộ đệm cuộn ngược.";
+"Programs now get consistent terminal pixel sizes across displays and in recoverable sessions." = "Các chương trình giờ đây nhận được kích thước trình đầu cuối theo điểm ảnh một cách nhất quán trên các màn hình khác nhau và trong các phiên có thể khôi phục.";
+"Terminal style queries now preserve RGB and indexed colours, underline colours, dim text, italics and strikethrough." = "Các truy vấn về kiểu văn bản của trình đầu cuối giờ đây giữ nguyên màu RGB, màu theo chỉ mục, màu gạch chân, chữ mờ, chữ nghiêng và chữ gạch ngang.";
+"Backspace now erases whole UTF-8 characters in new terminal sessions." = "Phím Backspace giờ đây xóa trọn ký tự UTF-8 trong các phiên mới của trình đầu cuối.";
+"Mouse tracking stays on when programs such as Mosh reset the coordinate format." = "Tính năng theo dõi chuột vẫn bật khi các chương trình như Mosh đặt lại định dạng tọa độ.";

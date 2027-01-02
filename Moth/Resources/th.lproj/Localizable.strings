@@ -1250,3 +1250,13 @@
 "Hyperlinks stay with their text as lines scroll, wrap or change. Oversized links no longer inherit earlier targets." = "ไฮเปอร์ลิงก์จะอยู่กับข้อความของตนเมื่อบรรทัดเลื่อน ตัดบรรทัด หรือเปลี่ยนแปลง ลิงก์ที่มีขนาดใหญ่เกินไปจะไม่รับช่วงเป้าหมายก่อนหน้าอีกต่อไป";
 "Shifted bracket shortcuts now switch tabs correctly." = "ปุ่มลัดวงเล็บเหลี่ยมที่กด Shift ร่วมด้วยตอนนี้สลับแท็บได้อย่างถูกต้อง";
 "Development builds can no longer replace the installed moth command." = "บิลด์สำหรับการพัฒนาไม่สามารถแทนที่คำสั่ง moth ที่ติดตั้งไว้ได้อีกต่อไป";
+"Paste dropped text and text clippings" = "วางข้อความและคลิปข้อความที่ลากมาปล่อย";
+"Search, command history and copied command output now omit concealed text." = "ตอนนี้การค้นหา ประวัติคำสั่ง และผลลัพธ์คำสั่งที่คัดลอกจะไม่รวมข้อความที่ซ่อนไว้";
+"Double-click a .mothrec file in Finder to open it in Time Travel. Recordings have a new filmstrip icon." = "คลิกสองครั้งที่ไฟล์ .mothrec ใน Finder เพื่อเปิดใน Time Travel ไฟล์บันทึกมีไอคอนใหม่เป็นรูปแถบฟิล์ม";
+"Drop text or Finder text clippings to paste them. This is on by default. Turn it off in Advanced settings to ignore dropped text and insert file paths for clippings." = "ลากข้อความหรือคลิปข้อความจาก Finder มาปล่อยเพื่อวาง ตัวเลือกนี้เปิดอยู่ตามค่าเริ่มต้น ปิดในส่วน “ขั้นสูง” เพื่อไม่รับข้อความที่ลากมาปล่อยและแทรกเส้นทางไฟล์สำหรับคลิปข้อความ";
+"Programs can detect true colour and 256-colour support with XTGETTCAP." = "โปรแกรมสามารถใช้ XTGETTCAP เพื่อตรวจหาการรองรับสีจริงและ 256 สีได้";
+"Copy Last Command Output no longer copies unrelated text when old lines leave the scrollback buffer." = "“คัดลอกข้อมูลออกของคำสั่งล่าสุด” จะไม่คัดลอกข้อความที่ไม่เกี่ยวข้องอีกต่อไปเมื่อบรรทัดเก่าถูกนำออกจากบัฟเฟอร์การเลื่อนย้อนกลับ";
+"Programs now get consistent terminal pixel sizes across displays and in recoverable sessions." = "ตอนนี้โปรแกรมได้รับข้อมูลขนาดเทอร์มินัลเป็นพิกเซลที่สอดคล้องกันในจอภาพต่างๆ และในเซสชั่นที่กู้คืนได้";
+"Terminal style queries now preserve RGB and indexed colours, underline colours, dim text, italics and strikethrough." = "ตอนนี้การสอบถามลักษณะข้อความของเทอร์มินัลจะคงสี RGB สีแบบดัชนี สีเส้นใต้ ข้อความจาง ตัวเอียง และการขีดฆ่าไว้";
+"Backspace now erases whole UTF-8 characters in new terminal sessions." = "ตอนนี้ปุ่ม Backspace ลบอักขระ UTF-8 ได้ทั้งตัวในเซสชั่นเทอร์มินัลใหม่";
+"Mouse tracking stays on when programs such as Mosh reset the coordinate format." = "การติดตามเมาส์ยังคงเปิดอยู่เมื่อโปรแกรมอย่าง Mosh รีเซ็ตรูปแบบพิกัด";

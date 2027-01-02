@@ -912,6 +912,16 @@ public final class BufferLine: CustomDebugStringConvertible {
     /// - Returns: a string containing the contents of the BufferLine from [startCol..<endCol]
     public func translateToString (trimRight: Bool = false, startCol: Int = 0, endCol: Int = -1, skipNullCellsFollowingWide: Bool = false, characterProvider: ((CharData) -> Character)? = nil) -> String
     {
+        translateToString(trimRight:trimRight,startCol:startCol,endCol:endCol,
+            skipNullCellsFollowingWide:skipNullCellsFollowingWide,maskConcealed:false,characterProvider:characterProvider)
+    }
+
+    func translateToString(trimRight:Bool,startCol:Int,endCol:Int,skipNullCellsFollowingWide:Bool,
+                           maskConcealed:Bool,characterProvider:((CharData) -> Character)?) -> String {
+        func character(_ cell:CharData) -> Character {
+            if maskConcealed && cell.attribute.style.contains(.invisible) { return " " }
+            return characterProvider?(cell) ?? cell.getCharacter()
+        }
         var ec = endCol == -1 ? dataSize : endCol
         if trimRight {
             ec = max (startCol, min (ec, getTrimmedLength()))
@@ -920,7 +930,7 @@ public final class BufferLine: CustomDebugStringConvertible {
         if !skipNullCellsFollowingWide {
             var result = ""
             for i in startCol..<limit {
-                let character = characterProvider?(self [i]) ?? self [i].getCharacter ()
+                let character = character(self[i])
                 result.append (character)
             }
             return result
@@ -929,7 +939,9 @@ public final class BufferLine: CustomDebugStringConvertible {
         var idx = startCol
         while idx < limit {
             if let runs = sizedRuns, let run = runs.first(where:{ $0.columns.contains(idx) }) {
-                if idx == run.columns.lowerBound && run.row == 0 { result += run.text }
+                if idx == run.columns.lowerBound && run.row == 0 {
+                    result += maskConcealed && self[idx].attribute.style.contains(.invisible) ? " " : run.text
+                }
                 idx = run.columns.upperBound
                 continue
             }
@@ -938,7 +950,7 @@ public final class BufferLine: CustomDebugStringConvertible {
                 continue
             }
             let cell = self [idx]
-            let character = characterProvider?(cell) ?? cell.getCharacter ()
+            let character = character(cell)
             result.append (character)
             if cell.width == 2 {
                 let nextIndex = idx + 1

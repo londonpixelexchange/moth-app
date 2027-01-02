@@ -399,7 +399,7 @@ enum SessionRecovery {
         guard record.id == id,URL(fileURLWithPath:record.socket).lastPathComponent == id else { throw Configuration.invalid(localized("Invalid session endpoint.")) }
         return try SessionConnection(id:id,socket:record.socket)
     }
-    static func launch(shell: String,args: [String],environment: [String:String],directory cwd: String,rows: Int,cols: Int,id: String = UUID().uuidString) throws -> SessionConnection {
+    static func launch(shell: String,args: [String],environment: [String:String],directory cwd: String,rows: Int,cols: Int,pixelWidth: UInt16 = 0,pixelHeight: UInt16 = 0,id: String = UUID().uuidString) throws -> SessionConnection {
         try privateDirectory(directory)
         // Darwin's Unix socket path limit is 104 bytes. Keep sockets outside long config paths.
         let sockets = URL(fileURLWithPath:"/tmp/\(Configuration.storageName)-sessions-\(getuid())",isDirectory:true)
@@ -410,7 +410,7 @@ enum SessionRecovery {
         try JSONEncoder().encode(record).write(to:url,options:.atomic)
         try FileManager.default.setAttributes([.posixPermissions:0o600],ofItemAtPath:url.path)
         let helper = Process(); helper.executableURL = Bundle.main.url(forAuxiliaryExecutable:"MothSessionBroker") ?? Bundle.main.executableURL
-        helper.arguments = ["--session-broker",socket,String(rows),String(cols),shell]+args
+        helper.arguments = ["--session-broker",socket,String(rows),String(cols),"--pixels",String(pixelWidth),String(pixelHeight),shell]+args
         helper.environment = environment; helper.currentDirectoryURL = URL(fileURLWithPath:cwd)
         helper.standardInput = FileHandle.nullDevice; helper.standardOutput = FileHandle.nullDevice; helper.standardError = FileHandle.nullDevice
         do { try helper.run() } catch { try? FileManager.default.removeItem(at:url); throw error }
@@ -483,9 +483,13 @@ enum SessionRecovery {
     static func runHelperIfRequested() {
         let args = CommandLine.arguments
         guard args.count >= 6,args[1] == "--session-broker",let rows = Int32(args[3]),let cols = Int32(args[4]),(2...1000).contains(rows),(2...1000).contains(cols) else { return }
-        let strings = [args[5]]+Array(args.dropFirst(6))
+        let pixels = args[5] == "--pixels"
+        let first = pixels ? 8 : 5
+        guard args.count > first, let width = UInt16(pixels ? args[6] : "0"),
+              let height = UInt16(pixels ? args[7] : "0") else { return }
+        let strings = Array(args.dropFirst(first))
         let pointers = strings.map { strdup($0) }+[nil]
-        let result = pointers.withUnsafeBufferPointer { moth_session_broker(args[2],rows,cols,args[5],$0.baseAddress) }
+        let result = pointers.withUnsafeBufferPointer { moth_session_broker(args[2],rows,cols,width,height,args[first],$0.baseAddress) }
         for pointer in pointers { free(pointer) }; exit(result)
     }
 }
