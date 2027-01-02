@@ -1251,3 +1251,12 @@
 "Shifted bracket shortcuts now switch tabs correctly." = "Skróty z nawiasami kwadratowymi i klawiszem Shift poprawnie przełączają teraz karty.";
 "Development builds can no longer replace the installed moth command." = "Kompilacje deweloperskie nie mogą już zastępować zainstalowanego polecenia moth.";
 "Paste dropped text and text clippings" = "Wklejaj upuszczony tekst i wycinki tekstowe";
+"Search, command history and copied command output now omit concealed text." = "Wyszukiwanie, historia poleceń i skopiowane wyniki poleceń pomijają teraz ukryty tekst.";
+"Double-click a .mothrec file in Finder to open it in Time Travel. Recordings have a new filmstrip icon." = "Kliknij dwukrotnie plik .mothrec w Finderze, aby otworzyć go w Time Travel. Nagrania mają nową ikonę taśmy filmowej.";
+"Drop text or Finder text clippings to paste them. This is on by default. Turn it off in Advanced settings to ignore dropped text and insert file paths for clippings." = "Upuść tekst lub wycinki tekstu z Findera, aby je wkleić. Ta opcja jest domyślnie włączona. Wyłącz ją w sekcji „Zaawansowane”, aby ignorować upuszczony tekst i wstawiać ścieżki do plików wycinków.";
+"Programs can detect true colour and 256-colour support with XTGETTCAP." = "Programy mogą wykrywać obsługę trybu True Color i 256 kolorów za pomocą XTGETTCAP.";
+"Copy Last Command Output no longer copies unrelated text when old lines leave the scrollback buffer." = "Funkcja „Kopiuj dane wyjściowe ostatniego polecenia” nie kopiuje już niepowiązanego tekstu, gdy stare wiersze opuszczają bufor przewijania.";
+"Programs now get consistent terminal pixel sizes across displays and in recoverable sessions." = "Programy otrzymują teraz spójne wymiary terminala w pikselach na różnych ekranach i w sesjach z możliwością odzyskania.";
+"Terminal style queries now preserve RGB and indexed colours, underline colours, dim text, italics and strikethrough." = "Zapytania o styl terminala zachowują teraz kolory RGB i indeksowane, kolory podkreślenia, przyciemnienie tekstu, kursywę i przekreślenie.";
+"Backspace now erases whole UTF-8 characters in new terminal sessions." = "Klawisz Backspace usuwa teraz całe znaki UTF-8 w nowych sesjach terminala.";
+"Mouse tracking stays on when programs such as Mosh reset the coordinate format." = "Śledzenie myszy pozostaje włączone, gdy programy takie jak Mosh resetują format współrzędnych.";

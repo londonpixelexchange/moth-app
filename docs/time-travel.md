@@ -9,8 +9,11 @@ Choose **Stop** on the indicator to finish.
 
 **Set In** and **Set Out** mark the current changes as the inclusive
 selection. **Clear** selects the whole recording. Save writes the selection
-to a local file. **File → Open Recording** opens a saved file. **Discard
-Recording** clears the in-memory recording. Use Finder to delete saved files.
+to a local file. Double-click a `.mothrec` file in Finder or choose
+**File → Open Recording** to review it in Time Travel. If a recording is
+in progress, stop it before opening another one. Moth asks before replacing
+unsaved history. **Discard Recording** clears the in-memory recording.
+Use Finder to delete saved files.
 
 Recording is off by default. Only one pane can be recorded at a time.
 Recording starts with the current terminal screen, including any secrets

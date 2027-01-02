@@ -1251,3 +1251,12 @@
 "Shifted bracket shortcuts now switch tabs correctly." = "Bližnjice z oglatimi oklepaji in tipko Shift zdaj pravilno preklapljajo med zavihki.";
 "Development builds can no longer replace the installed moth command." = "Razvojne različice ne morejo več zamenjati nameščenega ukaza moth.";
 "Paste dropped text and text clippings" = "Prilepi spuščeno besedilo in besedilne izrezke";
+"Search, command history and copied command output now omit concealed text." = "Iskanje, zgodovina ukazov in kopirani izpis ukazov zdaj izpuščajo skrito besedilo.";
+"Double-click a .mothrec file in Finder to open it in Time Travel. Recordings have a new filmstrip icon." = "Dvokliknite datoteko .mothrec v Finderju, da jo odprete v Time Travel. Posnetki imajo novo ikono filmskega traku.";
+"Drop text or Finder text clippings to paste them. This is on by default. Turn it off in Advanced settings to ignore dropped text and insert file paths for clippings." = "Spustite besedilo ali izrezke besedila iz Finderja, da jih prilepite. Možnost je privzeto vklopljena. Izklopite jo v razdelku »Napredno«, da se spuščeno besedilo prezre, za izrezke pa se vstavijo poti do datotek.";
+"Programs can detect true colour and 256-colour support with XTGETTCAP." = "Programi lahko s poizvedbo XTGETTCAP zaznajo podporo za način True Color in 256 barv.";
+"Copy Last Command Output no longer copies unrelated text when old lines leave the scrollback buffer." = "Možnost »Kopiraj izhod zadnjega ukaza« ne kopira več nepovezanega besedila, ko se stare vrstice odstranijo iz medpomnilnika za pomikanje nazaj.";
+"Programs now get consistent terminal pixel sizes across displays and in recoverable sessions." = "Programi zdaj prejemajo usklajene mere terminala v slikovnih pikah na različnih zaslonih in v obnovljivih sejah.";
+"Terminal style queries now preserve RGB and indexed colours, underline colours, dim text, italics and strikethrough." = "Poizvedbe o slogu terminala zdaj ohranijo barve RGB in indeksirane barve, barve podčrtav, zatemnjeno besedilo, ležečo pisavo in prečrtano besedilo.";
+"Backspace now erases whole UTF-8 characters in new terminal sessions." = "Vračalka zdaj v novih sejah terminala izbriše cele znake UTF-8.";
+"Mouse tracking stays on when programs such as Mosh reset the coordinate format." = "Sledenje miški ostane vklopljeno, ko programi, kot je Mosh, ponastavijo obliko koordinat.";

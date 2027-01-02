@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.42.0
+
+### Security
+
+- Search, command history and copied command output now omit concealed text.
+
+### Added
+
+- Double-click a `.mothrec` file in Finder to open it in Time Travel. Recordings have a new filmstrip icon.
+- Drop text or Finder text clippings to paste them. This is on by default. Turn it off in Advanced settings to ignore dropped text and insert file paths for clippings.
+- Programs can detect true colour and 256-colour support with `XTGETTCAP`.
+
+### Fixed
+
+- Copy Last Command Output no longer copies unrelated text when old lines leave the scrollback buffer.
+- Programs now get consistent terminal pixel sizes across displays and in recoverable sessions.
+- Terminal style queries now preserve RGB and indexed colours, underline colours, dim text, italics and strikethrough.
+- Backspace now erases whole UTF-8 characters in new terminal sessions.
+- Mouse tracking stays on when programs such as Mosh reset the coordinate format.
+
+### Development
+
+- The shared terminal engine adds command timings, bounded command output and search previews.
+- The iOS terminal supports touch selection across wrapped lines, quoted paths and command blocks.
+- The iOS terminal adds an experimental Metal renderer, display suspension, progress notifications and local input routing.
+
 ## 0.41.1
 
 ### Fixed

@@ -1251,3 +1251,12 @@
 "Shifted bracket shortcuts now switch tabs correctly." = "Pintasan kurungan siku dengan Shift kini menukar tab dengan betul.";
 "Development builds can no longer replace the installed moth command." = "Binaan pembangunan tidak lagi boleh menggantikan perintah moth yang dipasang.";
 "Paste dropped text and text clippings" = "Tampal teks dan keratan teks yang dilepaskan";
+"Search, command history and copied command output now omit concealed text." = "Carian, sejarah perintah dan output perintah yang disalin kini mengecualikan teks tersembunyi.";
+"Double-click a .mothrec file in Finder to open it in Time Travel. Recordings have a new filmstrip icon." = "Dwiklik fail .mothrec dalam Finder untuk membukanya dalam Time Travel. Rakaman mempunyai ikon jalur filem baharu.";
+"Drop text or Finder text clippings to paste them. This is on by default. Turn it off in Advanced settings to ignore dropped text and insert file paths for clippings." = "Lepaskan teks atau keratan teks daripada Finder untuk menampalnya. Pilihan ini diaktifkan secara lalai. Nyahaktifkannya dalam “Lanjutan” untuk mengabaikan teks yang dilepaskan dan menyisipkan laluan fail keratan.";
+"Programs can detect true colour and 256-colour support with XTGETTCAP." = "Program boleh mengesan sokongan warna sebenar dan 256 warna dengan XTGETTCAP.";
+"Copy Last Command Output no longer copies unrelated text when old lines leave the scrollback buffer." = "“Salin Output Perintah Terakhir” tidak lagi menyalin teks yang tidak berkaitan apabila baris lama dikeluarkan daripada penimbal skrol balik.";
+"Programs now get consistent terminal pixel sizes across displays and in recoverable sessions." = "Program kini menerima ukuran terminal dalam piksel yang konsisten merentas paparan dan dalam sesi yang boleh dipulihkan.";
+"Terminal style queries now preserve RGB and indexed colours, underline colours, dim text, italics and strikethrough." = "Pertanyaan gaya terminal kini mengekalkan warna RGB dan warna berindeks, warna garis bawah, teks malap, italik dan teks berpalang.";
+"Backspace now erases whole UTF-8 characters in new terminal sessions." = "Kekunci Backspace kini memadamkan aksara UTF-8 secara keseluruhan dalam sesi terminal baharu.";
+"Mouse tracking stays on when programs such as Mosh reset the coordinate format." = "Penjejakan tetikus kekal aktif apabila program seperti Mosh mengeset semula format koordinat.";

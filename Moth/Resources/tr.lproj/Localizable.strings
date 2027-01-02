@@ -1251,3 +1251,12 @@
 "Shifted bracket shortcuts now switch tabs correctly." = "Shift'li köşeli parantez kısayolları artık sekmeler arasında doğru geçiş yapıyor.";
 "Development builds can no longer replace the installed moth command." = "Geliştirme derlemeleri artık yüklü moth komutunun yerini alamaz.";
 "Paste dropped text and text clippings" = "Bırakılan metni ve metin kupürlerini yapıştır";
+"Search, command history and copied command output now omit concealed text." = "Arama, komut geçmişi ve kopyalanan komut çıktısı artık gizli metni atlıyor.";
+"Double-click a .mothrec file in Finder to open it in Time Travel. Recordings have a new filmstrip icon." = "Bir .mothrec dosyasını Time Travel’da açmak için Finder’da çift tıklayın. Kayıtların artık film şeridi biçiminde yeni bir simgesi var.";
+"Drop text or Finder text clippings to paste them. This is on by default. Turn it off in Advanced settings to ignore dropped text and insert file paths for clippings." = "Metni veya Finder’daki metin kırpıntılarını yapıştırmak için sürükleyip bırakın. Bu seçenek saptanmış olarak açıktır. Bırakılan metni yok saymak ve kırpıntıların dosya yollarını eklemek için “İleri Düzey” bölümünde bu seçeneği kapatın.";
+"Programs can detect true colour and 256-colour support with XTGETTCAP." = "Programlar XTGETTCAP ile gerçek renk ve 256 renk desteğini algılayabilir.";
+"Copy Last Command Output no longer copies unrelated text when old lines leave the scrollback buffer." = "“Son Komutun Çıktısını Kopyala” artık eski satırlar geri kaydırma arabelleğinden çıktığında ilgisiz metinleri kopyalamıyor.";
+"Programs now get consistent terminal pixel sizes across displays and in recoverable sessions." = "Programlar artık farklı ekranlarda ve kurtarılabilir oturumlarda tutarlı terminal piksel boyutları alıyor.";
+"Terminal style queries now preserve RGB and indexed colours, underline colours, dim text, italics and strikethrough." = "Terminal biçem sorguları artık RGB renklerini, dizinli renkleri, alt çizgi renklerini, soluk, italik ve üstü çizili metni koruyor.";
+"Backspace now erases whole UTF-8 characters in new terminal sessions." = "Geri silme tuşu artık yeni terminal oturumlarında UTF-8 karakterlerini bütün olarak siliyor.";
+"Mouse tracking stays on when programs such as Mosh reset the coordinate format." = "Mosh gibi programlar koordinat biçimini sıfırladığında fare izleme açık kalıyor.";

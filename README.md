@@ -58,8 +58,15 @@ working and blocked records. This example shows progress for two seconds.
 printf '\033]7501;state=working:app=build:progress=40\033\\' && sleep 2 && printf '\033]7501;state=clear\033\\'
 ```
 
-Programs that opt into kitty drag and drop (OSC 72) can receive copies of
-text, images and file URLs. Hovering reports coordinates and available formats.
+Drop text or a Finder text clipping into a terminal to paste its contents.
+To ignore dropped text and insert the file path for a clipping, turn off
+**Paste dropped text and text clippings** in **Settings → Advanced → Clipboard**
+or set `pasteDroppedText = false` under `[advanced]`. Other files still
+insert their paths.
+
+Programs that opt into kitty drag and drop (OSC 72) handle drops separately.
+They can receive copies of text, images and file URLs. Hovering reports
+coordinates and available formats.
 Data becomes available only after a drop. Programs can also offer preloaded
 data for a drag started by the user. Moth uses a native drag badge and
 supports copy operations. Remote file and directory transfers, deferred

@@ -1251,3 +1251,12 @@
 "Shifted bracket shortcuts now switch tabs correctly." = "Shifted bracket shortcuts now switch tabs correctly.";
 "Development builds can no longer replace the installed moth command." = "Development builds can no longer replace the installed moth command.";
 "Paste dropped text and text clippings" = "Paste dropped text and text clippings";
+"Search, command history and copied command output now omit concealed text." = "Search, command history and copied command output now omit concealed text.";
+"Double-click a .mothrec file in Finder to open it in Time Travel. Recordings have a new filmstrip icon." = "Double-click a .mothrec file in Finder to open it in Time Travel. Recordings have a new filmstrip icon.";
+"Drop text or Finder text clippings to paste them. This is on by default. Turn it off in Advanced settings to ignore dropped text and insert file paths for clippings." = "Drop text or Finder text clippings to paste them. This is on by default. Turn it off in Advanced settings to ignore dropped text and insert file paths for clippings.";
+"Programs can detect true colour and 256-colour support with XTGETTCAP." = "Programs can detect true color and 256-color support with XTGETTCAP.";
+"Copy Last Command Output no longer copies unrelated text when old lines leave the scrollback buffer." = "Copy Last Command Output no longer copies unrelated text when old lines leave the scrollback buffer.";
+"Programs now get consistent terminal pixel sizes across displays and in recoverable sessions." = "Programs now get consistent terminal pixel sizes across displays and in recoverable sessions.";
+"Terminal style queries now preserve RGB and indexed colours, underline colours, dim text, italics and strikethrough." = "Terminal style queries now preserve RGB and indexed colors, underline colors, dim text, italics and strikethrough.";
+"Backspace now erases whole UTF-8 characters in new terminal sessions." = "Backspace now erases whole UTF-8 characters in new terminal sessions.";
+"Mouse tracking stays on when programs such as Mosh reset the coordinate format." = "Mouse tracking stays on when programs such as Mosh reset the coordinate format.";

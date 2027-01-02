@@ -1251,3 +1251,12 @@
 "Shifted bracket shortcuts now switch tabs correctly." = "Ara les dreceres amb claudàtors i Maj canvien de pestanya correctament.";
 "Development builds can no longer replace the installed moth command." = "Les compilacions de desenvolupament ja no poden substituir l'ordre moth instal·lada.";
 "Paste dropped text and text clippings" = "Enganxa el text i els retalls de text en deixar-los anar";
+"Search, command history and copied command output now omit concealed text." = "La cerca, l’historial d’ordres i la sortida copiada de les ordres ara ometen el text ocult.";
+"Double-click a .mothrec file in Finder to open it in Time Travel. Recordings have a new filmstrip icon." = "Fes doble clic en un fitxer .mothrec al Finder per obrir-lo al Time Travel. Els enregistraments tenen una icona nova de tira de pel·lícula.";
+"Drop text or Finder text clippings to paste them. This is on by default. Turn it off in Advanced settings to ignore dropped text and insert file paths for clippings." = "Deixa anar text o retalls de text del Finder per enganxar-los. L’opció està activada per omissió. Desactiva-la a «Avançat» per ignorar el text que deixis anar i inserir els camins dels fitxers dels retalls.";
+"Programs can detect true colour and 256-colour support with XTGETTCAP." = "Els programes poden detectar la compatibilitat amb el color real i els 256 colors amb XTGETTCAP.";
+"Copy Last Command Output no longer copies unrelated text when old lines leave the scrollback buffer." = "«Copia la sortida de l’última ordre» ja no copia text aliè a l’ordre quan les línies antigues surten de la memòria intermèdia de desplaçament.";
+"Programs now get consistent terminal pixel sizes across displays and in recoverable sessions." = "Els programes ara reben dimensions del terminal en píxels coherents en diferents pantalles i en sessions recuperables.";
+"Terminal style queries now preserve RGB and indexed colours, underline colours, dim text, italics and strikethrough." = "Les consultes d’estil del terminal ara conserven els colors RGB i indexats, els colors del subratllat, el text atenuat, la cursiva i el ratllat.";
+"Backspace now erases whole UTF-8 characters in new terminal sessions." = "La tecla de retrocés ara esborra caràcters UTF-8 sencers a les sessions noves del terminal.";
+"Mouse tracking stays on when programs such as Mosh reset the coordinate format." = "El seguiment del ratolí es manté actiu quan programes com el Mosh restableixen el format de les coordenades.";

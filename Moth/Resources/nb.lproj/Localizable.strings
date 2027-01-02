@@ -1251,3 +1251,12 @@
 "Shifted bracket shortcuts now switch tabs correctly." = "Snarveier med Skift og hakeparenteser bytter nå fane riktig.";
 "Development builds can no longer replace the installed moth command." = "Utviklingsversjoner kan ikke lenger erstatte den installerte moth-kommandoen.";
 "Paste dropped text and text clippings" = "Lim inn tekst og tekstutklipp når de slippes";
+"Search, command history and copied command output now omit concealed text." = "Søk, kommandologg og kopierte kommandoresultater utelater nå skjult tekst.";
+"Double-click a .mothrec file in Finder to open it in Time Travel. Recordings have a new filmstrip icon." = "Dobbeltklikk på en .mothrec-fil i Finder for å åpne den i Time Travel. Opptak har fått et nytt filmstrimmelsymbol.";
+"Drop text or Finder text clippings to paste them. This is on by default. Turn it off in Advanced settings to ignore dropped text and insert file paths for clippings." = "Slipp tekst eller tekstutklipp fra Finder for å lime dem inn. Dette er på som standard. Slå det av under «Avansert» for å ignorere tekst du slipper, og sette inn filbaner for utklipp.";
+"Programs can detect true colour and 256-colour support with XTGETTCAP." = "Programmer kan oppdage støtte for ekte farger og 256 farger med XTGETTCAP.";
+"Copy Last Command Output no longer copies unrelated text when old lines leave the scrollback buffer." = "«Kopier utdata fra siste kommando» kopierer ikke lenger uvedkommende tekst når gamle linjer forsvinner fra tilbakerullingsbufferen.";
+"Programs now get consistent terminal pixel sizes across displays and in recoverable sessions." = "Programmer får nå konsekvente terminalmål i piksler på tvers av skjermer og i økter som kan gjenopprettes.";
+"Terminal style queries now preserve RGB and indexed colours, underline colours, dim text, italics and strikethrough." = "Forespørsler om terminalstil bevarer nå RGB-farger og indekserte farger, understrekingsfarger, nedtonet tekst, kursiv og gjennomstreking.";
+"Backspace now erases whole UTF-8 characters in new terminal sessions." = "Tilbaketasten sletter nå hele UTF-8-tegn i nye terminaløkter.";
+"Mouse tracking stays on when programs such as Mosh reset the coordinate format." = "Musesporing forblir på når programmer som Mosh tilbakestiller koordinatformatet.";

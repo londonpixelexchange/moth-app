@@ -1251,3 +1251,12 @@
 "Shifted bracket shortcuts now switch tabs correctly." = "Flýtilyklar með hornklofa og Shift skipta nú rétt um flipa.";
 "Development builds can no longer replace the installed moth command." = "Þróunarútgáfur geta ekki lengur komið í stað uppsettu moth-skipunarinnar.";
 "Paste dropped text and text clippings" = "Líma texta og textaúrklippur þegar þeim er sleppt";
+"Search, command history and copied command output now omit concealed text." = "Leit, skipanaferill og afritað úttak skipana sleppa nú földum texta.";
+"Double-click a .mothrec file in Finder to open it in Time Travel. Recordings have a new filmstrip icon." = "Tvísmelltu á .mothrec-skrá í Finder til að opna hana í Time Travel. Upptökur hafa fengið nýtt tákn með filmuræmu.";
+"Drop text or Finder text clippings to paste them. This is on by default. Turn it off in Advanced settings to ignore dropped text and insert file paths for clippings." = "Slepptu texta eða textaúrklippum úr Finder til að líma þau inn. Þetta er sjálfgefið virkt. Slökktu á því undir „Ítarlegt“ til að hunsa texta sem er sleppt og setja inn skráarslóðir fyrir úrklippur.";
+"Programs can detect true colour and 256-colour support with XTGETTCAP." = "Forrit geta greint stuðning við sanna liti og 256 liti með XTGETTCAP.";
+"Copy Last Command Output no longer copies unrelated text when old lines leave the scrollback buffer." = "„Afrita úttak síðustu skipunar“ afritar ekki lengur ótengdan texta þegar gamlar línur hverfa úr skrunsögunni.";
+"Programs now get consistent terminal pixel sizes across displays and in recoverable sessions." = "Forrit fá nú samræmdar stærðir skjáhermis í mynddílum á ólíkum skjám og í setum sem hægt er að endurheimta.";
+"Terminal style queries now preserve RGB and indexed colours, underline colours, dim text, italics and strikethrough." = "Fyrirspurnir um textastíl skjáhermis varðveita nú RGB-liti, liti úr litatöflu, liti undirstrikana, daufa leturgerð, skáletur og gegnumstrikun.";
+"Backspace now erases whole UTF-8 characters in new terminal sessions." = "Bakklykillinn eyðir nú heilum UTF-8-stöfum í nýjum setum skjáhermis.";
+"Mouse tracking stays on when programs such as Mosh reset the coordinate format." = "Músarrakning helst virk þegar forrit á borð við Mosh endurstilla hnitásniðið.";

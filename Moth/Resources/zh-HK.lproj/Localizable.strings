@@ -1251,3 +1251,12 @@
 "Shifted bracket shortcuts now switch tabs correctly." = "使用 Shift 的括號快速鍵現在可正確切換標籤頁。";
 "Development builds can no longer replace the installed moth command." = "開發版本無法再取代已安裝的 moth 指令。";
 "Paste dropped text and text clippings" = "貼上拖放的文字和文字剪輯";
+"Search, command history and copied command output now omit concealed text." = "搜尋、指令記錄和複製的指令輸出現會略過隱藏文字。";
+"Double-click a .mothrec file in Finder to open it in Time Travel. Recordings have a new filmstrip icon." = "在 Finder 中按兩下 .mothrec 檔案，即可在 Time Travel 中開啟。錄製檔案有了新的菲林圖像。";
+"Drop text or Finder text clippings to paste them. This is on by default. Turn it off in Advanced settings to ignore dropped text and insert file paths for clippings." = "拖放文字或 Finder 中的文字剪輯即可貼上。此選項預設開啟。在「進階」中關閉後，拖放的文字會被忽略，拖放文字剪輯則會插入檔案路徑。";
+"Programs can detect true colour and 256-colour support with XTGETTCAP." = "程式可透過 XTGETTCAP 偵測是否支援真彩色和 256 色。";
+"Copy Last Command Output no longer copies unrelated text when old lines leave the scrollback buffer." = "舊行從回捲緩衝區移除後，「複製上一個指令的輸出」不再複製無關文字。";
+"Programs now get consistent terminal pixel sizes across displays and in recoverable sessions." = "現時，在不同顯示器上及可復原的工作階段中，程式都能取得一致的終端機像素尺寸資料。";
+"Terminal style queries now preserve RGB and indexed colours, underline colours, dim text, italics and strikethrough." = "查詢終端機樣式時，現會保留 RGB 顏色、索引顏色、底線顏色、暗淡文字、斜體和刪除線。";
+"Backspace now erases whole UTF-8 characters in new terminal sessions." = "在新的終端機工作階段中，現可按退格鍵刪除完整的 UTF-8 字元。";
+"Mouse tracking stays on when programs such as Mosh reset the coordinate format." = "Mosh 等程式重設座標格式時，滑鼠追蹤會保持開啟。";

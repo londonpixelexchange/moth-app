@@ -1251,3 +1251,12 @@
 "Shifted bracket shortcuts now switch tabs correctly." = "Shiftキーを使った角かっこのショートカットで、タブが正しく切り替わるようになりました。";
 "Development builds can no longer replace the installed moth command." = "開発ビルドが、インストール済みのmothコマンドを置き換えることはなくなりました。";
 "Paste dropped text and text clippings" = "ドロップしたテキストとテキストクリッピングをペースト";
+"Search, command history and copied command output now omit concealed text." = "検索、コマンド履歴、コピーしたコマンド出力に非表示のテキストが含まれなくなりました。";
+"Double-click a .mothrec file in Finder to open it in Time Travel. Recordings have a new filmstrip icon." = "Finderで.mothrecファイルをダブルクリックすると、Time Travelで開きます。記録のアイコンが新しいフィルムストリップになりました。";
+"Drop text or Finder text clippings to paste them. This is on by default. Turn it off in Advanced settings to ignore dropped text and insert file paths for clippings." = "テキストやFinderのテキストクリッピングをドロップしてペーストできます。デフォルトではオンです。「詳細」でオフにすると、ドロップしたテキストは無視され、クリッピングの場合はファイルパスが挿入されます。";
+"Programs can detect true colour and 256-colour support with XTGETTCAP." = "プログラムはXTGETTCAPでトゥルーカラーと256色のサポートを検出できます。";
+"Copy Last Command Output no longer copies unrelated text when old lines leave the scrollback buffer." = "スクロールバックバッファから古い行が消えたときに、「直前のコマンド出力をコピー」で無関係なテキストがコピーされなくなりました。";
+"Programs now get consistent terminal pixel sizes across displays and in recoverable sessions." = "異なるディスプレイでも復元可能なセッションでも、ターミナルのピクセル寸法が一貫した方法でプログラムに報告されるようになりました。";
+"Terminal style queries now preserve RGB and indexed colours, underline colours, dim text, italics and strikethrough." = "ターミナルのスタイルの問い合わせで、RGBカラー、インデックスカラー、下線の色、薄い文字、斜体、取り消し線が保持されるようになりました。";
+"Backspace now erases whole UTF-8 characters in new terminal sessions." = "新しいターミナルセッションで、BackspaceキーでUTF-8の文字を1文字単位で削除できるようになりました。";
+"Mouse tracking stays on when programs such as Mosh reset the coordinate format." = "Moshなどのプログラムが座標形式をリセットしても、マウスのトラッキングはオンのままになります。";

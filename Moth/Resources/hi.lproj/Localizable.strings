@@ -1251,3 +1251,12 @@
 "Shifted bracket shortcuts now switch tabs correctly." = "Shift के साथ ब्रैकेट शॉर्टकट अब टैब सही ढंग से बदलते हैं।";
 "Development builds can no longer replace the installed moth command." = "डेवलपमेंट बिल्ड अब इंस्टॉल किए गए moth कमांड को बदल नहीं सकते।";
 "Paste dropped text and text clippings" = "छोड़े गए टेक्स्ट और टेक्स्ट क्लिपिंग को पेस्ट करें";
+"Search, command history and copied command output now omit concealed text." = "खोज, कमांड इतिहास और कॉपी किए गए कमांड आउटपुट में अब छिपा हुआ टेक्स्ट शामिल नहीं होता।";
+"Double-click a .mothrec file in Finder to open it in Time Travel. Recordings have a new filmstrip icon." = "Finder में .mothrec फ़ाइल को Time Travel में खोलने के लिए उस पर डबल-क्लिक करें। रिकॉर्डिंग के लिए अब फ़िल्मस्ट्रिप वाला नया आइकॉन है।";
+"Drop text or Finder text clippings to paste them. This is on by default. Turn it off in Advanced settings to ignore dropped text and insert file paths for clippings." = "टेक्स्ट या Finder की टेक्स्ट क्लिपिंग पेस्ट करने के लिए उन्हें ड्रॉप करें। यह विकल्प डिफ़ॉल्ट रूप से चालू है। ड्रॉप किए गए टेक्स्ट को अनदेखा करने और क्लिपिंग के फ़ाइल पाथ डालने के लिए “उन्नत” में इसे बंद करें।";
+"Programs can detect true colour and 256-colour support with XTGETTCAP." = "प्रोग्राम XTGETTCAP से ट्रू कलर और 256 रंगों के समर्थन का पता लगा सकते हैं।";
+"Copy Last Command Output no longer copies unrelated text when old lines leave the scrollback buffer." = "स्क्रॉलबैक बफ़र से पुरानी पंक्तियाँ हटने पर “पिछली कमांड का आउटपुट कॉपी करें” अब असंबंधित टेक्स्ट कॉपी नहीं करता।";
+"Programs now get consistent terminal pixel sizes across displays and in recoverable sessions." = "प्रोग्राम को अब अलग-अलग डिस्प्ले और रीस्टोर किए जा सकने वाले सत्रों में टर्मिनल के पिक्सेल आयामों की सुसंगत जानकारी मिलती है।";
+"Terminal style queries now preserve RGB and indexed colours, underline colours, dim text, italics and strikethrough." = "टर्मिनल शैली की क्वेरी में अब RGB और इंडेक्स किए गए रंग, अंडरलाइन के रंग, हल्का टेक्स्ट, इटैलिक और स्ट्राइकथ्रू बने रहते हैं।";
+"Backspace now erases whole UTF-8 characters in new terminal sessions." = "अब नए टर्मिनल सत्रों में Backspace से पूरे UTF-8 कैरेक्टर मिटते हैं।";
+"Mouse tracking stays on when programs such as Mosh reset the coordinate format." = "Mosh जैसे प्रोग्राम जब निर्देशांक का फ़ॉर्मैट रीसेट करते हैं, तो माउस ट्रैकिंग चालू रहती है।";
